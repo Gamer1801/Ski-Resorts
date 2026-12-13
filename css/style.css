@@ -108,3 +108,5 @@ footer { text-align:center; color:var(--muted); padding:22px; font-size:.82rem; 
 [data-theme="dark"] .pill.neutral { background:#344655; color:#d5e3ee; }
 
 .resort-icon{width:29px;height:29px;object-fit:contain;flex:none}.icon-dark{display:none}html[data-theme=dark] .icon-light{display:none}html[data-theme=dark] .icon-dark{display:inline-block}html[data-theme=dark] .difficulty-black{border:1px solid white;border-radius:50%}.brand-logo{width:150px;max-width:35vw;height:auto;vertical-align:middle;background:white;padding:5px;border-radius:4px}.brand{display:flex;align-items:center;gap:10px}.overview-number .resort-icon{width:36px;height:36px;margin-bottom:6px}
+/* Kompakte Piktogramme */
+.resort-icon{width:18px;height:18px;max-width:18px;max-height:18px;object-fit:contain;flex:0 0 18px}.overview-number .resort-icon{width:24px;height:24px;max-width:24px;max-height:24px}.status-page .status-symbol{width:16px;height:16px;font-size:12px;line-height:1}.status-page .status-line{gap:9px}.status-page .status-legend .status-symbol{width:16px;height:16px}
