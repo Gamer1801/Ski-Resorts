@@ -41,7 +41,7 @@ h2 { color: var(--navy); margin: 0 0 14px; }
   padding:5px 10px; font-size:.78rem; font-weight:750; white-space:nowrap;
 }
 .pill.open { color:#12663b; background:#e4f5eb; }
-.pill.preparing { color:#89530b; background:#fff1d9; }
+.pill.preparing { color:#6300FF; background:#f0e9ff; }
 .pill.closed { color:#a32d35; background:#fde8e9; }
 .pill.neutral { color:#40586b; background:#edf2f5; }
 .item-row {
@@ -77,7 +77,7 @@ label { display:block; font-weight:700; font-size:.88rem; margin:12px 0 6px; }
 .map-item { cursor:pointer; }
 .map-item:focus { outline:4px solid #ffbd4a; outline-offset:3px; }
 .map-item.status-open { stroke:var(--green); }
-.map-item.status-preparing { stroke:var(--orange); }
+.map-item.status-preparing { stroke:#6300FF; }
 .map-item.status-closed { stroke:var(--red); }
 .map-legend { display:flex; flex-wrap:wrap; gap:12px; font-size:.84rem; color:var(--muted); margin-top:12px; }
 .legend-dot { width:10px; height:10px; border-radius:50%; display:inline-block; margin-right:5px; }
@@ -88,3 +88,21 @@ footer { text-align:center; color:var(--muted); padding:22px; font-size:.82rem; 
   .map-layout { grid-template-columns:1fr; }
   .topbar { align-items:flex-start; flex-direction:column; }
 }
+
+/* Theme switch */
+.nav { align-items:center; }
+.theme-toggle { background:transparent; color:#fff; border:1px solid #91a9bb; padding:7px 12px; }
+:root[data-theme="dark"] { color-scheme:dark; --navy:#e3edf6; --blue:#287d9b; --paper:#101820; --ink:#e3edf6; --muted:#a9bdcc; --line:#344655; --ice:#22313e; }
+[data-theme="dark"] .topbar { background:#152737; }
+[data-theme="dark"] .panel, [data-theme="dark"] .card { background:#1b2935; box-shadow:none; }
+[data-theme="dark"] input, [data-theme="dark"] select, [data-theme="dark"] textarea { background:#111d27; border-color:var(--line); }
+[data-theme="dark"] .item-row { border-color:var(--line); }
+[data-theme="dark"] button.secondary, [data-theme="dark"] .button.secondary { background:#344655; color:var(--ink); }
+[data-theme="dark"] .notice { background:#203c4a; }
+[data-theme="dark"] .notice.warning { background:#483820; }
+[data-theme="dark"] .notice.danger { background:#48282e; }
+[data-theme="dark"] .alert { background:#483820; color:#ffe2a5; }
+[data-theme="dark"] .pill.open { background:#173c2b; color:#a0e9bb; }
+[data-theme="dark"] .pill.preparing { background:#e9ddff; color:#6300FF; }
+[data-theme="dark"] .pill.closed { background:#48282e; color:#ffb6bc; }
+[data-theme="dark"] .pill.neutral { background:#344655; color:#d5e3ee; }
