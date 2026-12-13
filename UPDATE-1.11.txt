@@ -1,0 +1,1 @@
+Dateien in das bestehende Repository entpacken und überschreiben. Kein SQL nötig. js/config.js bleibt unverändert. Bei nicht zugeordneten Objekten im Admin die SVG-Kartenposition explizit auswählen.
