@@ -1,0 +1,1 @@
+Kumulatives Update. Dateien überschreiben, Commit und Push. Keine SQL-Änderungen erforderlich. js/config.js bleibt unverändert. Neue Farbpalette in Karte, Status und Admin.

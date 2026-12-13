@@ -6,9 +6,9 @@
   --ink: #193247;
   --muted: #647b8c;
   --line: #d7e2e8;
-  --green: #16834a;
+  --green: #15BB41;
   --orange: #c77b12;
-  --red: #c43d43;
+  --red: #FF0000;
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif;
 }
 * { box-sizing: border-box; }
@@ -40,9 +40,9 @@ h2 { color: var(--navy); margin: 0 0 14px; }
   display:inline-flex; align-items:center; gap:6px; border-radius:999px;
   padding:5px 10px; font-size:.78rem; font-weight:750; white-space:nowrap;
 }
-.pill.open { color:#12663b; background:#e4f5eb; }
-.pill.preparing { color:#6300FF; background:#f0e9ff; }
-.pill.closed { color:#a32d35; background:#fde8e9; }
+.pill.open { color:#125d25; background:#e4f5eb;border-left:4px solid #15BB41; }
+.pill.preparing { color:#7F007F; background:#f0e9ff; }
+.pill.closed { color:#a30000; background:#fde8e9;border-left:4px solid #FF0000; }
 .pill.neutral { color:#40586b; background:#edf2f5; }
 .item-row {
   display:flex; align-items:center; justify-content:space-between; gap:14px;
@@ -77,7 +77,7 @@ label { display:block; font-weight:700; font-size:.88rem; margin:12px 0 6px; }
 .map-item { cursor:pointer; }
 .map-item:focus { outline:4px solid #ffbd4a; outline-offset:3px; }
 .map-item.status-open { stroke:var(--green); }
-.map-item.status-preparing { stroke:#6300FF; }
+.map-item.status-preparing { stroke:#7F007F; }
 .map-item.status-closed { stroke:var(--red); }
 .map-legend { display:flex; flex-wrap:wrap; gap:12px; font-size:.84rem; color:var(--muted); margin-top:12px; }
 .legend-dot { width:10px; height:10px; border-radius:50%; display:inline-block; margin-right:5px; }
@@ -103,7 +103,7 @@ footer { text-align:center; color:var(--muted); padding:22px; font-size:.82rem; 
 [data-theme="dark"] .notice.danger { background:#48282e; }
 [data-theme="dark"] .alert { background:#483820; color:#ffe2a5; }
 [data-theme="dark"] .pill.open { background:#173c2b; color:#a0e9bb; }
-[data-theme="dark"] .pill.preparing { background:#e9ddff; color:#6300FF; }
+[data-theme="dark"] .pill.preparing { background:#e9ddff; color:#7F007F; }
 [data-theme="dark"] .pill.closed { background:#48282e; color:#ffb6bc; }
 [data-theme="dark"] .pill.neutral { background:#344655; color:#d5e3ee; }
 

@@ -1,0 +1,1 @@
+Panoramahintergrund: Kontrast 80 %, Sättigung 85 %. Kartenobjekte unverändert. Kein SQL nötig.
