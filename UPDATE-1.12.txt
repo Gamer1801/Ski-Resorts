@@ -1,0 +1,1 @@
+Zuerst supabase/update-1.12.sql im Supabase SQL Editor ausführen. Danach Dateien überschreiben, Commit und Push. Keine vorhandenen Daten werden geändert.
