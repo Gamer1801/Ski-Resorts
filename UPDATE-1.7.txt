@@ -1,0 +1,1 @@
+Zuerst supabase/update-1.7.sql im SQL Editor ausführen. Dann Dateien ins Repository kopieren, committen und pushen. js/config.js bleibt unverändert. Symbol 21, 64 und 68 sind vorläufig nach Dateinummer benannt.

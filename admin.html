@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="de">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Administration · Bergwelt</title><link rel="stylesheet" href="css/style.css"><script src="js/theme.js"></script>
+<title>Administration · Kaiserstein</title><link rel="stylesheet" href="css/style.css"><script src="js/theme.js"></script>
 <style>
 .entry-tabs { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 12px; padding-bottom:12px; border-bottom:1px solid var(--line); }
 .entry-tabs button { background:var(--paper); color:var(--ink); border:1px solid var(--line); align-items:center; gap:7px; }
@@ -14,9 +14,9 @@
 .quick-status.closed { color:#a32d35; background:#fde8e9; }
 .quick-status option { color:var(--ink); background:var(--paper); }
 @media(max-width:600px) { #items-admin .item-row { flex-wrap:wrap; } }
-</style></head>
+</style><script src="js/icons.js"></script></head>
 <body>
-<header class="topbar"><div class="brand">BERGWELT · ADMINISTRATION</div><nav class="nav"><a href="map.html">Pistenplan</a><a href="status.html">Öffentliche Statustafel</a><button type="button" id="theme-toggle" class="theme-toggle" aria-pressed="false">☾ Darkmode</button></nav></header>
+<header class="topbar"><div class="brand"><img class="brand-logo" src="assets/icons/logo.png" alt="Kaiserstein"> · ADMINISTRATION</div><nav class="nav"><a href="map.html">Pistenplan</a><a href="status.html">Öffentliche Statustafel</a><button type="button" id="theme-toggle" class="theme-toggle" aria-pressed="false">☾ Darkmode</button></nav></header>
 <main class="container">
   <div class="hero"><div><h1>Steuerzentrale</h1><p class="sub">Verwalte Anlagen, Pisten, Hütten, Angebote und Besucherinformationen.</p></div></div>
   <div id="config-warning" class="alert" hidden>Supabase ist noch nicht konfiguriert. Bitte zuerst <code>js/config.js</code> bearbeiten.</div>
@@ -33,7 +33,7 @@
         <input type="hidden" id="item-id">
         <div class="form-grid">
           <div><label for="type">Kategorie</label><select id="type"><option value="lift">Lift</option><option value="piste">Piste</option><option value="hut">Hütte</option><option value="offer">Besonderes Angebot</option></select></div>
-          <div><label for="name">Name</label><input id="name" required placeholder="z. B. Gipfel-Express"></div>
+          <div><label for="icon-key">Symbol / Pistenschwierigkeit</label><select id="icon-key"><option value="">Automatisch</option><option value="chair6">6er-Sessellift</option><option value="chair4">4er-Sessellift</option><option value="chair2">2er-Sessellift</option><option value="chair3">3er-Sessellift</option><option value="drag">Schlepplift</option><option value="gondola">Gondelbahn</option><option value="restaurant">Restaurant</option><option value="sled">Rodelbahn</option><option value="snowboard">Snowpark</option><option value="race">Rennstrecke</option><option value="ski">Skipiste</option><option value="red">Mittelschwere Piste</option><option value="black">Schwere Piste</option><option value="blue">Leichte Piste</option><option value="belt">Förderband</option><option value="hike">Wandern</option><option value="crosscountry">Langlauf</option><option value="bar">Bar / Après-Ski</option><option value="light">Flutlicht</option><option value="food">Gastronomie</option><option value="svg64">Symbol 64</option><option value="svg68">Symbol 68</option><option value="svg21">Symbol 21</option><option value="summer">Sommerrodelbahn</option></select><div id="icon-preview"></div></div><div><label for="name">Name</label><input id="name" required placeholder="z. B. Gipfel-Express"></div>
           <div><label for="status">Status</label><select id="status"><option value="open">Geöffnet</option><option value="preparing">In Vorbereitung</option><option value="closed">Geschlossen</option></select></div>
           <div><label for="hours">Betriebszeiten</label><input id="hours" placeholder="z. B. 09:00–16:00 Uhr"></div>
           <div><label for="map-key">SVG-Kartenposition</label><select id="map-key"><option value="">Automatisch platzieren</option><option value="piste-1">Piste 1 – Nordhang</option><option value="piste-2">Piste 2 – Gipfelhang</option><option value="piste-3">Piste 3 – Talabfahrt</option><option value="lift-1">Lift 1 – Bergbahn</option><option value="lift-2">Lift 2 – Gipfel-Express</option><option value="hut-1">Hütte 1 – Panorama</option><option value="hut-2">Hütte 2 – Talstation</option><option value="offer-1">Angebot 1 – Talbereich</option></select></div>
@@ -62,7 +62,7 @@
       </section>
     </div>
   </section>
-</main><footer>Geschützter Administrationsbereich · Bergwelt</footer>
+</main><footer>Geschützter Administrationsbereich · Kaiserstein</footer>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="js/config.js"></script><script src="js/common.js"></script>
 <script>
 const $=id=>document.getElementById(id);
@@ -84,14 +84,14 @@ $("login-btn").addEventListener("click",async()=>{
   if(error){msg("login-message",error.message);return;} await checkSession();
 });
 $("logout-btn").addEventListener("click",async()=>{await sb.auth.signOut();setLoggedIn(false);});
-$("reset-form").addEventListener("click",()=>{$("item-form").reset();$("item-id").value="";msg("form-message","Neuer Eintrag.");});
+$("reset-form").addEventListener("click",()=>{$("item-form").reset();updateIconPreview();$("item-id").value="";msg("form-message","Neuer Eintrag.");});
 $("item-form").addEventListener("submit",async e=>{
   e.preventDefault();
   const id=$("item-id").value;
-  const row={type:$("type").value,name:$("name").value.trim(),status:$("status").value,operating_hours:$("hours").value.trim(),map_key:$("map-key").value||null,description:$("description").value.trim()};
+  const row={icon_key:$("icon-key").value||null,type:$("type").value,name:$("name").value.trim(),status:$("status").value,operating_hours:$("hours").value.trim(),map_key:$("map-key").value||null,description:$("description").value.trim()};
   const result=id?await sb.from("resort_items").update(row).eq("id",id):await sb.from("resort_items").insert(row);
   if(result.error){msg("form-message","Fehler: "+result.error.message);return;}
-  msg("form-message","Gespeichert und veröffentlicht.");$("item-form").reset();$("item-id").value="";await refreshAdmin();
+  msg("form-message","Gespeichert und veröffentlicht.");$("item-form").reset();updateIconPreview();$("item-id").value="";await refreshAdmin();
 });
 const entryCategories = [["all","Alle"],["lift","Lifte"],["piste","Pisten"],["hut","Hütten"],["offer","Besondere Angebote"]];
 let entryFilter = "all", adminItems = [];
@@ -118,7 +118,7 @@ function renderAdminItems(){
     button.querySelector(".entry-count").textContent="("+(key==="all"?adminItems.length:adminItems.filter(x=>x.type===key).length)+")";
   });
   const items=adminItems.filter(x=>entryFilter==="all"||x.type===entryFilter).sort((a,b)=>nameCollator.compare(a.name,b.name));
-  $("items-admin").innerHTML=items.length?items.map(x=>`<div class="item-row"><div><b>${escapeHTML(x.name)}</b><small>${escapeHTML(TYPE_LABELS[x.type])} · ${escapeHTML(x.operating_hours||"Keine Betriebszeit")}</small></div><div class="actions"><select class="quick-status ${STATUS_CLASS[x.status]}" data-quick-status="${x.id}" aria-label="Betriebsstatus: ${escapeHTML(x.name)}">${["open","preparing","closed"].map(status=>`<option value="${status}" ${x.status===status?"selected":""}>${STATUS_LABELS[status]}</option>`).join("")}</select><button class="secondary" data-edit="${x.id}">Bearbeiten</button><button class="danger" data-delete="${x.id}">Löschen</button></div></div>`).join(""):'<p class="muted">Keine Einträge in dieser Kategorie.</p>';
+  $("items-admin").innerHTML=items.length?items.map(x=>`<div class="item-row">${itemIcon(x)}<div><b>${escapeHTML(x.name)}</b><small>${escapeHTML(TYPE_LABELS[x.type])} · ${escapeHTML(x.operating_hours||"Keine Betriebszeit")}</small></div><div class="actions"><select class="quick-status ${STATUS_CLASS[x.status]}" data-quick-status="${x.id}" aria-label="Betriebsstatus: ${escapeHTML(x.name)}">${["open","preparing","closed"].map(status=>`<option value="${status}" ${x.status===status?"selected":""}>${STATUS_LABELS[status]}</option>`).join("")}</select><button class="secondary" data-edit="${x.id}">Bearbeiten</button><button class="danger" data-delete="${x.id}">Löschen</button></div></div>`).join(""):'<p class="muted">Keine Einträge in dieser Kategorie.</p>';
   $("items-admin").querySelectorAll("[data-quick-status]").forEach(select=>select.onchange=async()=>{
     const id=select.dataset.quickStatus, status=select.value;
     const item=adminItems.find(x=>x.id===id);
@@ -135,8 +135,10 @@ function renderAdminItems(){
   $("items-admin").querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>editItem(items.find(x=>x.id===b.dataset.edit)));
   $("items-admin").querySelectorAll("[data-delete]").forEach(b=>b.onclick=()=>deleteItem(b.dataset.delete));
 }
+function updateIconPreview(){$("icon-preview").innerHTML=resortIcon($("icon-key").value);}
+$("icon-key").addEventListener("change",updateIconPreview);
 function editItem(x){
-  $("item-id").value=x.id;$("type").value=x.type;$("name").value=x.name;$("status").value=x.status;
+  $("icon-key").value=x.icon_key||"";updateIconPreview();$("item-id").value=x.id;$("type").value=x.type;$("name").value=x.name;$("status").value=x.status;
   $("hours").value=x.operating_hours||"";$("map-key").value=x.map_key||"";$("description").value=x.description||"";
   window.scrollTo({top:0,behavior:"smooth"});msg("form-message","Eintrag wird bearbeitet. Änderungen mit Speichern veröffentlichen.");
 }
@@ -170,4 +172,3 @@ async function loadAdminExtras(){
 showConfigWarning();
 if(dbReady){checkSession();sb.auth.onAuthStateChange(()=>setTimeout(checkSession,0));}
 </script></body></html>
-

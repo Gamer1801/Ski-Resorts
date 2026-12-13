@@ -106,3 +106,5 @@ footer { text-align:center; color:var(--muted); padding:22px; font-size:.82rem; 
 [data-theme="dark"] .pill.preparing { background:#e9ddff; color:#6300FF; }
 [data-theme="dark"] .pill.closed { background:#48282e; color:#ffb6bc; }
 [data-theme="dark"] .pill.neutral { background:#344655; color:#d5e3ee; }
+
+.resort-icon{width:29px;height:29px;object-fit:contain;flex:none}.icon-dark{display:none}html[data-theme=dark] .icon-light{display:none}html[data-theme=dark] .icon-dark{display:inline-block}html[data-theme=dark] .difficulty-black{border:1px solid white;border-radius:50%}.brand-logo{width:150px;max-width:35vw;height:auto;vertical-align:middle;background:white;padding:5px;border-radius:4px}.brand{display:flex;align-items:center;gap:10px}.overview-number .resort-icon{width:36px;height:36px;margin-bottom:6px}
