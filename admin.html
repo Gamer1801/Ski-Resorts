@@ -14,7 +14,7 @@
 .quick-status.closed { color:#a32d35; background:#fde8e9; }
 .quick-status option { color:var(--ink); background:var(--paper); }
 @media(max-width:600px) { #items-admin .item-row { flex-wrap:wrap; } }
-</style><script src="js/icons.js?v=1.8.2"></script><script src="js/sort.js?v=1.8.2"></script><style id="icon-safety">.brand{display:flex;align-items:center;gap:10px}.brand img.brand-logo{width:150px!important;max-width:35vw!important;height:auto!important;max-height:48px!important;object-fit:contain;background:none!important;padding:0!important}.resort-icon{width:24px!important;height:24px!important;max-width:24px!important;max-height:24px!important;object-fit:contain;flex:none!important;vertical-align:middle}.overview-number .resort-icon{width:36px!important;height:36px!important;max-width:36px!important;max-height:36px!important}.resort-icon.icon-dark{display:none!important}html[data-theme="dark"] .resort-icon.icon-light{display:none!important}html[data-theme="dark"] .resort-icon.icon-dark{display:inline-block!important}html[data-theme="dark"] .difficulty-black{border:1px solid white;border-radius:50%}.status-page .status-symbol,.status-page .status-legend .status-symbol{width:22px;height:22px;font-size:15px;line-height:1}.status-page .status-line{gap:9px}</style><style>.resort-icon.lift-icon{width:30px!important;height:30px!important;max-width:30px!important;max-height:30px!important}.overview-number .resort-icon.lift-icon{width:36px!important;height:36px!important;max-width:36px!important;max-height:36px!important}</style></head>
+</style><script src="js/icons.js?v=1.8.2"></script><script src="js/sort.js?v=1.8.2"></script><style id="icon-safety">.brand{display:flex;align-items:center;gap:10px}.brand img.brand-logo{width:150px!important;max-width:35vw!important;height:auto!important;max-height:48px!important;object-fit:contain;background:none!important;padding:0!important}.resort-icon{width:24px!important;height:24px!important;max-width:24px!important;max-height:24px!important;object-fit:contain;flex:none!important;vertical-align:middle}.overview-number .resort-icon{width:36px!important;height:36px!important;max-width:36px!important;max-height:36px!important}.resort-icon.icon-dark{display:none!important}html[data-theme="dark"] .resort-icon.icon-light{display:none!important}html[data-theme="dark"] .resort-icon.icon-dark{display:inline-block!important}html[data-theme="dark"] .difficulty-black{border:1px solid white;border-radius:50%}.status-page .status-symbol,.status-page .status-legend .status-symbol{width:22px;height:22px;font-size:15px;line-height:1}.status-page .status-line{gap:9px}</style><style>.resort-icon.lift-icon{width:30px!important;height:30px!important;max-width:30px!important;max-height:30px!important}.overview-number .resort-icon.lift-icon{width:36px!important;height:36px!important;max-width:36px!important;max-height:36px!important}</style><style>#night-settings[hidden],#night-times[hidden]{display:none!important}</style></head>
 <body>
 <header class="topbar"><div class="brand"><img class="brand-logo" width="150" src="assets/icons/logo.png" alt="Kaiserstein"> · ADMINISTRATION</div><nav class="nav"><a href="map.html">Pistenplan</a><a href="status.html">Öffentliche Statustafel</a><button type="button" id="theme-toggle" class="theme-toggle" aria-pressed="false">☾ Darkmode</button></nav></header>
 <main class="container">
@@ -38,7 +38,7 @@
           <div><label for="hours">Betriebszeiten</label><input id="hours" placeholder="z. B. 09:00–16:00 Uhr"></div>
           <div><label for="map-key">SVG-Kartenposition</label><select id="map-key"><option value="">Automatisch platzieren</option><option value="piste-1">Piste 1 – Nordhang</option><option value="piste-2">Piste 2 – Gipfelhang</option><option value="piste-3">Piste 3 – Talabfahrt</option><option value="lift-1">Lift 1 – Bergbahn</option><option value="lift-2">Lift 2 – Gipfel-Express</option><option value="hut-1">Hütte 1 – Panorama</option><option value="hut-2">Hütte 2 – Talstation</option><option value="offer-1">Angebot 1 – Talbereich</option></select></div>
         </div>
-        <label for="description">Beschreibung / Besucherinformation</label><textarea id="description" placeholder="Zusätzliche Informationen"></textarea>
+        <fieldset id="night-settings" style="margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:8px"><legend>Nachtbetrieb</legend><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="night-enabled" style="width:auto"><span id="night-label">Heute Nachtski</span></label><div class="form-grid" id="night-times"><div><label for="night-start">Von</label><input type="time" id="night-start" value="17:00"></div><div><label for="night-end">Bis</label><input type="time" id="night-end" value="20:00"></div></div></fieldset><label for="description">Beschreibung / Besucherinformation</label><textarea id="description" placeholder="Zusätzliche Informationen"></textarea>
         <div class="actions"><button type="submit">Speichern</button><button type="button" class="secondary" id="reset-form">Neuer Eintrag</button></div>
         <p id="form-message" class="muted" role="status"></p>
       </form>
@@ -84,14 +84,16 @@ $("login-btn").addEventListener("click",async()=>{
   if(error){msg("login-message",error.message);return;} await checkSession();
 });
 $("logout-btn").addEventListener("click",async()=>{await sb.auth.signOut();setLoggedIn(false);});
-$("reset-form").addEventListener("click",()=>{$("item-form").reset();updateIconPreview();$("item-id").value="";msg("form-message","Neuer Eintrag.");});
+$("reset-form").addEventListener("click",()=>{$("item-form").reset();updateIconPreview();syncNight(true);$("item-id").value="";msg("form-message","Neuer Eintrag.");});
 $("item-form").addEventListener("submit",async e=>{
   e.preventDefault();
   const id=$("item-id").value;
-  const row={icon_key:$("icon-key").value||null,type:$("type").value,name:$("name").value.trim(),status:$("status").value,operating_hours:$("hours").value.trim(),map_key:$("map-key").value||null,description:$("description").value.trim()};
+  const nightEnabled=$("type").value!=="hut"&&$("night-enabled").checked;
+  if(nightEnabled&&(!$("night-start").value||!$("night-end").value)){msg("form-message","Bitte beide Nachtbetriebszeiten angeben.");return;}
+  const row={night_enabled:nightEnabled,night_start:nightEnabled?$("night-start").value:null,night_end:nightEnabled?$("night-end").value:null,icon_key:$("icon-key").value||null,type:$("type").value,name:$("name").value.trim(),status:$("status").value,operating_hours:$("hours").value.trim(),map_key:$("map-key").value||null,description:$("description").value.trim()};
   const result=id?await sb.from("resort_items").update(row).eq("id",id):await sb.from("resort_items").insert(row);
   if(result.error){msg("form-message","Fehler: "+result.error.message);return;}
-  msg("form-message","Gespeichert und veröffentlicht.");$("item-form").reset();updateIconPreview();$("item-id").value="";await refreshAdmin();
+  msg("form-message","Gespeichert und veröffentlicht.");$("item-form").reset();updateIconPreview();syncNight(true);$("item-id").value="";await refreshAdmin();
 });
 const entryCategories = [["all","Alle"],["lift","Lifte"],["piste","Pisten"],["hut","Hütten"],["offer","Besondere Angebote"]];
 let entryFilter = "all", adminItems = [];
@@ -151,9 +153,11 @@ function renderAdminItems(){
 }
 function updateIconPreview(){$("icon-preview").innerHTML=resortIcon($("icon-key").value);}
 $("icon-key").addEventListener("change",updateIconPreview);
+function syncNight(defaults=false){const type=$("type").value;$("night-settings").hidden=type==="hut";$("night-label").textContent=type==="offer"?"Heute Nachtrodeln":"Heute Nachtski";if(defaults){$("night-start").value="17:00";$("night-end").value=type==="offer"?"21:00":"20:00";}$("night-times").hidden=!$("night-enabled").checked;}
+$("type").addEventListener("change",()=>syncNight(true));$("night-enabled").addEventListener("change",()=>syncNight());syncNight(true);
 function editItem(x){
   $("icon-key").value=x.icon_key||"";updateIconPreview();$("item-id").value=x.id;$("type").value=x.type;$("name").value=x.name;$("status").value=x.status;
-  $("hours").value=x.operating_hours||"";$("map-key").value=x.map_key||"";$("description").value=x.description||"";
+  $("night-enabled").checked=!!x.night_enabled;syncNight(true);if(x.night_start)$("night-start").value=x.night_start.slice(0,5);if(x.night_end)$("night-end").value=x.night_end.slice(0,5);$("hours").value=x.operating_hours||"";$("map-key").value=x.map_key||"";$("description").value=x.description||"";
   window.scrollTo({top:0,behavior:"smooth"});msg("form-message","Eintrag wird bearbeitet. Änderungen mit Speichern veröffentlichen.");
 }
 async function deleteItem(id){
