@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="de">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live-Status · Bergwelt</title><link rel="stylesheet" href="css/style.css"></head>
+<body>
+<header class="topbar"><div class="brand">BERGWELT · LIVE-STATUS</div><nav class="nav"><a href="index.html">Start</a><a href="map.html">Pistenplan</a></nav></header>
+<main class="container">
+  <div class="hero"><div><h1>Aktueller Skigebietsstatus</h1><p class="sub">Betriebsstatus, Hinweise und Besucherinformationen.</p></div><span class="pill neutral" id="updated">Lade Daten …</span></div>
+  <div id="config-warning" class="alert" hidden>Supabase ist noch nicht konfiguriert. Bitte zuerst <code>js/config.js</code> bearbeiten.</div>
+  <section class="grid" style="margin-bottom:16px">
+    <article class="panel stat"><strong id="open-lifts">–</strong><span>Geöffnete Lifte</span></article>
+    <article class="panel stat"><strong id="open-pistes">–</strong><span>Geöffnete Pisten</span></article>
+    <article class="panel stat"><strong id="open-total">–</strong><span>Geöffnete Anlagen &amp; Pisten</span></article>
+  </section>
+  <section class="panel" style="margin-bottom:16px"><h2>Aktuelle Hinweise</h2><div id="notices"><p class="muted">Lade Hinweise …</p></div></section>
+  <section class="panel" style="margin-bottom:16px"><h2>Besucherinformationen</h2><div id="visitor-info"><p class="muted">Lade Informationen …</p></div></section>
+  <section class="grid">
+    <article class="panel"><h2>Lifte</h2><div id="lifts"></div></article>
+    <article class="panel"><h2>Pisten</h2><div id="pistes"></div></article>
+    <article class="panel"><h2>Hütten</h2><div id="huts"></div></article>
+    <article class="panel"><h2>Besondere Angebote</h2><div id="offers"></div></article>
+  </section>
+</main><footer>Änderungen werden automatisch aktualisiert.</footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="js/config.js"></script><script src="js/common.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+function itemRow(x) {
+  const status = x.type === "hut" || x.type === "offer" ? (x.status || "open") : x.status;
+  return `<div class="item-row"><div><b>${escapeHTML(x.name)}</b><small>${escapeHTML(x.operating_hours || "")}${x.description ? " · "+escapeHTML(x.description) : ""}</small></div><span class="pill ${STATUS_CLASS[status] || "neutral"}">${STATUS_LABELS[status] || "Keine Angabe"}</span></div>`;
+}
+function renderItems(items) {
+  const groups = {lift:"lifts",piste:"pistes",hut:"huts",offer:"offers"};
+  Object.entries(groups).forEach(([type,id]) => {
+    const list = items.filter(x=>x.type===type);
+    $(id).innerHTML = list.length ? list.map(itemRow).join("") : '<p class="muted">Noch keine Einträge.</p>';
+  });
+  const lifts = items.filter(x=>x.type==="lift"), pistes=items.filter(x=>x.type==="piste");
+  $("open-lifts").textContent = lifts.filter(x=>x.status==="open").length;
+  $("open-pistes").textContent = pistes.filter(x=>x.status==="open").length;
+  $("open-total").textContent = lifts.concat(pistes).filter(x=>x.status==="open").length;
+  $("updated").textContent = "Aktualisiert: " + new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"});
+}
+async function loadExtras() {
+  const [n,i] = await Promise.all([
+    sb.from("notices").select("*").eq("active",true).order("created_at",{ascending:false}),
+    sb.from("visitor_info").select("*").eq("active",true).order("sort_order")
+  ]);
+  if(n.error) throw n.error; if(i.error) throw i.error;
+  $("notices").innerHTML = n.data.length ? n.data.map(x=>`<div class="notice ${escapeHTML(x.level||"")}"><b>${escapeHTML(x.title)}</b><div>${escapeHTML(x.body)}</div></div>`).join("") : '<p class="muted">Keine aktuellen Hinweise.</p>';
+  $("visitor-info").innerHTML = i.data.length ? i.data.map(x=>`<div class="item-row"><div><b>${escapeHTML(x.title)}</b><small>${escapeHTML(x.body)}</small></div></div>`).join("") : '<p class="muted">Keine Besucherinformationen hinterlegt.</p>';
+}
+async function refresh() {
+  try { const items=await loadItems(); renderItems(items); await loadExtras(); }
+  catch(e) { console.error(e); $("notices").textContent="Daten konnten nicht geladen werden. Bitte Supabase-Konfiguration und Tabellen prüfen."; }
+}
+showConfigWarning();
+if(dbReady){ refresh(); subscribeItems(refresh); sb.channel("public-info").on("postgres_changes",{event:"*",schema:"public",table:"notices"},refresh).on("postgres_changes",{event:"*",schema:"public",table:"visitor_info"},refresh).subscribe(); }
+</script></body></html>

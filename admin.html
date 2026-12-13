@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="de">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Administration · Bergwelt</title><link rel="stylesheet" href="css/style.css"></head>
+<body>
+<header class="topbar"><div class="brand">BERGWELT · ADMINISTRATION</div><nav class="nav"><a href="map.html">Pistenplan</a><a href="status.html">Öffentliche Statustafel</a></nav></header>
+<main class="container">
+  <div class="hero"><div><h1>Steuerzentrale</h1><p class="sub">Verwalte Anlagen, Pisten, Hütten, Angebote und Besucherinformationen.</p></div></div>
+  <div id="config-warning" class="alert" hidden>Supabase ist noch nicht konfiguriert. Bitte zuerst <code>js/config.js</code> bearbeiten.</div>
+  <section id="login-panel" class="panel" style="max-width:520px">
+    <h2>Admin-Anmeldung</h2><p class="muted">Melde dich mit dem zuvor in Supabase angelegten Admin-Konto an.</p>
+    <label for="email">E-Mail</label><input id="email" type="email" autocomplete="username">
+    <label for="password">Passwort</label><input id="password" type="password" autocomplete="current-password">
+    <div class="actions"><button id="login-btn">Anmelden</button></div><p id="login-message" class="muted" role="status"></p>
+  </section>
+  <section id="admin-panel" class="hidden">
+    <div class="panel" style="margin-bottom:16px">
+      <div class="hero"><div><h2>Einträge verwalten</h2><p class="sub">Statusänderungen werden direkt veröffentlicht.</p></div><button class="secondary" id="logout-btn">Abmelden</button></div>
+      <form id="item-form">
+        <input type="hidden" id="item-id">
+        <div class="form-grid">
+          <div><label for="type">Kategorie</label><select id="type"><option value="lift">Lift</option><option value="piste">Piste</option><option value="hut">Hütte</option><option value="offer">Besonderes Angebot</option></select></div>
+          <div><label for="name">Name</label><input id="name" required placeholder="z. B. Gipfel-Express"></div>
+          <div><label for="status">Status</label><select id="status"><option value="open">Geöffnet</option><option value="preparing">In Vorbereitung</option><option value="closed">Geschlossen</option></select></div>
+          <div><label for="hours">Betriebszeiten</label><input id="hours" placeholder="z. B. 09:00–16:00 Uhr"></div>
+          <div><label for="map-key">SVG-Kartenposition</label><select id="map-key"><option value="">Automatisch platzieren</option><option value="piste-1">Piste 1 – Nordhang</option><option value="piste-2">Piste 2 – Gipfelhang</option><option value="piste-3">Piste 3 – Talabfahrt</option><option value="lift-1">Lift 1 – Bergbahn</option><option value="lift-2">Lift 2 – Gipfel-Express</option><option value="hut-1">Hütte 1 – Panorama</option><option value="hut-2">Hütte 2 – Talstation</option><option value="offer-1">Angebot 1 – Talbereich</option></select></div>
+        </div>
+        <label for="description">Beschreibung / Besucherinformation</label><textarea id="description" placeholder="Zusätzliche Informationen"></textarea>
+        <div class="actions"><button type="submit">Speichern</button><button type="button" class="secondary" id="reset-form">Neuer Eintrag</button></div>
+        <p id="form-message" class="muted" role="status"></p>
+      </form>
+    </div>
+    <div class="panel" style="margin-bottom:16px"><h2>Alle Einträge</h2><div id="items-admin"></div></div>
+    <div class="grid">
+      <section class="panel">
+        <h2>Hinweis veröffentlichen</h2>
+        <label for="notice-title">Titel</label><input id="notice-title" placeholder="z. B. Windwarnung">
+        <label for="notice-body">Text</label><textarea id="notice-body"></textarea>
+        <label for="notice-level">Darstellung</label><select id="notice-level"><option value="">Normal</option><option value="warning">Wichtig</option><option value="danger">Dringend</option></select>
+        <button id="add-notice" style="margin-top:12px">Hinweis veröffentlichen</button>
+        <div id="notice-admin" style="margin-top:12px"></div>
+      </section>
+      <section class="panel">
+        <h2>Besucherinformationen</h2>
+        <label for="info-title">Titel</label><input id="info-title" placeholder="z. B. Kassenöffnungszeiten">
+        <label for="info-body">Information</label><textarea id="info-body"></textarea>
+        <button id="add-info" style="margin-top:12px">Information veröffentlichen</button>
+        <div id="info-admin" style="margin-top:12px"></div>
+      </section>
+    </div>
+  </section>
+</main><footer>Geschützter Administrationsbereich · Bergwelt</footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="js/config.js"></script><script src="js/common.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+function msg(id,text){$(id).textContent=text;}
+function setLoggedIn(on){$("login-panel").classList.toggle("hidden",on);$("admin-panel").classList.toggle("hidden",!on);}
+async function isAdmin(user){
+  const {data,error}=await sb.from("admin_users").select("user_id").eq("user_id",user.id).maybeSingle();
+  if(error) throw error; return !!data;
+}
+async function checkSession(){
+  const {data:{session}}=await sb.auth.getSession();
+  if(!session){setLoggedIn(false);return;}
+  try{if(await isAdmin(session.user)){setLoggedIn(true);await refreshAdmin();}else{await sb.auth.signOut();setLoggedIn(false);msg("login-message","Dieses Konto hat keine Admin-Berechtigung.");}}
+  catch(e){setLoggedIn(false);msg("login-message","Berechtigung konnte nicht geprüft werden: "+e.message);}
+}
+$("login-btn").addEventListener("click",async()=>{
+  msg("login-message","Anmeldung läuft …");
+  const {error}=await sb.auth.signInWithPassword({email:$("email").value,password:$("password").value});
+  if(error){msg("login-message",error.message);return;} await checkSession();
+});
+$("logout-btn").addEventListener("click",async()=>{await sb.auth.signOut();setLoggedIn(false);});
+$("reset-form").addEventListener("click",()=>{$("item-form").reset();$("item-id").value="";msg("form-message","Neuer Eintrag.");});
+$("item-form").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const id=$("item-id").value;
+  const row={type:$("type").value,name:$("name").value.trim(),status:$("status").value,operating_hours:$("hours").value.trim(),map_key:$("map-key").value||null,description:$("description").value.trim()};
+  const result=id?await sb.from("resort_items").update(row).eq("id",id):await sb.from("resort_items").insert(row);
+  if(result.error){msg("form-message","Fehler: "+result.error.message);return;}
+  msg("form-message","Gespeichert und veröffentlicht.");$("item-form").reset();$("item-id").value="";await refreshAdmin();
+});
+async function refreshAdmin(){
+  const items=await loadItems();
+  $("items-admin").innerHTML=items.length?items.map(x=>`<div class="item-row"><div><b>${escapeHTML(x.name)}</b><small>${escapeHTML(TYPE_LABELS[x.type])} · ${escapeHTML(x.operating_hours||"Keine Betriebszeit")}</small></div><div class="actions"><span class="pill ${STATUS_CLASS[x.status]}">${STATUS_LABELS[x.status]}</span><button class="secondary" data-edit="${x.id}">Bearbeiten</button><button class="danger" data-delete="${x.id}">Löschen</button></div></div>`).join(""):'<p class="muted">Noch keine Einträge angelegt.</p>';
+  $("items-admin").querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>editItem(items.find(x=>x.id===b.dataset.edit)));
+  $("items-admin").querySelectorAll("[data-delete]").forEach(b=>b.onclick=()=>deleteItem(b.dataset.delete));
+  await loadAdminExtras();
+}
+function editItem(x){
+  $("item-id").value=x.id;$("type").value=x.type;$("name").value=x.name;$("status").value=x.status;
+  $("hours").value=x.operating_hours||"";$("map-key").value=x.map_key||"";$("description").value=x.description||"";
+  window.scrollTo({top:0,behavior:"smooth"});msg("form-message","Eintrag wird bearbeitet. Änderungen mit Speichern veröffentlichen.");
+}
+async function deleteItem(id){
+  if(!confirm("Diesen Eintrag wirklich löschen?"))return;
+  const {error}=await sb.from("resort_items").delete().eq("id",id);
+  if(error)alert(error.message);else await refreshAdmin();
+}
+$("add-notice").onclick=async()=>{
+  const row={title:$("notice-title").value.trim(),body:$("notice-body").value.trim(),level:$("notice-level").value,active:true};
+  if(!row.title||!row.body){alert("Bitte Titel und Text eingeben.");return;}
+  const {error}=await sb.from("notices").insert(row);if(error){alert(error.message);return;}
+  $("notice-title").value="";$("notice-body").value="";await loadAdminExtras();
+};
+$("add-info").onclick=async()=>{
+  const row={title:$("info-title").value.trim(),body:$("info-body").value.trim(),active:true};
+  if(!row.title||!row.body){alert("Bitte Titel und Information eingeben.");return;}
+  const {error}=await sb.from("visitor_info").insert(row);if(error){alert(error.message);return;}
+  $("info-title").value="";$("info-body").value="";await loadAdminExtras();
+};
+async function loadAdminExtras(){
+  const [n,i]=await Promise.all([sb.from("notices").select("*").order("created_at",{ascending:false}),sb.from("visitor_info").select("*").order("sort_order")]);
+  if(n.error||i.error)return;
+  $("notice-admin").innerHTML=n.data.map(x=>`<div class="item-row"><span>${escapeHTML(x.title)} ${x.active?"":"(inaktiv)"}</span><button class="secondary" data-notice="${x.id}" data-active="${!x.active}">${x.active?"Deaktivieren":"Aktivieren"}</button></div>`).join("");
+  $("info-admin").innerHTML=i.data.map(x=>`<div class="item-row"><span>${escapeHTML(x.title)} ${x.active?"":"(inaktiv)"}</span><button class="secondary" data-info="${x.id}" data-active="${!x.active}">${x.active?"Deaktivieren":"Aktivieren"}</button></div>`).join("");
+  $("notice-admin").querySelectorAll("[data-notice]").forEach(b=>b.onclick=async()=>{await sb.from("notices").update({active:b.dataset.active==="true"}).eq("id",b.dataset.notice);loadAdminExtras();});
+  $("info-admin").querySelectorAll("[data-info]").forEach(b=>b.onclick=async()=>{await sb.from("visitor_info").update({active:b.dataset.active==="true"}).eq("id",b.dataset.info);loadAdminExtras();});
+}
+showConfigWarning();
+if(dbReady){checkSession();sb.auth.onAuthStateChange(()=>checkSession());}
+</script></body></html>

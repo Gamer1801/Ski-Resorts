@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="de">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pistenplan · Bergwelt</title><link rel="stylesheet" href="css/style.css"></head>
+<body>
+<header class="topbar"><div class="brand">BERGWELT · PISTENPLAN</div><nav class="nav"><a href="index.html">Start</a><a href="status.html">Live-Status</a></nav></header>
+<main class="container">
+  <div class="hero"><div><h1>Interaktiver Pistenplan</h1><p class="sub">Wähle ein Symbol oder eine Piste aus, um Details und Status zu sehen.</p></div></div>
+  <div id="config-warning" class="alert" hidden>Supabase ist noch nicht konfiguriert. Bitte zuerst <code>js/config.js</code> bearbeiten.</div>
+  <div class="map-layout">
+    <section class="panel">
+      <div class="map-frame">
+        <svg id="ski-map" viewBox="0 0 900 650" role="img" aria-label="Schematischer Pistenplan">
+          <defs>
+            <linearGradient id="mountain" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f8fcf8"/><stop offset="1" stop-color="#c5d9d0"/></linearGradient>
+            <pattern id="snow" width="36" height="36" patternUnits="userSpaceOnUse"><path d="M0 30 Q12 18 24 28 T48 24" fill="none" stroke="#d7e7e1" stroke-width="1"/></pattern>
+          </defs>
+          <rect width="900" height="650" fill="#eaf3ef"/>
+          <path d="M0 480 Q120 420 220 470 T430 445 T650 470 T900 410 V650 H0Z" fill="#d5e5dc"/>
+          <path d="M80 420 L270 70 L430 250 L590 45 L830 430Z" fill="url(#mountain)" stroke="#b6cec2" stroke-width="3"/>
+          <path d="M80 420 L270 70 L430 250 L590 45 L830 430Z" fill="url(#snow)" opacity=".8"/>
+          <g fill="#fff" opacity=".85"><path d="M270 70l-42 76 43-20 35 26z"/><path d="M590 45l-45 82 48-20 36 28z"/></g>
+          <g stroke="#b5c8bf" fill="none" stroke-width="2" opacity=".8"><path d="M120 390 Q300 300 430 360 T780 370"/><path d="M170 300 Q330 220 520 285 T760 290"/><path d="M220 210 Q400 140 640 205"/></g>
+          <g id="dynamic-lines"></g>
+          <g id="dynamic-points"></g>
+          <g font-family="Arial" fill="#526d60" font-size="16" font-weight="700"><text x="34" y="40">NORDHANG</text><text x="705" y="615">TALSTATION</text><text x="615" y="32">GIPFEL</text></g>
+        </svg>
+      </div>
+      <div class="map-legend">
+        <span><i class="legend-dot" style="background:#16834a"></i>Geöffnet</span>
+        <span><i class="legend-dot" style="background:#c77b12"></i>In Vorbereitung</span>
+        <span><i class="legend-dot" style="background:#c43d43"></i>Geschlossen</span>
+        <span>🔵 Lift · 🛖 Hütte</span>
+      </div>
+      <p class="muted" style="font-size:.82rem;margin-bottom:0">Hinweis: Die Karte ist zunächst ein schematischer Platzhalter. Pistenverläufe und Positionen können im SVG an dein Resort angepasst werden.</p>
+    </section>
+    <aside class="panel">
+      <h2>Details</h2><div id="detail"><p class="muted">Wähle ein Element auf der Karte.</p></div>
+      <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+      <h2>Alle Einträge</h2><div id="map-list"><p class="muted">Lade Daten …</p></div>
+    </aside>
+  </div>
+</main><footer>Interaktiver Pistenplan · Bergwelt</footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="js/config.js"></script><script src="js/common.js"></script>
+<script>
+const positions = {
+  "piste-1":[250,160,360,260], "piste-2":[590,130,500,310], "piste-3":[430,270,650,430],
+  "lift-1":[170,430,270,110], "lift-2":[430,450,590,80],
+  "hut-1":[390,340], "hut-2":[690,390], "offer-1":[140,500]
+};
+const colors={open:"#16834a",preparing:"#c77b12",closed:"#c43d43"};
+function svgEl(tag,attrs){const el=document.createElementNS("http://www.w3.org/2000/svg",tag);Object.entries(attrs).forEach(([k,v])=>el.setAttribute(k,v));return el;}
+function selectItem(x){
+  const status=x.status||"open";
+  document.getElementById("detail").innerHTML=`<div class="detail-title">${escapeHTML(x.name)}</div><p><span class="pill ${STATUS_CLASS[status]}">${STATUS_LABELS[status]}</span></p><p class="muted">${escapeHTML(TYPE_LABELS[x.type]||x.type)}</p>${x.operating_hours?`<p><b>Betriebszeit:</b> ${escapeHTML(x.operating_hours)}</p>`:""}${x.description?`<p>${escapeHTML(x.description)}</p>`:""}`;
+}
+function renderMap(items){
+  const lines=document.getElementById("dynamic-lines"), points=document.getElementById("dynamic-points");
+  lines.replaceChildren(); points.replaceChildren();
+  items.forEach((x,index)=>{
+    const pos=positions[x.map_key] || [120+(index%5)*145,180+Math.floor(index/5)*75];
+    const color=colors[x.status]||colors.open;
+    if(x.type==="piste"||x.type==="lift"){
+      const [x1,y1,x2,y2]=pos;
+      const path=svgEl("path",{d:`M${x1} ${y1} Q${(x1+x2)/2+30} ${(y1+y2)/2-25} ${x2} ${y2}`,fill:"none",stroke:color,"stroke-width":x.type==="piste"?11:5,"stroke-linecap":"round",class:"map-item",tabindex:"0",role:"button","aria-label":x.name});
+      if(x.type==="piste") path.setAttribute("stroke-dasharray","1 0");
+      path.addEventListener("click",()=>selectItem(x)); path.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();selectItem(x);}});
+      lines.appendChild(path);
+      const label=svgEl("text",{x:(x1+x2)/2,y:(y1+y2)/2-12,fill:"#173b32","font-size":"14","font-weight":"700","text-anchor":"middle","pointer-events":"none"});
+      label.textContent=x.name; lines.appendChild(label);
+    } else {
+      const [cx,cy]=pos; const g=svgEl("g",{class:"map-item",tabindex:"0",role:"button","aria-label":x.name});
+      const circle=svgEl("circle",{cx,cy,r:19,fill:"#fff",stroke:color,"stroke-width":5});
+      const t=svgEl("text",{x:cx,y:cy+6,"text-anchor":"middle","font-size":"18"}); t.textContent=x.type==="hut"?"⌂":"★";
+      g.append(circle,t);g.addEventListener("click",()=>selectItem(x));g.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();selectItem(x);}});
+      points.appendChild(g);
+    }
+  });
+  const list=document.getElementById("map-list");
+  list.innerHTML=items.length?items.map((x,i)=>`<div class="item-row"><div><b>${escapeHTML(x.name)}</b><small>${escapeHTML(TYPE_LABELS[x.type])}</small></div><span class="pill ${STATUS_CLASS[x.status||"open"]}">${STATUS_LABELS[x.status||"open"]}</span></div>`).join(""):'<p class="muted">Noch keine Kartenelemente vorhanden.</p>';
+}
+async function refresh(){try{const items=await loadItems();renderMap(items);}catch(e){console.error(e);document.getElementById("map-list").textContent="Daten konnten nicht geladen werden.";}}
+showConfigWarning(); if(dbReady){refresh();subscribeItems(refresh);}
+</script></body></html>
