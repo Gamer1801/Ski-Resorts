@@ -14,7 +14,7 @@
 .quick-status.closed { color:#a32d35; background:#fde8e9; }
 .quick-status option { color:var(--ink); background:var(--paper); }
 @media(max-width:600px) { #items-admin .item-row { flex-wrap:wrap; } }
-</style><script src="js/icons.js?v=1.7.2"></script><style id="icon-safety">.brand{display:flex;align-items:center;gap:10px}.brand img.brand-logo{width:150px!important;max-width:35vw!important;height:auto!important;max-height:48px!important;object-fit:contain;background:none!important;padding:0!important}.resort-icon{width:18px!important;height:18px!important;max-width:18px!important;max-height:18px!important;object-fit:contain;flex:none!important;vertical-align:middle}.overview-number .resort-icon{width:24px!important;height:24px!important;max-width:24px!important;max-height:24px!important}.resort-icon.icon-dark{display:none!important}html[data-theme="dark"] .resort-icon.icon-light{display:none!important}html[data-theme="dark"] .resort-icon.icon-dark{display:inline-block!important}html[data-theme="dark"] .difficulty-black{border:1px solid white;border-radius:50%}.status-page .status-symbol{width:16px;height:16px;font-size:12px;line-height:1}.status-page .status-line{gap:9px}</style></head>
+</style><script src="js/icons.js?v=1.7.2"></script><script src="js/sort.js?v=1.8"></script><style id="icon-safety">.brand{display:flex;align-items:center;gap:10px}.brand img.brand-logo{width:150px!important;max-width:35vw!important;height:auto!important;max-height:48px!important;object-fit:contain;background:none!important;padding:0!important}.resort-icon{width:18px!important;height:18px!important;max-width:18px!important;max-height:18px!important;object-fit:contain;flex:none!important;vertical-align:middle}.overview-number .resort-icon{width:24px!important;height:24px!important;max-width:24px!important;max-height:24px!important}.resort-icon.icon-dark{display:none!important}html[data-theme="dark"] .resort-icon.icon-light{display:none!important}html[data-theme="dark"] .resort-icon.icon-dark{display:inline-block!important}html[data-theme="dark"] .difficulty-black{border:1px solid white;border-radius:50%}.status-page .status-symbol{width:16px;height:16px;font-size:12px;line-height:1}.status-page .status-line{gap:9px}</style></head>
 <body>
 <header class="topbar"><div class="brand"><img class="brand-logo" width="150" src="assets/icons/logo.png" alt="Kaiserstein"> · ADMINISTRATION</div><nav class="nav"><a href="map.html">Pistenplan</a><a href="status.html">Öffentliche Statustafel</a><button type="button" id="theme-toggle" class="theme-toggle" aria-pressed="false">☾ Darkmode</button></nav></header>
 <main class="container">
@@ -101,6 +101,19 @@ async function refreshAdmin(){
   renderAdminItems();
   await loadAdminExtras();
 }
+let sorting=false;
+function sortButtons(x){
+ if(!manualTypes.includes(entryFilter)||x.type!==entryFilter)return '';
+ const list=adminItems.filter(a=>a.type===x.type).sort(compareResortItems), i=list.findIndex(a=>a.id===x.id);
+ return `<button type="button" class="secondary" data-move="${x.id}" data-dir="-1" aria-label="Nach oben" ${sorting||i===0?'disabled':''}>↑</button><button type="button" class="secondary" data-move="${x.id}" data-dir="1" aria-label="Nach unten" ${sorting||i===list.length-1?'disabled':''}>↓</button>`;
+}
+async function moveItem(id,dir){
+ if(sorting)return;const type=entryFilter;if(!manualTypes.includes(type))return;
+ const list=adminItems.filter(x=>x.type===type).sort(compareResortItems),i=list.findIndex(x=>x.id===id),j=i+dir;
+ if(i<0||j<0||j>=list.length)return;
+ [list[i],list[j]]=[list[j],list[i]];sorting=true;renderAdminItems();
+ try{const {error}=await sb.rpc('set_resort_order',{p_type:type,p_ids:list.map(x=>x.id)});if(error)throw error;adminItems=await loadItems();}catch(e){alert('Sortierung konnte nicht gespeichert werden: '+e.message);}finally{sorting=false;renderAdminItems();}
+}
 function renderAdminItems(){
   const tabs = $("entry-tabs");
   if (!tabs.children.length) {
@@ -117,8 +130,8 @@ function renderAdminItems(){
     button.setAttribute("aria-pressed",String(key===entryFilter));
     button.querySelector(".entry-count").textContent="("+(key==="all"?adminItems.length:adminItems.filter(x=>x.type===key).length)+")";
   });
-  const items=adminItems.filter(x=>entryFilter==="all"||x.type===entryFilter).sort((a,b)=>nameCollator.compare(a.name,b.name));
-  $("items-admin").innerHTML=items.length?items.map(x=>`<div class="item-row">${itemIcon(x)}<div><b>${escapeHTML(x.name)}</b><small>${escapeHTML(TYPE_LABELS[x.type])} · ${escapeHTML(x.operating_hours||"Keine Betriebszeit")}</small></div><div class="actions"><select class="quick-status ${STATUS_CLASS[x.status]}" data-quick-status="${x.id}" aria-label="Betriebsstatus: ${escapeHTML(x.name)}">${["open","preparing","closed"].map(status=>`<option value="${status}" ${x.status===status?"selected":""}>${STATUS_LABELS[status]}</option>`).join("")}</select><button class="secondary" data-edit="${x.id}">Bearbeiten</button><button class="danger" data-delete="${x.id}">Löschen</button></div></div>`).join(""):'<p class="muted">Keine Einträge in dieser Kategorie.</p>';
+  const items=adminItems.filter(x=>entryFilter==="all"||x.type===entryFilter).sort((a,b)=>entryFilter==="all"?nameCollator.compare(a.name,b.name):compareResortItems(a,b));
+  $("items-admin").innerHTML=items.length?items.map(x=>`<div class="item-row">${itemIcon(x)}<div><b>${escapeHTML(x.name)}</b><small>${escapeHTML(TYPE_LABELS[x.type])} · ${escapeHTML(x.operating_hours||"Keine Betriebszeit")}</small></div><div class="actions">${sortButtons(x)}<select class="quick-status ${STATUS_CLASS[x.status]}" data-quick-status="${x.id}" aria-label="Betriebsstatus: ${escapeHTML(x.name)}">${["open","preparing","closed"].map(status=>`<option value="${status}" ${x.status===status?"selected":""}>${STATUS_LABELS[status]}</option>`).join("")}</select><button class="secondary" data-edit="${x.id}">Bearbeiten</button><button class="danger" data-delete="${x.id}">Löschen</button></div></div>`).join(""):'<p class="muted">Keine Einträge in dieser Kategorie.</p>';
   $("items-admin").querySelectorAll("[data-quick-status]").forEach(select=>select.onchange=async()=>{
     const id=select.dataset.quickStatus, status=select.value;
     const item=adminItems.find(x=>x.id===id);
@@ -132,6 +145,7 @@ function renderAdminItems(){
     } catch(e){alert("Status konnte nicht gespeichert werden: "+e.message);}
     finally {renderAdminItems();}
   });
+  $("items-admin").querySelectorAll("[data-move]").forEach(b=>b.onclick=()=>moveItem(b.dataset.move,Number(b.dataset.dir)));
   $("items-admin").querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>editItem(items.find(x=>x.id===b.dataset.edit)));
   $("items-admin").querySelectorAll("[data-delete]").forEach(b=>b.onclick=()=>deleteItem(b.dataset.delete));
 }
