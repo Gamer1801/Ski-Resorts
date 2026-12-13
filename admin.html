@@ -8,6 +8,12 @@
 .entry-tabs button[aria-pressed="true"] { background:var(--blue); color:white; border-color:var(--blue); }
 .entry-tabs button:focus-visible { outline:2px solid var(--blue); outline-offset:3px; }
 .entry-count { font-size:.8rem; opacity:.85; }
+.quick-status { width:auto; max-width:100%; font-size:.82rem; font-weight:700; padding:8px; cursor:pointer; }
+.quick-status.open { color:#12663b; background:#e4f5eb; }
+.quick-status.preparing { color:#6300FF; background:#f0e9ff; }
+.quick-status.closed { color:#a32d35; background:#fde8e9; }
+.quick-status option { color:var(--ink); background:var(--paper); }
+@media(max-width:600px) { #items-admin .item-row { flex-wrap:wrap; } }
 </style></head>
 <body>
 <header class="topbar"><div class="brand">BERGWELT · ADMINISTRATION</div><nav class="nav"><a href="map.html">Pistenplan</a><a href="status.html">Öffentliche Statustafel</a><button type="button" id="theme-toggle" class="theme-toggle" aria-pressed="false">☾ Darkmode</button></nav></header>
@@ -112,7 +118,20 @@ function renderAdminItems(){
     button.querySelector(".entry-count").textContent="("+(key==="all"?adminItems.length:adminItems.filter(x=>x.type===key).length)+")";
   });
   const items=adminItems.filter(x=>entryFilter==="all"||x.type===entryFilter).sort((a,b)=>nameCollator.compare(a.name,b.name));
-  $("items-admin").innerHTML=items.length?items.map(x=>`<div class="item-row"><div><b>${escapeHTML(x.name)}</b><small>${escapeHTML(TYPE_LABELS[x.type])} · ${escapeHTML(x.operating_hours||"Keine Betriebszeit")}</small></div><div class="actions"><span class="pill ${STATUS_CLASS[x.status]}">${STATUS_LABELS[x.status]}</span><button class="secondary" data-edit="${x.id}">Bearbeiten</button><button class="danger" data-delete="${x.id}">Löschen</button></div></div>`).join(""):'<p class="muted">Keine Einträge in dieser Kategorie.</p>';
+  $("items-admin").innerHTML=items.length?items.map(x=>`<div class="item-row"><div><b>${escapeHTML(x.name)}</b><small>${escapeHTML(TYPE_LABELS[x.type])} · ${escapeHTML(x.operating_hours||"Keine Betriebszeit")}</small></div><div class="actions"><select class="quick-status ${STATUS_CLASS[x.status]}" data-quick-status="${x.id}" aria-label="Betriebsstatus: ${escapeHTML(x.name)}">${["open","preparing","closed"].map(status=>`<option value="${status}" ${x.status===status?"selected":""}>${STATUS_LABELS[status]}</option>`).join("")}</select><button class="secondary" data-edit="${x.id}">Bearbeiten</button><button class="danger" data-delete="${x.id}">Löschen</button></div></div>`).join(""):'<p class="muted">Keine Einträge in dieser Kategorie.</p>';
+  $("items-admin").querySelectorAll("[data-quick-status]").forEach(select=>select.onchange=async()=>{
+    const id=select.dataset.quickStatus, status=select.value;
+    const item=adminItems.find(x=>x.id===id);
+    if(!item||status===item.status)return;
+    select.disabled=true;
+    try {
+      const {data,error}=await sb.from("resort_items").update({status}).eq("id",id).select("id,status").single();
+      if(error)throw error;
+      adminItems=adminItems.map(x=>x.id===id?{...x,status:data.status}:x);
+      if($("item-id").value===id)$("status").value=data.status;
+    } catch(e){alert("Status konnte nicht gespeichert werden: "+e.message);}
+    finally {renderAdminItems();}
+  });
   $("items-admin").querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>editItem(items.find(x=>x.id===b.dataset.edit)));
   $("items-admin").querySelectorAll("[data-delete]").forEach(b=>b.onclick=()=>deleteItem(b.dataset.delete));
 }
@@ -151,5 +170,4 @@ async function loadAdminExtras(){
 showConfigWarning();
 if(dbReady){checkSession();sb.auth.onAuthStateChange(()=>setTimeout(checkSession,0));}
 </script></body></html>
-
 
