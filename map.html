@@ -1,9 +1,10 @@
 <!doctype html>
 <html lang="de">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pistenplan · Bergwelt</title><link rel="stylesheet" href="css/style.css"></head>
+<title>Pistenplan · Bergwelt</title><link rel="stylesheet" href="css/style.css"><script src="js/theme.js"></script>
+</head>
 <body>
-<header class="topbar"><div class="brand">BERGWELT · PISTENPLAN</div><nav class="nav"><a href="index.html">Start</a><a href="status.html">Live-Status</a></nav></header>
+<header class="topbar"><div class="brand">BERGWELT · PISTENPLAN</div><nav class="nav"><a href="index.html">Start</a><a href="status.html">Live-Status</a><button type="button" id="theme-toggle" class="theme-toggle" aria-pressed="false">☾ Darkmode</button></nav></header>
 <main class="container">
   <div class="hero"><div><h1>Interaktiver Pistenplan</h1><p class="sub">Wähle ein Symbol oder eine Piste aus, um Details und Status zu sehen.</p></div></div>
   <div id="config-warning" class="alert" hidden>Supabase ist noch nicht konfiguriert. Bitte zuerst <code>js/config.js</code> bearbeiten.</div>
@@ -28,7 +29,7 @@
       </div>
       <div class="map-legend">
         <span><i class="legend-dot" style="background:#16834a"></i>Geöffnet</span>
-        <span><i class="legend-dot" style="background:#c77b12"></i>In Vorbereitung</span>
+        <span><i class="legend-dot" style="background:#6300FF"></i>In Vorbereitung</span>
         <span><i class="legend-dot" style="background:#c43d43"></i>Geschlossen</span>
         <span>🔵 Lift · 🛖 Hütte</span>
       </div>
@@ -48,7 +49,7 @@ const positions = {
   "lift-1":[170,430,270,110], "lift-2":[430,450,590,80],
   "hut-1":[390,340], "hut-2":[690,390], "offer-1":[140,500]
 };
-const colors={open:"#16834a",preparing:"#c77b12",closed:"#c43d43"};
+const colors={open:"#16834a",preparing:"#6300FF",closed:"#c43d43"};
 function svgEl(tag,attrs){const el=document.createElementNS("http://www.w3.org/2000/svg",tag);Object.entries(attrs).forEach(([k,v])=>el.setAttribute(k,v));return el;}
 function selectItem(x){
   const status=x.status||"open";
