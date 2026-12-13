@@ -1,9 +1,10 @@
 <!doctype html>
 <html lang="de">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Administration · Bergwelt</title><link rel="stylesheet" href="css/style.css"></head>
+<title>Administration · Bergwelt</title><link rel="stylesheet" href="css/style.css"><script src="js/theme.js"></script>
+</head>
 <body>
-<header class="topbar"><div class="brand">BERGWELT · ADMINISTRATION</div><nav class="nav"><a href="map.html">Pistenplan</a><a href="status.html">Öffentliche Statustafel</a></nav></header>
+<header class="topbar"><div class="brand">BERGWELT · ADMINISTRATION</div><nav class="nav"><a href="map.html">Pistenplan</a><a href="status.html">Öffentliche Statustafel</a><button type="button" id="theme-toggle" class="theme-toggle" aria-pressed="false">☾ Darkmode</button></nav></header>
 <main class="container">
   <div class="hero"><div><h1>Steuerzentrale</h1><p class="sub">Verwalte Anlagen, Pisten, Hütten, Angebote und Besucherinformationen.</p></div></div>
   <div id="config-warning" class="alert" hidden>Supabase ist noch nicht konfiguriert. Bitte zuerst <code>js/config.js</code> bearbeiten.</div>
@@ -112,11 +113,13 @@ $("add-info").onclick=async()=>{
 async function loadAdminExtras(){
   const [n,i]=await Promise.all([sb.from("notices").select("*").order("created_at",{ascending:false}),sb.from("visitor_info").select("*").order("sort_order")]);
   if(n.error||i.error)return;
-  $("notice-admin").innerHTML=n.data.map(x=>`<div class="item-row"><span>${escapeHTML(x.title)} ${x.active?"":"(inaktiv)"}</span><button class="secondary" data-notice="${x.id}" data-active="${!x.active}">${x.active?"Deaktivieren":"Aktivieren"}</button></div>`).join("");
+  $("notice-admin").innerHTML=n.data.map(x=>`<div class="item-row"><span>${escapeHTML(x.title)} ${x.active?"":"(inaktiv)"}</span><div class="actions"><button class="secondary" data-notice-toggle="${x.id}" data-active="${!x.active}">${x.active?"Deaktivieren":"Aktivieren"}</button><button class="danger" data-notice="${x.id}">Löschen</button></div></div>`).join("");
   $("info-admin").innerHTML=i.data.map(x=>`<div class="item-row"><span>${escapeHTML(x.title)} ${x.active?"":"(inaktiv)"}</span><button class="secondary" data-info="${x.id}" data-active="${!x.active}">${x.active?"Deaktivieren":"Aktivieren"}</button></div>`).join("");
-  $("notice-admin").querySelectorAll("[data-notice]").forEach(b=>b.onclick=async()=>{await sb.from("notices").update({active:b.dataset.active==="true"}).eq("id",b.dataset.notice);loadAdminExtras();});
+  $("notice-admin").querySelectorAll("[data-notice-toggle]").forEach(b=>b.onclick=async()=>{b.disabled=true; try { const {data,error}=await sb.from("notices").update({active:b.dataset.active==="true"}).eq("id",b.dataset.noticeToggle).select("id"); if(error)throw error; if(!data.length)throw new Error("Hinweis konnte nicht geändert werden."); await loadAdminExtras(); } catch(e){alert(e.message); b.disabled=false;} });
+  $("notice-admin").querySelectorAll("[data-notice]").forEach(b=>b.onclick=async()=>{if(!confirm("Diesen Hinweis endgültig löschen?"))return; b.disabled=true; try { const {data,error}=await sb.from("notices").delete().eq("id",b.dataset.notice).select("id"); if(error)throw error; if(!data.length)throw new Error("Hinweis konnte nicht gelöscht werden."); await loadAdminExtras(); } catch(e){alert(e.message); b.disabled=false;}});
   $("info-admin").querySelectorAll("[data-info]").forEach(b=>b.onclick=async()=>{await sb.from("visitor_info").update({active:b.dataset.active==="true"}).eq("id",b.dataset.info);loadAdminExtras();});
 }
 showConfigWarning();
-if(dbReady){checkSession();sb.auth.onAuthStateChange(()=>checkSession());}
+if(dbReady){checkSession();sb.auth.onAuthStateChange(()=>setTimeout(checkSession,0));}
 </script></body></html>
+
