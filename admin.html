@@ -2,7 +2,13 @@
 <html lang="de">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Administration · Bergwelt</title><link rel="stylesheet" href="css/style.css"><script src="js/theme.js"></script>
-</head>
+<style>
+.entry-tabs { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 12px; padding-bottom:12px; border-bottom:1px solid var(--line); }
+.entry-tabs button { background:var(--paper); color:var(--ink); border:1px solid var(--line); align-items:center; gap:7px; }
+.entry-tabs button[aria-pressed="true"] { background:var(--blue); color:white; border-color:var(--blue); }
+.entry-tabs button:focus-visible { outline:2px solid var(--blue); outline-offset:3px; }
+.entry-count { font-size:.8rem; opacity:.85; }
+</style></head>
 <body>
 <header class="topbar"><div class="brand">BERGWELT · ADMINISTRATION</div><nav class="nav"><a href="map.html">Pistenplan</a><a href="status.html">Öffentliche Statustafel</a><button type="button" id="theme-toggle" class="theme-toggle" aria-pressed="false">☾ Darkmode</button></nav></header>
 <main class="container">
@@ -31,7 +37,7 @@
         <p id="form-message" class="muted" role="status"></p>
       </form>
     </div>
-    <div class="panel" style="margin-bottom:16px"><h2>Alle Einträge</h2><div id="items-admin"></div></div>
+    <div class="panel" style="margin-bottom:16px"><h2>Einträge verwalten</h2><div id="entry-tabs" class="entry-tabs" role="group" aria-label="Einträge nach Kategorie filtern"></div><div id="items-admin"></div></div>
     <div class="grid">
       <section class="panel">
         <h2>Hinweis veröffentlichen</h2>
@@ -81,12 +87,34 @@ $("item-form").addEventListener("submit",async e=>{
   if(result.error){msg("form-message","Fehler: "+result.error.message);return;}
   msg("form-message","Gespeichert und veröffentlicht.");$("item-form").reset();$("item-id").value="";await refreshAdmin();
 });
+const entryCategories = [["all","Alle"],["lift","Lifte"],["piste","Pisten"],["hut","Hütten"],["offer","Besondere Angebote"]];
+let entryFilter = "all", adminItems = [];
+const nameCollator = new Intl.Collator("de", {sensitivity:"base"});
 async function refreshAdmin(){
-  const items=await loadItems();
-  $("items-admin").innerHTML=items.length?items.map(x=>`<div class="item-row"><div><b>${escapeHTML(x.name)}</b><small>${escapeHTML(TYPE_LABELS[x.type])} · ${escapeHTML(x.operating_hours||"Keine Betriebszeit")}</small></div><div class="actions"><span class="pill ${STATUS_CLASS[x.status]}">${STATUS_LABELS[x.status]}</span><button class="secondary" data-edit="${x.id}">Bearbeiten</button><button class="danger" data-delete="${x.id}">Löschen</button></div></div>`).join(""):'<p class="muted">Noch keine Einträge angelegt.</p>';
+  adminItems = await loadItems();
+  renderAdminItems();
+  await loadAdminExtras();
+}
+function renderAdminItems(){
+  const tabs = $("entry-tabs");
+  if (!tabs.children.length) {
+    entryCategories.forEach(([key,label])=>{
+      const button=document.createElement("button");
+      button.type="button"; button.dataset.filter=key;
+      button.append(document.createTextNode(label+" "));
+      const count=document.createElement("span"); count.className="entry-count"; button.append(count);
+      button.onclick=()=>{entryFilter=key;renderAdminItems();}; tabs.append(button);
+    });
+  }
+  Array.from(tabs.children).forEach(button=>{
+    const key=button.dataset.filter;
+    button.setAttribute("aria-pressed",String(key===entryFilter));
+    button.querySelector(".entry-count").textContent="("+(key==="all"?adminItems.length:adminItems.filter(x=>x.type===key).length)+")";
+  });
+  const items=adminItems.filter(x=>entryFilter==="all"||x.type===entryFilter).sort((a,b)=>nameCollator.compare(a.name,b.name));
+  $("items-admin").innerHTML=items.length?items.map(x=>`<div class="item-row"><div><b>${escapeHTML(x.name)}</b><small>${escapeHTML(TYPE_LABELS[x.type])} · ${escapeHTML(x.operating_hours||"Keine Betriebszeit")}</small></div><div class="actions"><span class="pill ${STATUS_CLASS[x.status]}">${STATUS_LABELS[x.status]}</span><button class="secondary" data-edit="${x.id}">Bearbeiten</button><button class="danger" data-delete="${x.id}">Löschen</button></div></div>`).join(""):'<p class="muted">Keine Einträge in dieser Kategorie.</p>';
   $("items-admin").querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>editItem(items.find(x=>x.id===b.dataset.edit)));
   $("items-admin").querySelectorAll("[data-delete]").forEach(b=>b.onclick=()=>deleteItem(b.dataset.delete));
-  await loadAdminExtras();
 }
 function editItem(x){
   $("item-id").value=x.id;$("type").value=x.type;$("name").value=x.name;$("status").value=x.status;
@@ -114,12 +142,14 @@ async function loadAdminExtras(){
   const [n,i]=await Promise.all([sb.from("notices").select("*").order("created_at",{ascending:false}),sb.from("visitor_info").select("*").order("sort_order")]);
   if(n.error||i.error)return;
   $("notice-admin").innerHTML=n.data.map(x=>`<div class="item-row"><span>${escapeHTML(x.title)} ${x.active?"":"(inaktiv)"}</span><div class="actions"><button class="secondary" data-notice-toggle="${x.id}" data-active="${!x.active}">${x.active?"Deaktivieren":"Aktivieren"}</button><button class="danger" data-notice="${x.id}">Löschen</button></div></div>`).join("");
-  $("info-admin").innerHTML=i.data.map(x=>`<div class="item-row"><span>${escapeHTML(x.title)} ${x.active?"":"(inaktiv)"}</span><button class="secondary" data-info="${x.id}" data-active="${!x.active}">${x.active?"Deaktivieren":"Aktivieren"}</button></div>`).join("");
+  $("info-admin").innerHTML=i.data.map(x=>`<div class="item-row"><span>${escapeHTML(x.title)} ${x.active?"":"(inaktiv)"}</span><div class="actions"><button class="secondary" data-info="${x.id}" data-active="${!x.active}">${x.active?"Deaktivieren":"Aktivieren"}</button><button class="danger" data-info-delete="${x.id}">Löschen</button></div></div>`).join("");
   $("notice-admin").querySelectorAll("[data-notice-toggle]").forEach(b=>b.onclick=async()=>{b.disabled=true; try { const {data,error}=await sb.from("notices").update({active:b.dataset.active==="true"}).eq("id",b.dataset.noticeToggle).select("id"); if(error)throw error; if(!data.length)throw new Error("Hinweis konnte nicht geändert werden."); await loadAdminExtras(); } catch(e){alert(e.message); b.disabled=false;} });
   $("notice-admin").querySelectorAll("[data-notice]").forEach(b=>b.onclick=async()=>{if(!confirm("Diesen Hinweis endgültig löschen?"))return; b.disabled=true; try { const {data,error}=await sb.from("notices").delete().eq("id",b.dataset.notice).select("id"); if(error)throw error; if(!data.length)throw new Error("Hinweis konnte nicht gelöscht werden."); await loadAdminExtras(); } catch(e){alert(e.message); b.disabled=false;}});
-  $("info-admin").querySelectorAll("[data-info]").forEach(b=>b.onclick=async()=>{await sb.from("visitor_info").update({active:b.dataset.active==="true"}).eq("id",b.dataset.info);loadAdminExtras();});
+  $("info-admin").querySelectorAll("[data-info-delete]").forEach(b=>b.onclick=async()=>{if(!confirm("Diese Besucherinformation endgültig löschen?"))return; b.disabled=true; try { const {data,error}=await sb.from("visitor_info").delete().eq("id",b.dataset.infoDelete).select("id"); if(error)throw error; if(!data.length)throw new Error("Information konnte nicht gelöscht werden."); await loadAdminExtras(); } catch(e){alert(e.message); b.disabled=false;} });
+  $("info-admin").querySelectorAll("[data-info]").forEach(b=>b.onclick=async()=>{b.disabled=true; try { const {data,error}=await sb.from("visitor_info").update({active:b.dataset.active==="true"}).eq("id",b.dataset.info).select("id"); if(error)throw error; if(!data.length)throw new Error("Information konnte nicht geändert werden."); await loadAdminExtras(); } catch(e){alert(e.message); b.disabled=false;}});
 }
 showConfigWarning();
 if(dbReady){checkSession();sb.auth.onAuthStateChange(()=>setTimeout(checkSession,0));}
 </script></body></html>
+
 
