@@ -1,9 +1,10 @@
 <!doctype html>
 <html lang="de">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Live-Status · Bergwelt</title><link rel="stylesheet" href="css/style.css"></head>
+<title>Live-Status · Bergwelt</title><link rel="stylesheet" href="css/style.css"><script src="js/theme.js"></script>
+</head>
 <body>
-<header class="topbar"><div class="brand">BERGWELT · LIVE-STATUS</div><nav class="nav"><a href="index.html">Start</a><a href="map.html">Pistenplan</a></nav></header>
+<header class="topbar"><div class="brand">BERGWELT · LIVE-STATUS</div><nav class="nav"><a href="index.html">Start</a><a href="map.html">Pistenplan</a><button type="button" id="theme-toggle" class="theme-toggle" aria-pressed="false">☾ Darkmode</button></nav></header>
 <main class="container">
   <div class="hero"><div><h1>Aktueller Skigebietsstatus</h1><p class="sub">Betriebsstatus, Hinweise und Besucherinformationen.</p></div><span class="pill neutral" id="updated">Lade Daten …</span></div>
   <div id="config-warning" class="alert" hidden>Supabase ist noch nicht konfiguriert. Bitte zuerst <code>js/config.js</code> bearbeiten.</div>
@@ -56,3 +57,4 @@ async function refresh() {
 showConfigWarning();
 if(dbReady){ refresh(); subscribeItems(refresh); sb.channel("public-info").on("postgres_changes",{event:"*",schema:"public",table:"notices"},refresh).on("postgres_changes",{event:"*",schema:"public",table:"visitor_info"},refresh).subscribe(); }
 </script></body></html>
+
