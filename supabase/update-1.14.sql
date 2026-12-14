@@ -1,0 +1,12 @@
+begin;
+create table if not exists public.ski_connections (id integer primary key check(id in (1,2)), status text not null default 'unknown' check(status in ('open','closed','preparing','unknown')));
+insert into public.ski_connections(id) values (1),(2) on conflict do nothing;
+alter table public.ski_connections enable row level security;
+grant select on public.ski_connections to anon,authenticated;
+grant update on public.ski_connections to authenticated;
+drop policy if exists connections_read on public.ski_connections;
+create policy connections_read on public.ski_connections for select to anon,authenticated using(true);
+drop policy if exists connections_admin on public.ski_connections;
+create policy connections_admin on public.ski_connections for update to authenticated using(public.is_resort_admin()) with check(public.is_resort_admin());
+do $$ begin alter publication supabase_realtime add table public.ski_connections; exception when duplicate_object then null; end $$;
+commit;
