@@ -30,7 +30,7 @@ function itemRow(x) {
 function renderItems(items){
  $("overview-lift-icon").innerHTML=resortIcon("gondola");$("overview-piste-icon").innerHTML=resortIcon("ski");$("overview-hut-icon").innerHTML=resortIcon("food");$("overview-offer-icon").innerHTML=resortIcon("sled")+'<span class="offer-slash">/</span>'+resortIcon("hike");
  const groups={lift:["lifts","open-lifts"],piste:["pistes","open-pistes"],hut:["huts","open-huts"],offer:["offers","open-offers"]};
- const ratio=list=>list.filter(x=>x.status==="open").length+" / "+list.length;
+ const ratio=list=>{const counted=list.filter(x=>!x.exclude_count);return counted.filter(x=>x.status==="open").length+" / "+counted.length;};
  Object.entries(groups).forEach(([type,[id,counter]])=>{const list=items.filter(x=>x.type===type).sort(compareResortItems);$(id).style.setProperty("--column-rows",Math.max(1,Math.ceil(list.length/2)));$(id).innerHTML=list.length?list.map(itemRow).join(""):'<p class="muted">Keine Einträge vorhanden.</p>';$(counter).textContent=ratio(list);$("count-"+id).textContent=ratio(list);});
  $("open-total").textContent=ratio(items.filter(x=>x.type==="lift"||x.type==="piste"));
  
