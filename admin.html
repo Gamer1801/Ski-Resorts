@@ -14,7 +14,7 @@
 .quick-status.closed { color:#a30000; background:#fde8e9;border-left:4px solid #FF0000; }
 .quick-status option { color:var(--ink); background:var(--paper); }
 @media(max-width:600px) { #items-admin .item-row { flex-wrap:wrap; } }
-.quick-status.unknown{color:#555;background:#e5e5e5}</style><script src="js/icons.js?v=1.8.2"></script><script src="js/sort.js?v=1.8.2"></script><style id="icon-safety">.brand{display:flex;align-items:center;gap:10px}.brand img.brand-logo{width:150px!important;max-width:35vw!important;height:auto!important;max-height:48px!important;object-fit:contain;background:none!important;padding:0!important}.resort-icon{width:24px!important;height:24px!important;max-width:24px!important;max-height:24px!important;object-fit:contain;flex:none!important;vertical-align:middle}.overview-number .resort-icon{width:36px!important;height:36px!important;max-width:36px!important;max-height:36px!important}.resort-icon.icon-dark{display:none!important}html[data-theme="dark"] .resort-icon.icon-light{display:none!important}html[data-theme="dark"] .resort-icon.icon-dark{display:inline-block!important}html[data-theme="dark"] .difficulty-black{border:1px solid white;border-radius:50%}.status-page .status-symbol,.status-page .status-legend .status-symbol{width:22px;height:22px;font-size:15px;line-height:1}.status-page .status-line{gap:9px}</style><style>.resort-icon.lift-icon{width:30px!important;height:30px!important;max-width:30px!important;max-height:30px!important}.overview-number .resort-icon.lift-icon{width:36px!important;height:36px!important;max-width:36px!important;max-height:36px!important}</style><style>#night-settings[hidden],#night-times[hidden]{display:none!important}</style><style>.quick-night{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;font-size:.8rem;cursor:pointer}.quick-night input{width:auto;margin:0;accent-color:#eab308}</style></head>
+.quick-status.unknown{color:#555;background:#e5e5e5}</style><script src="js/icons.js?v=1.8.2"></script><script src="js/sort.js?v=1.8.2"></script><style id="icon-safety">.brand{display:flex;align-items:center;gap:10px}.brand img.brand-logo{width:150px!important;max-width:35vw!important;height:auto!important;max-height:48px!important;object-fit:contain;background:none!important;padding:0!important}.resort-icon{width:24px!important;height:24px!important;max-width:24px!important;max-height:24px!important;object-fit:contain;flex:none!important;vertical-align:middle}.overview-number .resort-icon{width:36px!important;height:36px!important;max-width:36px!important;max-height:36px!important}.resort-icon.icon-dark{display:none!important}html[data-theme="dark"] .resort-icon.icon-light{display:none!important}html[data-theme="dark"] .resort-icon.icon-dark{display:inline-block!important}html[data-theme="dark"] .difficulty-black{border:1px solid white;border-radius:50%}.status-page .status-symbol,.status-page .status-legend .status-symbol{width:22px;height:22px;font-size:15px;line-height:1}.status-page .status-line{gap:9px}</style><style>.resort-icon.lift-icon{width:30px!important;height:30px!important;max-width:30px!important;max-height:30px!important}.overview-number .resort-icon.lift-icon{width:36px!important;height:36px!important;max-width:36px!important;max-height:36px!important}</style><style>#night-settings[hidden],#night-times[hidden]{display:none!important}</style><style>.quick-night{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;font-size:.8rem;cursor:pointer}.quick-night input{width:auto;margin:0;accent-color:#eab308}</style><style>.admin-menu{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin:0 0 18px;flex-wrap:wrap}.admin-tabs{display:flex;flex-wrap:wrap;gap:6px;flex:1}.admin-tabs button{background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:12px 16px}.admin-tabs button[aria-pressed=true]{background:#0363A7;color:white;border-color:#0363A7}[data-admin-page][hidden]{display:none!important}@media(max-width:680px){.admin-tabs{flex-basis:100%;display:grid;grid-template-columns:1fr 1fr}.admin-tabs button{font-size:.85rem;padding:10px 6px}}</style></head>
 <body>
 <header class="topbar"><div class="brand"><img class="brand-logo" width="150" src="assets/icons/logo.png" alt="Kaiserstein"> · ADMINISTRATION</div><nav class="nav"><a href="map.html">Pistenplan</a><a href="status.html">Öffentliche Statustafel</a><button type="button" id="theme-toggle" class="theme-toggle" aria-pressed="false">☾ Darkmode</button></nav></header>
 <main class="container">
@@ -27,8 +27,8 @@
     <div class="actions"><button id="login-btn">Anmelden</button></div><p id="login-message" class="muted" role="status"></p>
   </section>
   <section id="admin-panel" class="hidden">
-    <div class="panel" style="margin-bottom:16px">
-      <div class="hero"><div><h2>Einträge verwalten</h2><p class="sub">Statusänderungen werden direkt veröffentlicht.</p></div><button class="secondary" id="logout-btn">Abmelden</button></div>
+   <div class="admin-menu"><nav aria-label="Verwaltungsbereiche" class="admin-tabs"><button type="button" data-admin-tab="items" aria-pressed="true">Statusverwaltung</button><button type="button" data-admin-tab="edit" aria-pressed="false">Einträge erstellen / bearbeiten</button><button type="button" data-admin-tab="notices" aria-pressed="false">Aktuelle Hinweise</button><button type="button" data-admin-tab="info" aria-pressed="false">Besucherinformationen</button></nav><button class="secondary" id="logout-btn">Abmelden</button></div>
+    <div class="panel" data-admin-page="edit" hidden style="margin-bottom:16px"><h2>Einträge erstellen / bearbeiten</h2><p class="sub">Änderungen werden mit Speichern veröffentlicht.</p>
       <form id="item-form">
         <input type="hidden" id="item-id">
         <div class="form-grid">
@@ -43,17 +43,17 @@
         <p id="form-message" class="muted" role="status"></p>
       </form>
     </div>
-    <div class="panel" style="margin-bottom:16px"><h2>Einträge verwalten</h2><div id="entry-tabs" class="entry-tabs" role="group" aria-label="Einträge nach Kategorie filtern"></div><div id="items-admin"></div></div>
-    <div class="grid">
-      <section class="panel">
+    <div class="panel" data-admin-page="items" style="margin-bottom:16px"><div class="hero"><div><h2>Statusverwaltung</h2><p class="sub">Statusänderungen werden direkt veröffentlicht.</p></div><button type="button" id="new-entry">+ Neuer Eintrag</button></div><div id="entry-tabs" class="entry-tabs" role="group" aria-label="Einträge nach Kategorie filtern"></div><div id="items-admin"></div></div>
+    <div>
+      <section class="panel" data-admin-page="notices" hidden>
         <h2>Hinweis veröffentlichen</h2>
         <label for="notice-title">Titel</label><input id="notice-title" placeholder="z. B. Windwarnung">
         <label for="notice-body">Text</label><textarea id="notice-body"></textarea>
         <label for="notice-level">Darstellung</label><select id="notice-level"><option value="">Normal</option><option value="warning">Wichtig</option><option value="danger">Dringend</option></select>
-        <button id="add-notice" style="margin-top:12px">Hinweis veröffentlichen</button>
-        <label for="notice-icon">Meldungssymbol</label><select id="notice-icon"><option value="warning">⚠ Warnung</option><option value="wind">Wind</option><option value="snow">Schneefall</option><option value="info">ⓘ Information</option><option value="closed">⊘ Sperrung</option><option value="clock">Uhrzeit</option><option value="none">Kein Symbol</option></select><div id="notice-admin" style="margin-top:12px"></div>
+        
+        <label for="notice-icon">Meldungssymbol</label><select id="notice-icon"><option value="warning">⚠ Warnung</option><option value="wind">Wind</option><option value="snow">Schneefall</option><option value="info">ⓘ Information</option><option value="closed">⊘ Sperrung</option><option value="clock">Uhrzeit</option><option value="none">Kein Symbol</option></select><button id="add-notice" style="margin-top:12px">Hinweis veröffentlichen</button><h2 style="margin-top:24px">Vorhandene Hinweise</h2><div id="notice-admin" style="margin-top:12px"></div>
       </section>
-      <section class="panel">
+      <section class="panel" data-admin-page="info" hidden>
         <h2>Besucherinformationen</h2>
         <label for="info-title">Titel</label><input id="info-title" placeholder="z. B. Kassenöffnungszeiten">
         <label for="info-body">Information</label><textarea id="info-body"></textarea>
@@ -66,6 +66,9 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="js/config.js"></script><script src="js/common.js"></script><script>if(window.STATUS_LABELS){STATUS_LABELS.unknown="Status unbekannt";STATUS_CLASS.unknown="unknown";}</script>
 <script>
 const $=id=>document.getElementById(id);
+function showAdminPage(key){document.querySelectorAll('[data-admin-page]').forEach(p=>p.hidden=p.dataset.adminPage!==key);document.querySelectorAll('[data-admin-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.adminTab===key)));}
+document.querySelectorAll('[data-admin-tab]').forEach(b=>b.onclick=()=>showAdminPage(b.dataset.adminTab));
+$('new-entry').onclick=()=>{$('reset-form').click();showAdminPage('edit');};
 function msg(id,text){$(id).textContent=text;}
 function setLoggedIn(on){$("login-panel").classList.toggle("hidden",on);$("admin-panel").classList.toggle("hidden",!on);}
 async function isAdmin(user){
@@ -163,6 +166,7 @@ $("icon-key").addEventListener("change",updateIconPreview);
 function syncNight(defaults=false){const type=$("type").value;$("night-settings").hidden=type==="hut";$("night-label").textContent=type==="offer"?"Heute Nachtrodeln":"Heute Nachtski";if(defaults){$("night-start").value="17:00";$("night-end").value=type==="offer"?"21:00":"20:00";}$("night-times").hidden=!$("night-enabled").checked;}
 $("type").addEventListener("change",()=>syncNight(true));$("night-enabled").addEventListener("change",()=>syncNight());syncNight(true);
 function editItem(x){
+  showAdminPage("edit");
   $("icon-key").value=x.icon_key||"";updateIconPreview();$("item-id").value=x.id;$("type").value=x.type;$("name").value=x.name;$("status").value=x.status;
   $("night-enabled").checked=!!x.night_enabled;syncNight(true);if(x.night_start)$("night-start").value=x.night_start.slice(0,5);if(x.night_end)$("night-end").value=x.night_end.slice(0,5);$("hours").value=x.operating_hours||"";$("map-key").value=x.map_key||"";$("description").value=x.description||"";
   window.scrollTo({top:0,behavior:"smooth"});msg("form-message","Eintrag wird bearbeitet. Änderungen mit Speichern veröffentlichen.");
