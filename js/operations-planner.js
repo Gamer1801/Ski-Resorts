@@ -1,0 +1,27 @@
+(function(g){
+function plan({now,items,recs,settings,previous={}}){
+ const minute=now.hour*60+now.minute, actions=[], holds={};
+ const desired=new Map(items.map(x=>[x.name,x.status]));
+ for(const r of recs)if(r.decision!=='Ignoriert')desired.set(r.name,r.to);
+ const active=minute>=510&&minute<990;
+ for(const r of recs){if(r.decision==='Ignoriert')continue; if(!active)continue;
+ const key=(r.table||'resort_items')+':'+r.id;
+ if(r.to==='open'&&r.from!=='open'){
+ const first=previous.holds?.[key]??minute;holds[key]=first;
+ if(minute-first<15)continue;
+ }else delete holds[key];
+ actions.push({...r,minute,...(r.to==='preparing'?{forecastMinute:(Math.floor(minute/60)+1)*60}: {})});
+ }
+ const both=['Kaisersteinbahn I','Kaisersteinbahn II'].every(n=>desired.get(n)==='open');
+ const drive=previous.drive||(both?'Durchlaufbetrieb':'Umlaufbetrieb');let transition=previous.transition||null;
+ if(active&&both&&drive==='Umlaufbetrieb'&&minute>=690&&minute<=810&&!transition&&settings.allowMiddaySwitch){transition={start:minute,end:minute+20,target:'Durchlaufbetrieb'};}
+ if(transition&&(!both||!active))transition=null;
+ const nextDrive=transition&&minute>=transition.end?transition.target:(!both?'Umlaufbetrieb':drive);
+ if(transition&&minute>=transition.end)transition=null;
+ if(transition&&active){for(const x of items.filter(x=>['Kaisersteinbahn I','Kaisersteinbahn II'].includes(x.name)&&x.status==='open'&&!settings.locks?.[x.id])){const idx=actions.findIndex(a=>a.id===x.id);if(idx>=0)actions.splice(idx,1);actions.push({id:x.id,name:x.name,from:x.status,to:'preparing',reason:'Betriebsartenwechsel',minute,forecastMinute:transition.end});}}
+ const warnings=recs.filter(r=>r.to==='preparing'&&r.decision!=='Ignoriert').map(r=>r.name+': '+(r.to==='preparing'?'vorübergehend in Vorbereitung':'geschlossen'));
+ const nightActions=items.filter(x=>['lift','piste','sled'].includes(x.type)||x.name==='Rodelbahn Kaiserstein'||x.name==='Rodelbahn Almspitzhaus').filter(x=>!settings.locks?.[x.id]).map(x=>{const key=x.type==='piste'?(x.map_key?.split(':').pop()||x.name.match(/^\d+[a-z]?/i)?.[0]):x.name;const sled=key==='Rodelbahn Kaiserstein';const ski=['Kaisersteinbahn I','Jägerwaldbahn','1','3a','3'].includes(key);const enabled=(sled||(ski&&[3,6].includes(now.weekday)))&&(desired.get(x.name)==='open')&&(key!=='3'||settings.demand!=='low');return {id:x.id,enabled,from:!!x.night_enabled,start:'17:00',end:sled?'21:00':'20:00'};}).filter(x=>x.enabled!==x.from);
+ return {actions,nightActions,holds,drive:nextDrive,transition,notice:warnings.length?'Betriebseinschränkungen: '+warnings.join('; '):null,nightSki:[3,6].includes(now.weekday),nightSled:true};
+}
+g.OperationsPlanner={plan};
+})(typeof window==='undefined'?globalThis:window);

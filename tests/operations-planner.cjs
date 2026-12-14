@@ -1,0 +1,9 @@
+const assert=require('node:assert/strict');require('../js/operations-planner.js');const plan=globalThis.OperationsPlanner.plan;
+const r={id:1,name:'Wettersteinbahn',from:'open',to:'preparing',reason:'Wind'};
+const base={now:{hour:10,minute:0,weekday:3},items:[],recs:[r],settings:{}};
+assert.equal(plan(base).actions[0].to,'preparing');assert.equal(plan({...base,now:{hour:17,minute:0,weekday:3}}).actions.length,0);assert.equal(plan({...base,recs:[{...r,decision:'Ignoriert'}]}).actions.length,0);
+const reopen={...base,recs:[{...r,from:'preparing',to:'open'}]};const first=plan(reopen);assert.equal(first.actions.length,0);assert.equal(plan({...reopen,now:{hour:10,minute:15,weekday:3},previous:first}).actions.length,1);
+assert.equal(plan(base).nightSki,true);assert.equal(plan({...base,now:{hour:10,minute:0,weekday:4}}).nightSki,false);
+const switchBase={...base,now:{hour:12,minute:0,weekday:6},items:[{name:'Kaisersteinbahn I',status:'open'},{name:'Kaisersteinbahn II',status:'open'}],recs:[],settings:{allowMiddaySwitch:true}};assert.equal(plan({...switchBase,previous:{drive:'Umlaufbetrieb'}}).transition.end,740);assert.equal(plan({...switchBase,now:{hour:12,minute:20,weekday:6},previous:plan({...switchBase,previous:{drive:'Umlaufbetrieb'}})}).drive,'Durchlaufbetrieb');console.log('9 planner assertions passed');
+const nightItems=[{id:'a',name:'Kaisersteinbahn I',type:'lift',status:'open',night_enabled:false},{id:'b',name:'Rodelbahn Kaiserstein',type:'sled',status:'open',night_enabled:false},{id:'c',name:'Rodelbahn Almspitzhaus',type:'sled',status:'open',night_enabled:false}];
+assert.deepEqual(plan({...base,items:nightItems}).nightActions.map(x=>x.id),['a','b']);assert.deepEqual(plan({...base,items:nightItems,now:{hour:10,minute:0,weekday:4}}).nightActions.map(x=>x.id),['b']);console.log('Night planning assertions passed');

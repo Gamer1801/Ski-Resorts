@@ -1,0 +1,7 @@
+Kaiserstein Update 2.5 – zusammengeführter Release-Kandidat
+
+Installation erst in einer Testkopie: Dateien ins Repository übernehmen, config.js und common.js unverändert lassen. Nur supabase/update-2.5.sql ausführen (ältere SQL-Dateien nicht erneut ausführen).
+Server: Edge Function operations mit den zwei JS-Modulen deployen, JWT-Prüfung für diese Funktion deaktivieren, Secret OPERATIONS_CRON_SECRET setzen. Cron per HTTPS POST mit x-operations-secret einrichten. Geheimnisse niemals im öffentlichen Repository speichern.
+Automatik ist absichtlich gesperrt bis zur Abnahme (settings.serverVerified). Keine Freigabe auf Produktionsdaten ohne Integrationstest.
+Bekannte Einschränkungen: 20-Minuten-Umstellung kann durch 15-Minuten-Abfrage länger dauern; Rückfahrlogik, allgemeine automatische Warnmeldungen, manuelle Sperren und Prognosen sind nicht vollständig abgenommen. Keine Browser-, SQL-Ausführungs- oder Live-Supabase-Tests. Nur lokale JS-Tests. Keine reale Anlagensteuerung.
+Öffentliche Einzelprognosen ausschließlich bei Liften in Vorbereitung in status.html, keine im Pistenplan.
