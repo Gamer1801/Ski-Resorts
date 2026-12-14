@@ -91,9 +91,9 @@ $("reset-form").addEventListener("click",()=>{$("item-form").reset();updateIconP
 $("item-form").addEventListener("submit",async e=>{
   e.preventDefault();
   const id=$("item-id").value;
-  const nightEnabled=$("type").value!=="hut"&&$("night-enabled").checked;
+  const nightEnabled=allowsNight($("type").value,$("name").value)&&$("night-enabled").checked;
   if(nightEnabled&&(!$("night-start").value||!$("night-end").value)){msg("form-message","Bitte beide Nachtbetriebszeiten angeben.");return;}
-  const row={map_icon_key:$("map-icon-key").value||null,lift_prefix:$("type").value==="lift"?$("lift-prefix").value||null:null,exclude_count:$("exclude-count").checked,night_enabled:nightEnabled,night_start:$("type").value!=="hut"?$("night-start").value||null:null,night_end:$("type").value!=="hut"?$("night-end").value||null:null,icon_key:$("icon-key").value||null,type:$("type").value,name:$("name").value.trim(),status:$("status").value,operating_hours:$("hours").value.trim(),map_key:$("map-key").value||null,description:$("description").value.trim()};
+  const row={map_icon_key:$("map-icon-key").value||null,lift_prefix:$("type").value==="lift"?$("lift-prefix").value||null:null,exclude_count:$("exclude-count").checked,night_enabled:nightEnabled,night_start:allowsNight($("type").value,$("name").value)?$("night-start").value||null:null,night_end:allowsNight($("type").value,$("name").value)?$("night-end").value||null:null,icon_key:$("icon-key").value||null,type:$("type").value,name:$("name").value.trim(),status:$("status").value,operating_hours:$("hours").value.trim(),map_key:$("map-key").value||null,description:$("description").value.trim()};
   const result=id?await sb.from("resort_items").update(row).eq("id",id):await sb.from("resort_items").insert(row);
   if(result.error){msg("form-message","Fehler: "+result.error.message);return;}
   msg("form-message","Gespeichert und veröffentlicht.");$("item-form").reset();updateIconPreview();syncNight(true);$("item-id").value="";await refreshAdmin();
@@ -119,7 +119,7 @@ async function moveItem(id,dir){
  [list[i],list[j]]=[list[j],list[i]];sorting=true;renderAdminItems();
  try{const {error}=await sb.rpc('set_resort_order',{p_type:type,p_ids:list.map(x=>x.id)});if(error)throw error;adminItems=await loadItems();}catch(e){alert('Sortierung konnte nicht gespeichert werden: '+e.message);}finally{sorting=false;renderAdminItems();}
 }
-function quickNight(x){if(!['lift','piste','offer'].includes(x.type))return '';return `<label class="quick-night"><input type="checkbox" data-quick-night="${x.id}" ${x.night_enabled?'checked':''}><span style="color:#eab308" aria-hidden="true">💡</span>${x.type==='offer'?'Nachtrodeln':'Nachtski'}</label>`;}
+function allowsNight(type,name){return type==='lift'||type==='piste'||(type==='offer'&&/rodelbahn/i.test(name||''));}function quickNight(x){if(!allowsNight(x.type,x.name))return '';return `<label class="quick-night"><input type="checkbox" data-quick-night="${x.id}" ${x.night_enabled?'checked':''}><span style="color:#eab308" aria-hidden="true">💡</span>${x.type==='offer'?'Nachtrodeln':'Nachtski'}</label>`;}
 function renderAdminItems(){
   const tabs = $("entry-tabs");
   if (!tabs.children.length) {
@@ -163,8 +163,8 @@ function renderAdminItems(){
 }
 function updateIconPreview(){$("icon-preview").innerHTML=resortIcon($("icon-key").value);$("map-icon-preview").innerHTML=resortIcon($("map-icon-key").value);$("prefix-field").hidden=$("type").value!=="lift";}$("map-icon-key").addEventListener("change",updateIconPreview);$("type").addEventListener("change",updateIconPreview);
 $("icon-key").addEventListener("change",updateIconPreview);
-function syncNight(defaults=false){const type=$("type").value;$("night-settings").hidden=type==="hut";$("night-label").textContent=type==="offer"?"Heute Nachtrodeln":"Heute Nachtski";if(defaults){$("night-start").value="17:00";$("night-end").value=type==="offer"?"21:00":"20:00";}$("night-times").hidden=!$("night-enabled").checked;}
-$("type").addEventListener("change",()=>syncNight(true));$("night-enabled").addEventListener("change",()=>syncNight());syncNight(true);
+function syncNight(defaults=false){const type=$("type").value;const allowed=allowsNight(type,$("name").value);$("night-settings").hidden=!allowed;$("night-enabled").disabled=!allowed;$("night-label").textContent=type==="offer"?"Heute Nachtrodeln":"Heute Nachtski";if(defaults){$("night-start").value="17:00";$("night-end").value=type==="offer"?"21:00":"20:00";}$("night-times").hidden=!$("night-enabled").checked;}
+$("name").addEventListener("input",()=>syncNight());$("type").addEventListener("change",()=>syncNight(true));$("night-enabled").addEventListener("change",()=>syncNight());syncNight(true);
 function editItem(x){
   $("exclude-count").checked=!!x.exclude_count;
   showAdminPage("edit");
