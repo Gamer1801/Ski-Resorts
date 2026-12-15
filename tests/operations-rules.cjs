@@ -22,3 +22,23 @@ a=test({},{demand:'low',main:true});assert.equal(a.states.Muldenlift,'open');
 console.log('New dependency tests passed');
 for(const k of Object.keys(R.lifts)){assert.ok(Number.isFinite(R.axes[k]));const axis=R.axes[k];assert.ok(R.wind(k,{gust:60,direction:axis},{directionModel:'map'}).gust<R.wind(k,{gust:60,direction:axis+90},{directionModel:'map'}).gust);}
 console.log('Map axis tests passed');
+
+a=test({gust:92,direction:270,nextGust:40});assert.deepEqual(a.connections,['preparing','preparing']);
+a=test({gust:92,direction:270,nextGust:40},{snow:{'11':0,'11a':0}});assert.equal(a.connections[0],'closed');
+console.log('Connection preparation tests passed');
+const series=R.testWindSeries('2026-12-15',570,[95,55,35,30],270,0);
+assert.equal(series[0].g,95);assert.equal(series[1].g,85);assert.equal(series[4].g,55);assert.equal(series[12].g,30);assert.equal(series.at(-1).g,30);assert.equal(series.at(-1).t,'2026-12-15T23:45');
+assert.equal(R.testWindSeries('2026-12-15',1435,[95,55,35,30],270,0).length,1);
+const improving=test({hour:9,minute:30,gust:95,direction:270,series});assert.equal(improving.states.Wettersteinbahn,'preparing');
+const persistent=test({hour:9,minute:30,gust:95,direction:270,series:R.testWindSeries('2026-12-15',570,[95,95,95,95],270,0)});assert.equal(persistent.states.Wettersteinbahn,'closed');
+// Realistic hut fixture: initially closed, but reachable via the Hochkopf return route.
+items.push({id:'hut-test',name:'Steinkopfhütte',type:'hut',status:'closed'});
+const lockLift=k=>({[items.find(x=>x.name===k).id]:true});
+a=test({},{locks:lockLift('Steinkopfbahn')});assert.equal(a.states.Hochkopflift,'open');assert.equal(a.states['16'],'open');assert.equal(a.states.Steinkopfhütte,'open');
+a=test({},{locks:{...lockLift('Steinkopfbahn'),'hut-test':true}});assert.equal(a.states['16'],'closed');
+a=test({},{locks:lockLift('Steinkopfbahn'),snow:{'19':0,'16a':0}});assert.equal(a.states.Hochkopflift,'closed');
+a=test({},{locks:lockLift('Steinkopfbahn'),snow:{'16a':0}});assert.equal(a.states.Hochkopflift,'open');
+a=test({},{locks:{...lockLift('Steinkopfbahn'),...lockLift('Schartenlift')},snow:{'16a':0}});assert.equal(a.states.Hochkopflift,'closed');
+a=test({},{locks:lockLift('Dorfalmbahn'),main:false,demand:'low'});assert.equal(a.states.Übungshang,'open');assert.equal(a.connections[1],'closed');
+a=test({},{locks:{...lockLift('Kaisersteinbahn II'),...lockLift('Steinkopfbahn')}});assert.equal(a.connections[0],'open');
+console.log('Additional return route and replacement tests passed');

@@ -40,11 +40,12 @@ Deno.serve(async(req)=>{if(req.method==='OPTIONS')return new Response(null,{stat
  if(hour>=17)recs.splice(0,recs.length);
  const report={ack:old?.report.ack||old?.acknowledged||false,created:old?.report.created||now.toISOString(),weather:w,recs:recs.map((r:any)=>({...r,decision:old?.report.recs?.find((o:any)=>o.id===r.id&&o.table===r.table&&o.from===r.from&&o.to===r.to&&o.reason===r.reason&&o.decision==='Ignoriert')?.decision||null})),history:old?.report.history||[]};
  const minute=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Vienna',minute:'2-digit'}).format(now));
- const links=await q(db.from('ski_connections').select('*'));for(const x of links){const to=recs.connections[Number(x.id)-1];if(hour<17&&to&&to!==x.status)report.recs.push({id:x.id,table:'ski_connections',name:Number(x.id)===1?'Kaiserstein → St. Jakob':'St. Jakob → Kaiserstein',from:x.status,to,reason:'Skiverbindung',decision:null});}
+ const links=await q(db.from('ski_connections').select('*'));for(const x of links){const to=recs.connections[Number(x.id)-1];if(hour<17&&to&&to!==x.status)report.recs.push({id:x.id,table:'ski_connections',name:Number(x.id)===1?'Kaiserstein → St. Jakob':'St. Jakob → Kaiserstein',from:x.status,to,reason:'Skiverbindung',description:rules.connectionDescription(x.id,to),decision:null});}
  const plan=(globalThis as any).OperationsPlanner.plan({now:{hour,minute,weekday:new Date(day+'T12:00:00Z').getUTCDay()},items,recs:report.recs,settings:s,weather:w,previous:old?.report.plan||{}});
  const observedAt=now.toISOString();
  const observations={...(old?.report.observations||{})};
  for(const x of items){const h=rules.hours(x),inHours=hour*60+minute>=h.start&&hour*60+minute<h.end;const status=inHours?x.status:'outside';const previous=observations[x.id]||[];if(previous.at(-1)?.status!==status)observations[x.id]=[...previous,{status,at:observedAt,name:x.name}];}
+ for(const x of links){const key='connection:'+x.id;const status=hour*60+minute>=510&&hour*60+minute<990?x.status:'outside';const previous=observations[key]||[];if(previous.at(-1)?.status!==status)observations[key]=[...previous,{status,at:observedAt,name:Number(x.id)===1?'Kaiserstein → St. Jakob':'St. Jakob → Kaiserstein'}];}
  Object.assign(report,{weatherSamples:[...(old?.report.weatherSamples||[]),{at:observedAt,gust:w.gust,temp:w.temp,snow:w.snow}],observations,plan,evaluatedAt:now.toISOString(),schedule:hour<17?(globalThis as any).OperationsRules.schedule(items,w,s,report.recs):old?.report.schedule||[]}); Object.assign(report,{text:rules.text(items,report,s,day)}); Object.assign(report,{morningText:old?.report.morningText||(report as any).text});
  // Automatic writes only in explicitly selected automatic mode.
  if(s.mode==='auto'&&s.serverVerified===true){

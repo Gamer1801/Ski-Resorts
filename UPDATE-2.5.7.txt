@@ -1,0 +1,29 @@
+2.5.7 – erster Entwicklungsstand
+Bewertungsanzeige und deutsche Wetterfelder. Noch nicht installieren. Keine SQL-Änderungen.
+
+Interner lokaler Testmodus: nur lesender Zugriff, keine Speicherung. Keine Prognose oder serverseitige Zeitsteuerung im Test.
+
+Teil 3: Gemeinsame Empfehlungsdarstellung; keine neuen SQL-Updates. Browserprüfung offen.
+
+2.5.7 Teil 4: einklappbare Empfehlungen, responsive Übersicht, vorläufige Verbindungsbewertung mit preparing. Öffentliche Darstellung und DB-Constraints noch prüfen.
+
+Stand 5: strukturierte interne Begründungen aus den Bewertungsregeln. Keine SQL-Änderung.
+
+Stand 6: Wetteransicht mit Windrichtung, Sichtweite in km, Wetterzustand-Auswahl, Prognosetabelle und automatischer Positionierung des Winddiagramms. Browserprüfung offen. Keine SQL-Änderung.
+
+Stand 7: Gruppierte Statussperren mit Zähler und Saisonzeitleiste mit aktueller Phase und nächstem Abschnitt. Keine SQL-Änderung. Browserprüfung offen.
+
+Stand 8: gruppierte Saisonberichtstabellen, fehlende Zeitabschnitte als Gedankenstrich, deutsche Datums- und Zahlenformate, Drucklogo. Browserprüfung offen. Keine SQL-Änderung.
+Stand 9: Kartenanzeige beider Verbindungen, serverseitige Beobachtungen ab Installation (08:30–16:30), Saisonbericht-Kategorie. Bestehende SQL-Datei 1.14 erlaubt preparing bereits. Live-DB und Browser nicht geprüft. Keine SQL-Änderung vorgesehen.
+
+Stand 10: Kartenänderung aus Stand 9 verworfen; map.html nicht enthalten. Interne Teilrouten, Verbindungstexte und lokale Windprognose ergänzt. Keine SQL-Änderung.
+
+Stand 11: Kategorie-Summen (Anlagentage und Anlagenstunden), Statusanteile als Balken, CSS-Seitenzahlen im Druck (browserabhängig). Keine SQL-Änderung.
+
+Stand 12: lokaler Testwetterverlauf mit drei Stundenwerten, linearer Interpolation, Wetterzustand und Sichtweite. Keine Schreibzugriffe im Test. Browserprüfung offen. Keine SQL-Änderung.
+
+Entwicklungsstand 13: Rückfahrtests ergänzt, Steinkopfhütte bei geplanter Öffnung berücksichtigt; Sturmsonderregel nur bei wetterbedingter Einschränkung. Keine SQL-Änderung.
+
+Stand 14: Chromium-Komponententest mit lokalen Testdaten, zehn Tabs und Testbewertung ohne Laufzeitfehler. Cache-Version operations.js korrigiert. Vollständige Browserintegration, Druck und Live-Server noch offen.
+
+Abschlussstand: Druckfenster initialisiert, Logo-URL relativ zur Dokumentbasis. Chromium-Test mit 60 künstlichen Anlagen erzeugt fünf A4-Seiten mit Seitenzahlen; Logo im isolierten Test nicht verifiziert. Alle vier Testdateien bestanden. Vollständige vier Edge-Dateien enthalten. Keine SQL-Änderung vorgesehen. Live-Supabase und tatsächlicher automatischer Betrieb bleiben ungeprüft. Installation zunächst im manuellen Modus; config.js, map.html und status.html bleiben unverändert.
