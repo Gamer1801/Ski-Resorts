@@ -10,3 +10,8 @@ a=test({},{snow:{'14':0}});assert.equal(a.states.Schartenlift,'closed');
 a=test({},{demand:'low'});assert.equal(a.states.Muldenlift,'closed');assert.equal(a.states.Übungshang,'closed');
 a=test({},{main:false,weekend:false});assert.equal(a.states['3'],'closed');assert.equal(a.states['16a'],'closed');
 console.log('Rules scenarios passed');
+a=test({gust:92,direction:270,nextGust:40});for(const k of ['Spitzalmbahn','Steinkopfbahn','Hochkopflift','Schartenlift','12','13','14','15','16','17','18','19'])assert.equal(a.states[k],'preparing',k);
+a=test({},{demand:'low'});assert.equal(a.states.Steinalmlift,'closed');a=test({gust:80,direction:270,nextGust:40},{demand:'low'});assert.equal(a.states.Steinalmlift,'open');console.log('Temporary dependencies passed');
+a=test({gust:90.4,nextGust:92,hour:8,series:[{t:'2026-12-15T09:00',g:92},{t:'2026-12-15T12:00',g:50},{t:'2026-12-15T13:00',g:45}]});assert.equal(a.states.Spitzalmbahn,'preparing');assert.equal(a.states.Wettersteinbahn,'preparing');console.log('Full day forecast passed');
+
+assert.equal(R.wind('Steinkopfbahn',{gust:72,direction:270},{}).bad,true);assert.equal(R.wind('Spitzalmbahn',{gust:72,direction:270},{}).bad,false);assert.equal(R.wind('Hochkopflift',{gust:90,direction:0},{}).bad,false);assert.equal(R.wind('Hochkopflift',{gust:90,direction:270},{}).bad,true);console.log('Local wind tests passed');

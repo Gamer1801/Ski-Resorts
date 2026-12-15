@@ -1,0 +1,6 @@
+Update 2.5.4 (kumulativ ab 2.5)
+Dateien überschreiben, committen und pushen. Keine neue SQL-Migration, sofern 2.5 SQL bereits installiert ist.
+Alte settings.limits bleiben gespeichert, werden aber nicht mehr verwendet: neue lokale Grenzwerte und Windfaktoren unter Einstellungen.
+West/Ost: Sektoren 45–135 und 225–315 Grad; außerhalb Faktor 0,9 für Kaisersteinbahn II, Wettersteinbahn und Spitzalmbahn. Hochkopf Nordsektor +/-22,5 Grad: Faktor 0,75 des Grundfaktors.
+Edge Function operations: alle drei Dateien aus supabase/functions/operations zusammen deployen. Supabase CLI im Repository: supabase login; supabase link --project-ref DEINE_PROJEKT_ID; supabase secrets set OPERATIONS_CRON_SECRET=DEIN_LANGES_ZUFAELLIGES_GEHEIMNIS; supabase functions deploy operations --no-verify-jwt. Geheimnis nicht in Git speichern. Funktion prüft eigenen x-operations-secret Header. Cron separat einrichten (10 Minuten), zunächst manueller Modus. ServerVerified nicht vor Abnahmetest aktivieren. GitHub Pages deployt keine Edge Functions.
+Lokale Node-Tests, keine Live-Abnahme in Supabase oder Browser. Nur Simulation, keine realen Sicherheitsgrenzwerte.

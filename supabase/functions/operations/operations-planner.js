@@ -4,13 +4,13 @@ function plan({now,items,recs,settings,previous={}}){
  const desired=new Map(items.map(x=>[x.name,x.status]));
  for(const r of recs)if(r.decision!=='Ignoriert')desired.set(r.name,r.to);
  const active=minute>=510&&minute<990;
- for(const r of recs){if(r.decision==='Ignoriert')continue; if(!active)continue;
+ for(const r of recs){if(r.decision==='Ignoriert')continue; if(!active)continue; const item=items.find(x=>x.id===r.id&&r.table!=='ski_connections');const h=g.OperationsRules.hours(item||{name:r.name});if(minute<h.start||minute>=h.end)continue;
  const key=(r.table||'resort_items')+':'+r.id;
  if(r.to==='open'&&r.from!=='open'){
  const first=previous.holds?.[key]??minute;holds[key]=first;
  if(minute-first<15)continue;
  }else delete holds[key];
- actions.push({...r,minute,...(r.to==='preparing'?{forecastMinute:(Math.floor(minute/60)+1)*60}: {})});
+ actions.push({...r,minute});
  }
  const both=['Kaisersteinbahn I','Kaisersteinbahn II'].every(n=>desired.get(n)==='open');
  const drive=previous.drive||(both?'Durchlaufbetrieb':'Umlaufbetrieb');let transition=previous.transition||null;
