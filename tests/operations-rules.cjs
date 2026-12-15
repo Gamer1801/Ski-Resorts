@@ -42,3 +42,12 @@ a=test({},{locks:{...lockLift('Steinkopfbahn'),...lockLift('Schartenlift')},snow
 a=test({},{locks:lockLift('Dorfalmbahn'),main:false,demand:'low'});assert.equal(a.states.Übungshang,'open');assert.equal(a.connections[1],'closed');
 a=test({},{locks:{...lockLift('Kaisersteinbahn II'),...lockLift('Steinkopfbahn')}});assert.equal(a.connections[0],'open');
 console.log('Additional return route and replacement tests passed');
+const noticeWeather={...weather,hour:10,minute:0};
+const noticeSettings={...settings,main:false,demand:'low'};
+const normalRecs=R.evaluate(items,noticeWeather,noticeSettings);
+assert.equal(R.notice(items,normalRecs,noticeWeather,noticeSettings),'');
+const stormWeather={...noticeWeather,gust:96,direction:270,nextGust:96};
+const stormNotice=R.notice(items,R.evaluate(items,stormWeather,noticeSettings),stormWeather,noticeSettings);
+assert.ok(stormNotice.includes('Wettersteinbahn'));assert.ok(!stormNotice.includes('Muldenlift'));assert.ok(!stormNotice.includes('Übungshang'));
+assert.equal(R.notice(items,[],{...stormWeather,hour:17},noticeSettings),'');
+console.log('Public notice tests passed');

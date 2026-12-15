@@ -46,10 +46,11 @@ Deno.serve(async(req)=>{if(req.method==='OPTIONS')return new Response(null,{stat
  const observations={...(old?.report.observations||{})};
  for(const x of items){const h=rules.hours(x),inHours=hour*60+minute>=h.start&&hour*60+minute<h.end;const status=inHours?x.status:'outside';const previous=observations[x.id]||[];if(previous.at(-1)?.status!==status)observations[x.id]=[...previous,{status,at:observedAt,name:x.name}];}
  for(const x of links){const key='connection:'+x.id;const status=hour*60+minute>=510&&hour*60+minute<990?x.status:'outside';const previous=observations[key]||[];if(previous.at(-1)?.status!==status)observations[key]=[...previous,{status,at:observedAt,name:Number(x.id)===1?'Kaiserstein → St. Jakob':'St. Jakob → Kaiserstein'}];}
- Object.assign(report,{weatherSamples:[...(old?.report.weatherSamples||[]),{at:observedAt,gust:w.gust,temp:w.temp,snow:w.snow}],observations,plan,evaluatedAt:now.toISOString(),schedule:hour<17?(globalThis as any).OperationsRules.schedule(items,w,s,report.recs):old?.report.schedule||[]}); Object.assign(report,{text:rules.text(items,report,s,day)}); Object.assign(report,{morningText:old?.report.morningText||(report as any).text});
+ Object.assign(report,{weatherSamples:[...(old?.report.weatherSamples||[]),{at:observedAt,gust:w.gust,temp:w.temp,snow:w.snow}],observations,plan,evaluatedAt:now.toISOString(),schedule:hour<17?(globalThis as any).OperationsRules.schedule(items,w,s,report.recs):old?.report.schedule||[]}); Object.assign(report,{technicalFaults:await q(db.from('technical_fault_details').select('item_id,reason,started_at'))}); Object.assign(report,{text:rules.text(items,report,s,day)}); Object.assign(report,{morningText:old?.report.morningText||(report as any).text});
+ Object.assign(report,{weatherWindows:hour<17?rules.weatherWindows(items,w,{...s,locks:ignoredLocks,weekend:[0,6].includes(new Date(day+'T12:00:00Z').getUTCDay())}):[]});
  // Automatic writes only in explicitly selected automatic mode.
  if(s.mode==='auto'&&s.serverVerified===true){
- const result=await q(db.rpc('operations_apply',{p_day:day,p_report:report,p_actions:plan.actions,p_notice:hour>=17?null:rules.notice(items,plan.actions)||null}));
+ const result=await q(db.rpc('operations_apply',{p_day:day,p_report:report,p_actions:plan.actions,p_notice:hour>=17?null:rules.notice(items,hour*60+minute<510?report.recs:plan.actions,w,s)||null}));
  return reply({automaticWrites:true,result});
  }
  await q(db.from('operations_reports').upsert({day,report,acknowledged:report.ack,updated_at:now.toISOString()}));return reply({recommendations:recs.length,automaticWrites:false});

@@ -1,0 +1,13 @@
+KAISERSTEINER BERGBAHNEN – 2.5.8 – Installationskandidat
+Basis: Testpaket 6, Programmcode unverändert. Sieben lokale Node-Testdateien bestanden.
+Keine produktive Freigabe: SQL und vollständige Liveintegration noch nicht verifiziert.
+
+1. Website, Edge Function und Datenbank sichern. Aktuellen Stand von status.html und admin.html mit Paket vergleichen; lokale Anpassungen nicht überschreiben.
+2. Betriebsautomatik auf manuell stellen und laufende automatische Ausführungen abwarten.
+3. In Supabase SQL Editor supabase/update-2.5.8.sql zunächst in einer Testumgebung ausführen. Voraussetzung: bisheriges Schema einschließlich is_resort_admin, operations_state, operations_reports und operations_apply. Bei Fehler nicht fortfahren.
+4. admin.html, status.html und die fünf Dateien unter js/ an denselben Pfaden im bestehenden Repository aktualisieren. Keine anderen Dateien löschen. config.js und Pistenplan bleiben unverändert.
+5. Alle vier Dateien unter supabase/functions/operations/ gemeinsam als Edge Function operations bereitstellen. Bestehende Secrets und Einstellungen beibehalten.
+6. Im manuellen Modus Störung aktivieren, bearbeiten, neu laden und aufheben. Öffentliche Anzeige, Archiv und Saisonbericht prüfen. Mit anonymem und nicht administrativem Zugriff prüfen, dass interne Gründe nicht lesbar sind.
+7. In Testumgebung automatische Wiederöffnung bei aktiver Störung und Wetterprognosen prüfen. Erst nach erfolgreicher Prüfung produktiv freigeben und Automatik wieder aktivieren.
+
+Grenzen: Ausfallzeit ist rechnerische Überschneidung mit dokumentierten Tagesbetriebszeiten; Nachtbetrieb und konkurrierende Ursachen nicht berücksichtigt. Wetterprognose zeigt erstes zusammenhängendes Tagesfenster; Veröffentlichung im bestätigten Automatikmodus. SQL ersetzt operations_apply; Abgleich mit Live-Schema erforderlich. Kein automatischer Datenbank-Rollback nach erfolgreichem Commit; bei Problemen Automatik ausgeschaltet lassen und Wiederherstellung anhand der Sicherung planen.

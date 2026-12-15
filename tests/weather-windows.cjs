@@ -1,0 +1,12 @@
+const assert=require('node:assert/strict');require('../js/operations-rules.js');const R=globalThis.OperationsRules;
+const item={id:'a',name:'Kaisersteinbahn I',type:'lift',status:'preparing',operating_hours:'08:30 – 16:30'};
+const series=Array.from({length:35},(_,i)=>{const t=480+i*15;return {t:'2026-12-15T'+String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0'),g:t<690?100:10,direction:90,code:0}});
+const w={hour:8,minute:0,stepMinutes:15,gust:100,direction:90,code:0,visibility:30000,snow:100,valleySnow:100,series};const s={main:true};
+assert.equal(R.weatherWindows([item],w,s)[0].label,'11:30 – 16:30 (voraussichtlich)');
+assert.equal(R.weatherWindows([{...item,technical_fault:true}],w,s).length,0);
+assert.equal(R.weatherWindows([item],w,{...s,locks:{a:true}}).length,0);
+assert.equal(R.weatherWindows([item],{...w,series:series.slice(0,5)},s).length,0);
+assert.equal(R.weatherWindows([{...item,status:'open'}],{...w,series:series.map(x=>({...x,g:x.t<'2026-12-15T14:30'?10:100}))},s)[0].label,'08:30 – 14:30 (voraussichtlich)');
+assert.equal(R.weatherWindows([item],{...w,series:series.map(x=>({...x,g:100}))},s)[0].label,'Heute voraussichtlich kein Betrieb');
+assert.equal(R.weatherWindows([{...item,name:'Muldenlift'}],w,{main:false,demand:'low'}).length,0);
+console.log('weather windows passed');
