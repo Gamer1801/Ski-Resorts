@@ -16,5 +16,22 @@ function technicalStatistics(season,rows,faults,items,now=new Date()){
  events.push(e);const t=assets.get(e.id)||{id:e.id,name:e.name,count:0,minutes:0,outage:0,missing:0};t.count++;for(const k of ['minutes','outage','missing'])t[k]+=e[k];assets.set(e.id,t);}
  return {events,assets:[...assets.values()].sort((a,b)=>a.name.localeCompare(b.name,'de')),count:events.length,minutes:events.reduce((n,e)=>n+e.minutes,0),outage:events.reduce((n,e)=>n+e.outage,0),missing:events.reduce((n,e)=>n+e.missing,0)};
 }
-g.OperationsSeasonReport={technicalStatistics,totals,summarize,statistics,narrative,groups,hours};if(typeof module!=='undefined')module.exports=g.OperationsSeasonReport;
+function historySnapshots(events,items,first,last,now=Date.now()){
+ const days=new Map(), grouped=new Map(), fmt=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Vienna'});
+ for(const e of events){if(Number.isFinite(Date.parse(e.changed_at)))(grouped.get(e.item_id)||grouped.set(e.item_id,[]).get(e.item_id)).push(e);}
+ for(const [id,list] of grouped){list.sort((a,b)=>Date.parse(a.changed_at)-Date.parse(b.changed_at)||Number(a.id||0)-Number(b.id||0));
+ for(let i=0;i<list.length;i++){const e=list[i],n=e.new_notice;if(!n||n.kind==='Technische Störung')continue;
+ const start=Date.parse(e.changed_at);let end=Math.min(now, i+1<list.length?Date.parse(list[i+1].changed_at):Infinity);
+ if(n.expiry){const [d,t]=n.expiry.split('T');const [h,m]=(t||'00:00').split(':').map(Number);end=Math.min(end,localInstant(d,h*60+m));}
+ if(end<=start)continue;
+ let day=fmt.format(new Date(start));if(first&&day<first)day=first;
+ const final=fmt.format(new Date(end-1));
+ for(;day<=final&&(!last||day<=last);day=new Date(Date.parse(day)+86400000).toISOString().slice(0,10)){
+ const entry={...n,item_id:id,name:items.find(x=>x.id===id)?.name||id,reason:e.reason||''};
+ if(!days.has(day))days.set(day,[]);days.get(day).push(entry);
+ }
+ }}return [...days].sort(([a],[b])=>a.localeCompare(b)).map(([day,operationNotices])=>({day,report:{operationNotices}}));
+}
+function restrictionStatistics(season,rows){const result=new Map();for(const row of rows){if(row.day<season.start||row.day>season.end)continue;for(const n of row.report?.operationNotices||[]){if(n.kind==='Technische Störung'||!(n.lock||['closed','preparing'].includes(n.status)||(n.hours==='custom'&&n.day===row.day)))continue;const key=row.day+':'+n.item_id;const r=result.get(key)||{day:row.day,name:n.name,reasons:[]};const reason=n.reason||n.message||n.kind||'Betriebseinschränkung';if(!r.reasons.includes(reason))r.reasons.push(reason);result.set(key,r);}}return [...result.values()];}
+g.OperationsSeasonReport={historySnapshots,restrictionStatistics,technicalStatistics,totals,summarize,statistics,narrative,groups,hours};if(typeof module!=='undefined')module.exports=g.OperationsSeasonReport;
 })(globalThis);

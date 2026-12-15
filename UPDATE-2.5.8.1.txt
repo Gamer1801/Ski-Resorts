@@ -1,0 +1,26 @@
+KAISERSTEIN 2.5.8.1 – Integrationsstand Schritt 7
+KEINE LIVE-FREIGABE
+
+Voraussetzung: installiertes Update 2.5.8. Vollständiges Repository mit kumulierten Änderungen.
+Vor Installation: Datenbank sichern, bestehende Störungen und Hinweise exportieren, SQL in einer Testinstanz prüfen.
+Nach Freigabe: supabase/update-2.5.8.1.sql im SQL Editor ausführen; Website-Dateien übernehmen; Edge Function operations mit beiden JS-Regeldateien deployen. Erst danach Automatik kontrolliert aktivieren.
+Prüfen: alle vier Kategorien, parallele Hinweise und Störungen, Prognoseablauf, getrenntes Aufheben, abweichende Zeiten, interne Gründe, Berichte, Rollen und Berechtigungen.
+
+Lokal: alle zehn CJS-Testdateien erfolgreich, JS-Syntax geprüft, Regeldateien synchron.
+Offen: SQL-Ausführung und RLS-Tests, Browser-Integration, Wiederherstellung des vorherigen Status nicht automatisch gesteuerter Angebote nach Aufhebung/Ablauf, lückenlose Historie kurzer Einschränkungen, vollständige Prüfung der Konkurrenz zwischen Admin und Edge Function. Keine Live-Änderungen.
+
+Schritt 7: SQL und Edge Function gemeinsam aktualisieren (expectedNotice ist Pflicht). Neue geschützte Tabelle operation_notice_history protokolliert Änderungen des Hinweis-JSON, noch nicht in Berichte eingebunden. Keine Live-Freigabe.
+
+Schritt 8: Hinweishistorie im Archiv und in der Einschränkungsstatistik eingebunden. Kurzfristige gespeicherte Einschränkungen werden am lokalen Änderungstag gezählt; keine Rekonstruktion mehrtägiger Intervalle aus der Historie. Statuswiederherstellung und Browser-/SQL-Integration weiterhin offen. Keine Live-Freigabe.
+
+Schritt 9 – Prüfstand, KEINE LIVE-FREIGABE.
+Neue Spalte notice_previous_status: erfasst den vorherigen Status bei neuen wirksamen allgemeinen Einschränkungen. Bei nicht regelgesteuerten Hütten/Angeboten kann ein bekannter geschlossener Status oder Vorbereitung nach Ablauf wieder vorgeschlagen werden; bei manueller Aufhebung wird ein solcher Status wiederhergestellt. Keine automatische Wiederöffnung allein aufgrund eines früheren offenen Status. Bestehende Einschränkungen ohne bekannte Ausgangslage werden nicht rückwirkend ergänzt. Technische Sperren behalten Vorrang. Automatik muss aktiv sein, damit Ablaufvorschläge übernommen werden. Manuelle Statusänderungen während einer Einschränkung sowie SQL-Transaktionen und Browser-Integration müssen noch geprüft werden. Keine Installation in Produktion.
+
+Schritt 10 – Prüfstand, KEINE LIVE-FREIGABE.
+Wiederöffnung nicht regelgesteuerter Hütten/Angebote bei bekanntem offenem Ausgangsstatus nur innerhalb expliziter regulärer Betriebszeit, bei vorhandenen Wind-/Wetterwerten ohne Extremwetter, ohne technische oder manuelle Sperre; Planer berücksichtigt die bisherige 15-Minuten-Wartezeit. Manuelle Statusänderung im Anlageneditor verwirft gespeicherten Ausgangsstatus. Edge und SQL gemeinsam aktualisieren (expectedPreviousStatus zusätzlich erforderlich). Noch offen: SQL/RLS- und Browser-Integration, manuelle Empfehlungen und verbleibende Konkurrenzfälle, Bereinigung alter Ausgangsstatus ohne Statuswechsel, mehrtägige Historie. Keine Produktionsinstallation.
+
+Schritt 11: Eine technische Störung mit konkretem Datum und Uhrzeit kann nach Ablauf zur Wiederöffnung vorgeschlagen werden. Vollautomatik übernimmt den Vorschlag ohne zusätzliche 15-Minuten-Wartezeit, sofern die Regelbewertung und Betriebszeiten dies erlauben. Die Störung wird atomar mit der Öffnung beendet und über den bestehenden Archivtrigger dokumentiert. Ohne konkrete Uhrzeit bleibt die Sperre bestehen. Nicht regelgesteuerte Angebote ohne positive Betriebsregel bleiben vorerst gesperrt. SQL/RLS, Browser und Konkurrenzfälle sind noch nicht integriert getestet. Keine Produktionsinstallation.
+
+Schritt 13: Hinweishistorie rekonstruiert dokumentierte Intervalle über mehrere lokale Kalendertage bis zur nächsten Änderung, Gültigkeitsgrenze oder Gegenwart. Historie wird vollständig geladen, damit vor Saisonbeginn begonnene Hinweise berücksichtigt werden. Keine Rekonstruktion vor Beginn der Historienaufzeichnung; bei großen Historien ist eine optimierte Abfrage sinnvoll. Browser- und SQL/RLS-Integration weiterhin offen. KEINE LIVE-FREIGABE.
+
+Schritt 14: Manuelle Empfehlungen werden vor Übernahme neu bewertet; neue RPC accept_operation_recommendation benötigt die aktualisierte SQL-Datei. SQL- und Browserintegration noch nicht freigegeben.

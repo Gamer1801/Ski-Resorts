@@ -3,12 +3,18 @@ function plan({now,items,recs,settings,weather,previous={}}){
  const minute=now.hour*60+now.minute, actions=[], holds={};
  const desired=new Map(items.map(x=>[x.name,x.status]));
  for(const r of recs)if(r.decision!=='Ignoriert')desired.set(r.name,r.to);
+ const context={...weather,...now};
  const active=minute>=510&&minute<990;
- for(const r of recs){if(r.decision==='Ignoriert'||r.decision==='Automatisch übernommen')continue; if(!active)continue; const item=items.find(x=>x.id===r.id&&r.table!=='ski_connections');const h=g.OperationsRules.hours(item||{name:r.name});if(minute<h.start||minute>=h.end)continue;
+ for(const r of recs){if(r.decision==='Ignoriert'||r.decision==='Automatisch übernommen')continue; const item=items.find(x=>x.id===r.id&&r.table!=='ski_connections');const h=g.OperationsRules.hours(item||{name:r.name},context);const constraint=g.OperationsRules.noticeConstraint(item,context);if((item?.technical_fault&&!(r.faultReopen&&g.OperationsRules.faultDue(item,context)))||settings.locks?.[item?.id]||(constraint&&r.to!==constraint))continue;
+ if(r.table==='ski_connections'&&!active)continue;
+ const custom=h.source==='Abweichende Betriebszeit';
+ const restoration=r.reason==='Ende der Betriebseinschränkung';
+ if(!custom&&!active&&!restoration&&!r.faultReopen&&!(constraint&&r.to===constraint))continue;
+ if((minute<h.start||minute>=h.end)&&!(r.to!=='open'&&constraint===r.to)&&!restoration)continue;
  const key=(r.table||'resort_items')+':'+r.id;
  if(r.to==='open'&&r.from!=='open'){
  const first=previous.holds?.[key]??minute;holds[key]=first;
- if(minute-first<15)continue;
+ if(!r.faultReopen&&minute-first<15&&!(custom&&r.reason!=='Wind / Wetter'))continue;
  }else delete holds[key];
  actions.push({...r,minute});
  }
@@ -18,12 +24,13 @@ function plan({now,items,recs,settings,weather,previous={}}){
  if(transition&&(!both||!active))transition=null;
  const nextDrive=transition&&minute>=transition.end?transition.target:(!both?'Umlaufbetrieb':drive);
  if(transition&&minute>=transition.end)transition=null;
- if(transition&&active){for(const x of items.filter(x=>['Kaisersteinbahn I','Kaisersteinbahn II'].includes(x.name)&&x.status==='open'&&!settings.locks?.[x.id])){const idx=actions.findIndex(a=>a.id===x.id);if(idx>=0)actions.splice(idx,1);actions.push({id:x.id,name:x.name,from:x.status,to:'preparing',reason:'Betriebsartenwechsel',minute,forecastMinute:transition.end});}}
+ if(transition&&active){for(const x of items.filter(x=>['Kaisersteinbahn I','Kaisersteinbahn II'].includes(x.name)&&x.status==='open'&&!settings.locks?.[x.id]&&!x.technical_fault&&!g.OperationsRules.noticeConstraint(x,context))){const idx=actions.findIndex(a=>a.id===x.id);if(idx>=0)actions.splice(idx,1);actions.push({id:x.id,name:x.name,from:x.status,to:'preparing',reason:'Betriebsartenwechsel',minute,forecastMinute:transition.end});}}
  const warnings=recs.filter(r=>r.to==='preparing'&&r.decision!=='Ignoriert').map(r=>r.name+': '+(r.to==='preparing'?'vorübergehend in Vorbereitung':'geschlossen'));
- const nightActions=items.filter(x=>['lift','piste','sled'].includes(x.type)||x.name==='Rodelbahn Kaiserstein'||x.name==='Rodelbahn Almspitzhaus').filter(x=>!x.technical_fault&&!settings.locks?.[x.id]).map(x=>{const key=x.type==='piste'?(x.map_key?.split(':').pop()||x.name.match(/^\d+[a-z]?/i)?.[0]):x.name;const sled=key==='Rodelbahn Kaiserstein';const ski=['Kaisersteinbahn I','Jägerwaldbahn','1','3a','3'].includes(key);const eligible=!weather||(!settings.extreme&&weather.gust<120&&weather.code<95&&(x.type!=='lift'||!g.OperationsRules.wind(x.name,weather,settings).bad)&&(!sled||weather.valleySnow>=25));const enabled=(sled||(ski&&[3,6].includes(now.weekday)))&&(desired.get(x.name)==='open')&&eligible&&(key!=='3'||settings.demand!=='low');return {id:x.id,enabled,from:!!x.night_enabled,start:'17:00',end:sled?'21:00':'20:00'};}).filter(x=>x.enabled!==x.from).filter(x=>minute<1200||x.id===items.find(y=>y.name==='Rodelbahn Kaiserstein')?.id);
+ const nightActions=items.filter(x=>['lift','piste','sled'].includes(x.type)||x.name==='Rodelbahn Kaiserstein'||x.name==='Rodelbahn Almspitzhaus').filter(x=>!x.technical_fault&&!settings.locks?.[x.id]).map(x=>{const key=x.type==='piste'?(x.map_key?.split(':').pop()||x.name.match(/^\d+[a-z]?/i)?.[0]):x.name;const sled=key==='Rodelbahn Kaiserstein';const ski=['Kaisersteinbahn I','Jägerwaldbahn','1','3a','3'].includes(key);const eligible=!weather||(!settings.extreme&&weather.gust<120&&weather.code<95&&(x.type!=='lift'||!g.OperationsRules.wind(x.name,weather,settings).bad)&&(!sled||weather.valleySnow>=25));const enabled=!g.OperationsRules.noticeConstraint(x,context)&&(sled||(ski&&[3,6].includes(now.weekday)))&&(desired.get(x.name)==='open')&&eligible&&(key!=='3'||settings.demand!=='low');return {id:x.id,enabled,from:!!x.night_enabled,start:'17:00',end:sled?'21:00':'20:00'};}).filter(x=>x.enabled!==x.from).filter(x=>minute<1200||x.id===items.find(y=>y.name==='Rodelbahn Kaiserstein')?.id);
  const returnOnly=[];
  const unsafe=weather&&(weather.gust>=120||weather.code>=95||settings.extreme);
  if(active&&!unsafe){for(const a of actions){const x=items.find(x=>x.id===a.id&&a.table!=='ski_connections');if(x?.type!=='lift'||a.from!=='open'||a.to==='open')continue;const local=weather&&g.OperationsRules.wind(x.name,weather,settings);if(!local||!Number.isFinite(local.gust)||local.bad)continue;returnOnly.push({id:x.id,name:x.name,state:'Rückfahrbetrieb prüfen',requiresConfirmation:true,reason:a.reason,publicStatus:a.to});}}
+ for(const a of [...actions,...nightActions])if(a.table!=='ski_connections'){const x=items.find(x=>x.id===a.id);a.expectedNotice=x?.operation_notice??null;a.expectedPreviousStatus=x?.notice_previous_status??null;}
  return {actions,nightActions,returnOnly,holds,drive:nextDrive,transition,notice:warnings.length?'Betriebseinschränkungen: '+warnings.join('; '):null,nightSki:[3,6].includes(now.weekday),nightSled:true};
 }
 g.OperationsPlanner={plan};
