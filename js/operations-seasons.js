@@ -1,0 +1,7 @@
+(function(g){
+const valid=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
+const next=d=>new Date(Date.parse(d)+86400000).toISOString().slice(0,10);
+function validate(seasons){if(!Array.isArray(seasons))throw Error('Ungültige Saisonliste');let previous='';for(const s of [...seasons].sort((a,b)=>a.start.localeCompare(b.start))){if(!s.name?.trim()||!['winter','summer'].includes(s.type)||!valid(s.start)||!valid(s.end)||s.start>s.end||s.start<=previous)throw Error('Ungültige oder überlappende Saison');previous=s.end;if(s.type==='summer')continue;let expected=s.start;for(const p of [...s.periods].sort((a,b)=>a.start.localeCompare(b.start))){if(!valid(p.start)||!valid(p.end)||p.start!==expected||p.end<p.start||p.end>s.end||!['main','side'].includes(p.type))throw Error('Saisonabschnitte müssen lückenlos und überschneidungsfrei sein');expected=next(p.end)}if(expected!==next(s.end))throw Error('Saisonabschnitte decken nicht die gesamte Saison ab');}return seasons;}
+function resolve(seasons,day){validate(seasons);const s=seasons.find(s=>s.start<=day&&day<=s.end);return !s?{type:'break'}:s.type==='summer'?{type:'summer',name:s.name}:{type:'winter',name:s.name,main:s.periods.find(p=>p.start<=day&&day<=p.end).type==='main'};}
+g.OperationsSeasons={validate,resolve};if(typeof module!=='undefined')module.exports=g.OperationsSeasons;
+})(globalThis);

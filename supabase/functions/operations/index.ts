@@ -1,26 +1,55 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import './operations-rules.js';
+import './operations-seasons.js';
 import './operations-planner.js';
 const db=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 const q=async(p:any)=>{const r=await p;if(r.error)throw Error(r.error.message);return r.data};
-Deno.serve(async(req)=>{try{
- const secret=Deno.env.get('OPERATIONS_CRON_SECRET');if(!secret||req.headers.get('x-operations-secret')!==secret)return new Response('Unauthorized',{status:401});
+const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, apikey, content-type, x-client-info','Access-Control-Allow-Methods':'POST, OPTIONS'};
+const reply=(body:any,init:ResponseInit={})=>Response.json(body,{...init,headers:cors});
+Deno.serve(async(req)=>{if(req.method==='OPTIONS')return new Response(null,{status:204,headers:cors});if(req.method!=='POST')return reply({error:'Method not allowed'},{status:405});let lease:string|null=null;try{
+ const secret=Deno.env.get('OPERATIONS_CRON_SECRET');
+ const cron=!!secret&&req.headers.get('x-operations-secret')===secret;
+ if(!cron){const token=req.headers.get('Authorization')?.replace(/^Bearer /i,'');if(!token)return reply({error:'Unauthorized'},{status:401});const {data,error}=await db.auth.getUser(token);if(error||!data.user)return reply({error:'Unauthorized'},{status:401});const admin=await q(db.from('admin_users').select('*').eq('user_id',data.user.id).maybeSingle());if(!admin)return reply({error:'Forbidden'},{status:403});}
+ const candidate=crypto.randomUUID();if(!await q(db.rpc('operations_claim',{p_token:candidate})))return reply({error:'Bewertung läuft bereits'},{status:409});lease=candidate;
  const now=new Date(),day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Vienna'}).format(now),hour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Vienna',hour:'2-digit',hourCycle:'h23'}).format(now));
- const {settings:s}=await q(db.from('operations_state').select('*').eq('id',1).single());if(s.mode==='off'||hour<6)return Response.json({skipped:true});
- const get=async(e:number)=>{const p=new URLSearchParams({latitude:'47.25',longitude:'13.56',elevation:String(e),hourly:'temperature_2m,weather_code,wind_direction_10m,wind_gusts_10m,visibility,snow_depth',timezone:'Europe/Vienna',forecast_days:'2'});const r=await fetch('https://api.open-meteo.com/v1/forecast?'+p);if(!r.ok)throw Error('Weather unavailable');return (await r.json()).hourly};
- const [b,t]=await Promise.all([get(2345),get(1760)]),i=b.time.indexOf(day+'T'+String(hour).padStart(2,'0')+':00');if(i<0)throw Error('Missing forecast');
- const w={hour,minute:Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Vienna',minute:'2-digit'}).format(now)),series:b.time.map((t:string,j:number)=>({t,g:b.wind_gusts_10m[j],direction:b.wind_direction_10m[j],code:b.weather_code[j]})).filter((x:any)=>x.t.startsWith(day)),temp:b.temperature_2m[i],gust:b.wind_gusts_10m[i],nextGust:b.wind_gusts_10m[i+1],direction:b.wind_direction_10m[i],code:b.weather_code[i],visibility:b.visibility[i],snow:b.snow_depth[i]==null?null:b.snow_depth[i]*100,valleySnow:t.snow_depth[i]==null?null:t.snow_depth[i]*100,...s.override};if([w.gust,w.direction,w.code,w.visibility,w.snow,w.valleySnow].some(x=>!Number.isFinite(x)))throw Error('Incomplete weather');
- const items=await q(db.from('resort_items').select('*')),old=await q(db.from('operations_reports').select('*').eq('day',day).maybeSingle());
- const recs=(globalThis as any).OperationsRules.evaluate(items,w,{...s,weekend:[0,6].includes(new Date(day+'T12:00:00Z').getUTCDay())});
- const report={ack:old?.acknowledged||false,created:old?.report.created||now.toISOString(),weather:w,recs:recs.map((r:any)=>({...r,decision:old?.report.recs?.find((o:any)=>o.id===r.id&&o.to===r.to&&o.reason===r.reason)?.decision||null})),history:old?.report.history||[]};
+ const {settings:s}=await q(db.from('operations_state').select('*').eq('id',1).single());if((cron&&s.mode==='off')||(hour<6||hour>=21))return reply({skipped:true});
+ if(Array.isArray(s.seasons)&&s.seasons.length){const season=(globalThis as any).OperationsSeasons.resolve(s.seasons,day);if(season.type!=='winter')return reply({skipped:true,season:season.type});s.main=season.main;}
+ const old=await q(db.from('operations_reports').select('*').eq('day',day).maybeSingle());
+ const rules=(globalThis as any).OperationsRules;
+ const previous=old?.report?.weather;
+ const critical=!!previous&&(previous.code>=95||previous.gust>=120||Object.keys(rules.lifts).some(k=>{const v=rules.wind(k,previous,s);return v.gust>=v.limit-5;}));
+ const normal=[2,5,10,15].includes(Number(s.checkInterval))?Number(s.checkInterval):5;
+ const fast=[1,2].includes(Number(s.stormInterval))?Number(s.stormInterval):2;
+ const interval=critical&&s.stormChecks!==false?Math.min(normal,fast):normal;
+ const last=Date.parse(old?.report?.evaluatedAt||'');
+ if(cron&&Number.isFinite(last)&&Math.floor(now.getTime()/60000)-Math.floor(last/60000)<interval)return reply({skipped:true,interval});
+ const get=async(e:number)=>{const p=new URLSearchParams({latitude:'47.25',longitude:'13.56',elevation:String(e),hourly:'temperature_2m,apparent_temperature,wind_speed_10m,snowfall,weather_code,wind_direction_10m,wind_gusts_10m,visibility,snow_depth',minutely_15:'temperature_2m,weather_code,wind_direction_10m,wind_gusts_10m,visibility',timezone:'Europe/Vienna',forecast_days:'5',past_days:'1'});const r=await fetch('https://api.open-meteo.com/v1/forecast?'+p);if(!r.ok)throw Error('Weather unavailable');return await r.json()};
+ const [br,tr]=await Promise.all([get(2345),get(1760)]),b=br.hourly,t=tr.hourly,i=b.time.indexOf(day+'T'+String(hour).padStart(2,'0')+':00');if(i<0)throw Error('Missing forecast');
+ const w={at:now.toISOString(),hour,minute:Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Vienna',minute:'2-digit'}).format(now)),series:b.time.map((t:string,j:number)=>({t,g:b.wind_gusts_10m[j],direction:b.wind_direction_10m[j],code:b.weather_code[j]})).filter((x:any)=>x.t.startsWith(day)),temp:b.temperature_2m[i],gust:b.wind_gusts_10m[i],nextGust:b.wind_gusts_10m[i+1],direction:b.wind_direction_10m[i],code:b.weather_code[i],visibility:b.visibility[i],snow:b.snow_depth[i]==null?null:b.snow_depth[i]*100,valleySnow:t.snow_depth[i]==null?null:t.snow_depth[i]*100,...s.override};if([w.gust,w.direction,w.code,w.visibility,w.snow,w.valleySnow].some(x=>!Number.isFinite(x)))throw Error('Incomplete weather');
+ const m=br.minutely_15, quarter=Math.floor(w.minute/15)*15, stamp=day+'T'+String(hour).padStart(2,'0')+':'+String(quarter).padStart(2,'0');
+ const j=m?.time?.indexOf(stamp)??-1;
+ if(j>=0&&['temperature_2m','weather_code','wind_direction_10m','wind_gusts_10m','visibility'].every(k=>Number.isFinite(m[k]?.[j]))){Object.assign(w,{stepMinutes:15,temp:m.temperature_2m[j],gust:m.wind_gusts_10m[j],direction:m.wind_direction_10m[j],code:m.weather_code[j],visibility:m.visibility[j],nextGust:m.wind_gusts_10m[j+1],series:m.time.map((t:string,k:number)=>({t,g:m.wind_gusts_10m[k],direction:m.wind_direction_10m[k],code:m.weather_code[k]})).filter((x:any)=>x.t.startsWith(day)),...s.override});}else Object.assign(w,{stepMinutes:60});
+ const read=(h:any)=>({temp:h.temperature_2m[i],feels:h.apparent_temperature[i],wind:h.wind_speed_10m[i],gust:h.wind_gusts_10m[i],direction:h.wind_direction_10m[i],code:h.weather_code[i],visibility:h.visibility[i],snow:h.snow_depth[i]==null?null:h.snow_depth[i]*100,fresh:h.snowfall.slice(Math.max(0,i-23),i+1).reduce((a:number,v:number)=>a+(v||0),0)});
+ Object.assign(w,{feels:b.apparent_temperature[i],wind:b.wind_speed_10m[i],fresh:read(b).fresh,tal:read(t),forecast:b.time.map((t:string,k:number)=>({t,g:b.wind_gusts_10m[k],temp:b.temperature_2m[k],code:b.weather_code[k]})).filter((x:any)=>x.t.endsWith('T12:00')&&x.t>=day)});
+ const items=await q(db.from('resort_items').select('*'));
+ const ignoredLocks={...s.locks};
+ const initial=rules.evaluate(items,w,{...s,weekend:[0,6].includes(new Date(day+'T12:00:00Z').getUTCDay())});
+ for(const r of initial)if(old?.report.recs?.some((o:any)=>o.id===r.id&&o.from===r.from&&o.to===r.to&&o.reason===r.reason&&o.decision==='Ignoriert'))ignoredLocks[r.id]=true;
+ const recs=rules.evaluate(items,w,{...s,locks:ignoredLocks,weekend:[0,6].includes(new Date(day+'T12:00:00Z').getUTCDay())});
+ for(const r of initial)if(ignoredLocks[r.id]&&!s.locks?.[r.id])recs.push(r);
+ if(hour>=17)recs.splice(0,recs.length);
+ const report={ack:old?.report.ack||old?.acknowledged||false,created:old?.report.created||now.toISOString(),weather:w,recs:recs.map((r:any)=>({...r,decision:old?.report.recs?.find((o:any)=>o.id===r.id&&o.table===r.table&&o.from===r.from&&o.to===r.to&&o.reason===r.reason&&o.decision==='Ignoriert')?.decision||null})),history:old?.report.history||[]};
  const minute=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Vienna',minute:'2-digit'}).format(now));
- const links=await q(db.from('ski_connections').select('*'));for(const x of links){const to=recs.connections[Number(x.id)-1];if(to&&to!==x.status)report.recs.push({id:x.id,table:'ski_connections',name:Number(x.id)===1?'Kaiserstein → St. Jakob':'St. Jakob → Kaiserstein',from:x.status,to,reason:'Skiverbindung',decision:null});}
- const plan=(globalThis as any).OperationsPlanner.plan({now:{hour,minute,weekday:new Date(day+'T12:00:00Z').getUTCDay()},items,recs:report.recs,settings:s,previous:old?.report.plan||{}});
- Object.assign(report,{plan}); const rules=(globalThis as any).OperationsRules; Object.assign(report,{text:rules.text(items,report,s,day)}); Object.assign(report,{morningText:old?.report.morningText||(report as any).text});
- // Automatic writes only in explicitly selected simulation mode.
+ const links=await q(db.from('ski_connections').select('*'));for(const x of links){const to=recs.connections[Number(x.id)-1];if(hour<17&&to&&to!==x.status)report.recs.push({id:x.id,table:'ski_connections',name:Number(x.id)===1?'Kaiserstein → St. Jakob':'St. Jakob → Kaiserstein',from:x.status,to,reason:'Skiverbindung',decision:null});}
+ const plan=(globalThis as any).OperationsPlanner.plan({now:{hour,minute,weekday:new Date(day+'T12:00:00Z').getUTCDay()},items,recs:report.recs,settings:s,weather:w,previous:old?.report.plan||{}});
+ const observedAt=now.toISOString();
+ const observations={...(old?.report.observations||{})};
+ for(const x of items){const h=rules.hours(x),inHours=hour*60+minute>=h.start&&hour*60+minute<h.end;const status=inHours?x.status:'outside';const previous=observations[x.id]||[];if(previous.at(-1)?.status!==status)observations[x.id]=[...previous,{status,at:observedAt,name:x.name}];}
+ Object.assign(report,{weatherSamples:[...(old?.report.weatherSamples||[]),{at:observedAt,gust:w.gust,temp:w.temp,snow:w.snow}],observations,plan,evaluatedAt:now.toISOString(),schedule:hour<17?(globalThis as any).OperationsRules.schedule(items,w,s,report.recs):old?.report.schedule||[]}); Object.assign(report,{text:rules.text(items,report,s,day)}); Object.assign(report,{morningText:old?.report.morningText||(report as any).text});
+ // Automatic writes only in explicitly selected automatic mode.
  if(s.mode==='auto'&&s.serverVerified===true){
- const result=await q(db.rpc('operations_apply',{p_day:day,p_report:report,p_actions:plan.actions,p_notice:rules.notice(items,report.recs)||null}));
- return Response.json({automaticWrites:true,result});
+ const result=await q(db.rpc('operations_apply',{p_day:day,p_report:report,p_actions:plan.actions,p_notice:hour>=17?null:rules.notice(items,plan.actions)||null}));
+ return reply({automaticWrites:true,result});
  }
- await q(db.from('operations_reports').upsert({day,report,acknowledged:report.ack,updated_at:now.toISOString()}));return Response.json({recommendations:recs.length,automaticWrites:false});
-}catch(e){return Response.json({error:String(e)},{status:500})}});
+ await q(db.from('operations_reports').upsert({day,report,acknowledged:report.ack,updated_at:now.toISOString()}));return reply({recommendations:recs.length,automaticWrites:false});
+}catch(e){return reply({error:String(e)},{status:500})}finally{if(lease)await db.rpc('operations_release',{p_token:lease});}});

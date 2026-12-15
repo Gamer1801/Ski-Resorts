@@ -1,0 +1,2 @@
+
+Pruefstand: CORS und serverseitige Wetteranzeige korrigiert. Live-Tests und Berechtigungspruefung offen. Nicht installieren.
