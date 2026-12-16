@@ -1,0 +1,12 @@
+KAISERSTEIN 2.6 – Wetter, Betriebsplanung & Abendbetriebsautomatik
+Entwicklungsstand 2.12.2b, zusammengeführt als Testversion 1.
+- Externer Schneebericht, Neuschneeprognose, Wetterkorrekturen und Rückkehr zur Automatik.
+- Betriebshinweise: Deduplizierung und Auswahl für automatische Meldungen.
+- Drei unabhängige Abendangebote, Nachtmarkierungen, Absagemeldungen und Skibushinweis.
+- Tagesplan mit Tages- und Abendbetrieb.
+- Saisonverwaltung statt separater Hauptsaison-Checkbox; Nachfrage- und Gästeeinstellungen.
+- Grundprioritäten und dynamische Prioritäten, insbesondere Skischulbetrieb Kaiserstein.
+- Verbesserte Pistenzuordnung und Abhängigkeitsdiagnose; Piste 16a mit erweiterter Saisonregel.
+- Konkrete Hauptgründe und detailliertere Empfehlungen.
+- Neue Navigation, SVG-Symbole, responsive Gestaltung und Tooltips.
+Offen: Wetterabhängigkeit der Nachfrageprognose, dynamische Gewichtung sportlicher Gäste, externer Ferienkalender, vollständige Abdeckung aller Begründungssonderfälle und Live-Prüfungen. Kein bestätigter Meldestand der externen Schneequelle; Abrufzeit allein belegt keine Aktualität. Nutzungsrechte der externen Daten sind vor Produktionsfreigabe zu klären.

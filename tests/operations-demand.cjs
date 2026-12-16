@@ -1,0 +1,10 @@
+const assert=require('node:assert/strict'), {resolve}=require('../js/operations-demand.js');
+assert.equal(resolve({demand:'low'},'2026-12-19').demand,'low');
+const s={main:true,demandProfile:{mode:'auto',holidays:'2026-12-19 bis 2027-01-06'}};
+assert.equal(resolve(s,'2026-12-16').demand,'high');
+assert.equal(resolve(s,'2026-12-19').demand,'veryhigh');
+assert.equal(resolve(s,'2026-12-19').families,true);
+assert.equal(resolve({...s,demandProfile:{...s.demandProfile,holidayMode:'off'}},'2026-12-19').holiday,false);
+assert.equal(resolve({demandProfile:{mode:'auto'}},'2026-12-16').demand,'normal');
+assert.equal(resolve({demandProfile:{mode:'auto'}},'2026-12-19').demand,'high');
+console.log('demand OK');

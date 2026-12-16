@@ -1,0 +1,13 @@
+TESTCHECKLISTE – in separater Testumgebung
+[ ] Anmeldung, Menüstruktur, mobile Darstellung, Tooltips und öffentliche Seiten.
+[ ] Wetterabruf, Berg/Tal, Neuschnee, Datum, 24/48/72h, Winddiagramm.
+[ ] Manuelle Wetterwerte, Reset, Abruffehler, Nachtpause, veraltete Daten, Archiv.
+[ ] Piste 4 mit Piste 1/2 offen; fehlende und doppelte Zuordnungen.
+[ ] Piste 16a: Hauptsaison, Wochenende, Werktag ab 100 cm, Sichtgrenze.
+[ ] Einzelner Hauptgrund, ausführlicher Text, mehrere Ursachen, Sonderangebote.
+[ ] Nachfrage manuell/automatisch, Ferien, Skischulprioritäten, Sicherheitsvorrang.
+[ ] Alle acht Kombinationen der drei Abendangebote, Teilabsagen, Skibus, reguläres Ende.
+[ ] Nachtmarkierungen ohne Änderung regulärer Pistenstatus; Tagesplan und Wetterpause.
+[ ] Betriebshinweis-Checkbox, Deduplizierung, technische Störungen, Wiederöffnung.
+[ ] SQL-Migration, Edge Function, Cron, Berechtigungen, Datenbestand und Automatik in Testumgebung.
+Lokal: 27 CJS-Testskripte bestanden. Kein PostgreSQL-, Deno-, Browser- oder Live-Test in diesem Verpackungsschritt.

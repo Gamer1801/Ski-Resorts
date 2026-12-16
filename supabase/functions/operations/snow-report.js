@@ -19,8 +19,10 @@ export async function fetchSnowReport(url, token, now=Date.now(), fetcher=fetch)
   if(!url) return null;
   if(new URL(url).protocol!=='https:') throw Error('HTTPS required');
   const response=await fetcher(url,{headers:{Accept:'application/json',...(token?{Authorization:`Bearer ${token}`}:{})},redirect:'error',signal:AbortSignal.timeout(5000)});
+  console.info('[SCHNEE] Höhen HTTP',response.status);
   if(!response.ok) throw Error('Snow feed unavailable');
   const raw=await response.json();
+  console.info('[SCHNEE] JSON empfangen; markers vorhanden',!!raw?.markers);
   return new URL(url).hostname==='www.obertauern.com' ? parseOfficialSnow(raw,now) : normalizeSnowReport(raw,now);
 }
 
@@ -31,13 +33,14 @@ export async function resolveSnowReport({sources=[], previous=null, now=Date.now
     try {
       const report=await fetchSnowReport(source.url,source.token,now,fetcher);
       if(report) {
+        console.info('[SCHNEE] Validiert',report.snow,report.valleySnow,report.fresh);
         // Do not replace a newer valid observation with an older one.
         if(previous && Date.parse(previous.at)>Date.parse(report.at)) {
           try { return {...normalizeSnowReport(previous,now),status:'cached'}; } catch {}
         }
         return report;
       }
-    } catch { /* No credentials or provider names in report or logs. */ }
+    } catch (e) { console.warn('[SCHNEE] Höhenabruf fehlgeschlagen', e?.name, /^(Invalid snow report timestamp|Invalid snow depths|Snow feed unavailable|HTTPS required)$/.test(e?.message)?e.message:'Transport oder JSON-Fehler'); }
   }
   if(previous) {
     try { return {...normalizeSnowReport(previous,now),status:'cached'}; } catch {

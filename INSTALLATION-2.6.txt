@@ -1,0 +1,10 @@
+KAISERSTEIN 2.6 – TESTVERSION 1
+Voraussetzung: bestehender Datenbankstand 2.5.8.1 und bisheriges 2.5.9-Update.
+Keine Produktionsfreigabe. Zuerst separate Testumgebung verwenden.
+1. Repository, Datenbank, Edge Function und Einstellungen sichern. Testprojekt in js/config.js eintragen; vorhandene Konfiguration verweist auf das bisherige Projekt.
+2. Vollautomatik deaktivieren, Cron pausieren. Bestehende Einstellungen und Daten erhalten.
+3. In der Testdatenbank ausschließlich supabase/update-2.6-evening.sql als neue Migration ausführen. Nicht schema.sql oder alte Updates erneut ausführen. Bei Fehler abbrechen.
+4. Gesamten Ordner supabase/functions/operations deployen, nicht nur index.ts. Bestehende Secrets und Authentifizierung beibehalten. SNOW_REPORT_URL auf alten Override prüfen.
+5. Website-Dateien (HTML, assets, css, js, downloads) ins Testrepository übernehmen. js/config.js auf das Testprojekt prüfen. Keine service_role-Schlüssel veröffentlichen.
+6. Browsercache aktualisieren und TESTCHECKLISTE-2.6.txt abarbeiten. Cron und Vollautomatik erst in der Testumgebung nach erfolgreichen manuellen Tests aktivieren.
+7. Produktionsfreigabe erst nach Behebung offener Punkte und erfolgreichem Live-Test. Bei Problemen Automatik/Cron stoppen; gesicherte Versionen und passende Datenbankfunktion wiederherstellen.

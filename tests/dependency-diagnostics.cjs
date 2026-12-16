@@ -1,0 +1,11 @@
+const assert=require('node:assert/strict');require('../js/operations-rules.js');const R=globalThis.OperationsRules;
+const items=[...Object.keys(R.lifts).map(name=>({name,type:'lift'})),...Object.keys(R.snow).map(name=>({name,type:'piste'}))].map((x,i)=>({...x,id:String(i),status:'open'}));
+const w={gust:14,direction:0,code:0,visibility:30000,snow:105,valleySnow:75,hour:10};const s={main:false,demand:'normal',weekend:false};
+const rec=(items,w,s,k)=>R.evaluate(items,w,s).find(r=>r.id===items.find(x=>x.name===k)?.id);
+const renamed=items.map(x=>({...x,name:({'1':'Waldabfahrt','1a':'Kaiserhang','2':'Piste 2 – Sennerabfahrt'})[x.name]||x.name}));
+assert.equal(rec(renamed,w,s,'4'),undefined);assert.equal(rec(items,w,s,'16a'),undefined);
+assert.equal(rec(items,{...w,snow:90},s,'16a').to,'closed');assert.equal(rec(items,{...w,snow:90},{...s,weekend:true},'16a'),undefined);
+assert.equal(rec(items,{...w,snow:79},{...s,weekend:true},'16a').to,'closed');assert.equal(rec(items,{...w,visibility:500},s,'16a').to,'closed');
+const missing=renamed.filter(x=>x.name!=='Waldabfahrt');assert.match(rec(missing,w,s,'4').detail,/Piste 1: keine eindeutige Zuordnung/);
+assert.match(rec(items,w,{...s,snow:{'2':0}},'4').detail,/Piste 2: geöffnet → geschlossen/);
+console.log('Dependency diagnostics passed');

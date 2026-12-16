@@ -11,8 +11,9 @@ export function parseSnowCondition(html, now=Date.now()) {
 export async function resolveSnowCondition(previous,now=Date.now(),fetcher=fetch){
   try {
     const r=await fetcher('https://www.schneehoehen.de/skigebiete/schneebericht/obertauern',{headers:{Accept:'text/html'},signal:AbortSignal.timeout(5000),redirect:'error'});
-    if(r.ok){const result=parseSnowCondition(await r.text(),now);if(result)return result;}
-  }catch{}
+    console.info('[SCHNEE] Zustand HTTP',r.status);
+    if(r.ok){const result=parseSnowCondition(await r.text(),now);console.info('[SCHNEE] Zustand validiert',!!result);if(result)return result;}
+  }catch(e){console.warn('[SCHNEE] Zustand Abruffehler',e?.name);}
   const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Vienna',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
   return previous?.conditionDay===today&&previous.condition?{condition:previous.condition,conditionDay:today}:{condition:null,conditionDay:null};
 }

@@ -8,7 +8,7 @@ a=test({gust:125});assert.equal(Object.values(a.states).filter(x=>x==='open').le
 a=test({},{snow:{'17':0}});assert.equal(a.states.Hochkopflift,'closed');
 a=test({},{snow:{'14':0}});assert.equal(a.states.Schartenlift,'closed');
 a=test({},{demand:'low',main:false});assert.equal(a.states.Muldenlift,'closed');assert.equal(a.states.Übungshang,'closed');
-a=test({},{main:false,weekend:false});assert.equal(a.states['3'],'closed');assert.equal(a.states['16a'],'closed');
+a=test({},{main:false,weekend:false});assert.equal(a.states['3'],'closed');assert.equal(a.states['16a'],'open');
 console.log('Rules scenarios passed');
 a=test({gust:92,direction:270,nextGust:40});for(const k of ['Spitzalmbahn','Steinkopfbahn','Hochkopflift','Schartenlift','12','13','14','15','16','17','18','19'])assert.equal(a.states[k],'preparing',k);
 a=test({},{demand:'low',main:false});assert.equal(a.states.Steinalmlift,'closed');a=test({gust:80,direction:270,nextGust:40},{demand:'low',main:false});assert.equal(a.states.Steinalmlift,'open');console.log('Temporary dependencies passed');
