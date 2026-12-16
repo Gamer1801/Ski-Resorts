@@ -13,9 +13,11 @@ Deno.serve(async(req)=>{if(req.method==='OPTIONS')return new Response(null,{stat
  const secret=Deno.env.get('OPERATIONS_CRON_SECRET');
  const cron=!!secret&&req.headers.get('x-operations-secret')===secret;
  if(!cron){const token=req.headers.get('Authorization')?.replace(/^Bearer /i,'');if(!token)return reply({error:'Unauthorized'},{status:401});const {data,error}=await db.auth.getUser(token);if(error||!data.user)return reply({error:'Unauthorized'},{status:401});const admin=await q(db.from('admin_users').select('*').eq('user_id',data.user.id).maybeSingle());if(!admin)return reply({error:'Forbidden'},{status:403});}
+ const weatherOnly=!cron&&(await req.json().catch(()=>({})))?.weatherOnly===true;
  const candidate=crypto.randomUUID();if(!await q(db.rpc('operations_claim',{p_token:candidate})))return reply({error:'Bewertung läuft bereits'},{status:409});lease=candidate;
  const now=new Date(),day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Vienna'}).format(now),hour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Vienna',hour:'2-digit',hourCycle:'h23'}).format(now));
- const {settings:s}=await q(db.from('operations_state').select('*').eq('id',1).single());if((cron&&s.mode==='off')||(hour<6||hour>=21))return reply({skipped:true});
+ console.info('[SCHNEE] Aufruf',cron?'cron':'admin',hour);
+ const {settings:s}=await q(db.from('operations_state').select('*').eq('id',1).single());if((cron&&s.mode==='off')||(hour<6||hour>=21)){console.info('[SCHNEE] Übersprungen: Modus oder Nachtpause');return reply({skipped:true});}
  if(Array.isArray(s.seasons)&&s.seasons.length){const season=(globalThis as any).OperationsSeasons.resolve(s.seasons,day);if(season.type!=='winter')return reply({skipped:true,season:season.type});s.main=season.main;}
  const old=await q(db.from('operations_reports').select('*').eq('day',day).maybeSingle());
  const rules=(globalThis as any).OperationsRules;
@@ -25,7 +27,7 @@ Deno.serve(async(req)=>{if(req.method==='OPTIONS')return new Response(null,{stat
  const fast=[1,2].includes(Number(s.stormInterval))?Number(s.stormInterval):2;
  const interval=critical&&s.stormChecks!==false?Math.min(normal,fast):normal;
  const last=Date.parse(old?.report?.evaluatedAt||'');
- if(cron&&Number.isFinite(last)&&Math.floor(now.getTime()/60000)-Math.floor(last/60000)<interval)return reply({skipped:true,interval});
+ if(cron&&Number.isFinite(last)&&Math.floor(now.getTime()/60000)-Math.floor(last/60000)<interval){console.info('[SCHNEE] Übersprungen: Intervall');return reply({skipped:true,interval});}
  const get=async(e:number)=>{const p=new URLSearchParams({latitude:'47.25',longitude:'13.56',elevation:String(e),hourly:'temperature_2m,apparent_temperature,wind_speed_10m,snowfall,weather_code,wind_direction_10m,wind_gusts_10m,visibility,snow_depth',minutely_15:'temperature_2m,weather_code,wind_direction_10m,wind_gusts_10m,visibility',timezone:'Europe/Vienna',forecast_days:'5',past_days:'1'});const r=await fetch('https://api.open-meteo.com/v1/forecast?'+p);if(!r.ok)throw Error('Weather unavailable');return await r.json()};
  const [br,tr]=await Promise.all([get(2345),get(1760)]),b=br.hourly,t=tr.hourly,i=b.time.indexOf(day+'T'+String(hour).padStart(2,'0')+':00');if(i<0)throw Error('Missing forecast');
  const w={at:now.toISOString(),hour,minute:Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Vienna',minute:'2-digit'}).format(now)),series:b.time.map((t:string,j:number)=>({t,g:b.wind_gusts_10m[j],direction:b.wind_direction_10m[j],code:b.weather_code[j]})).filter((x:any)=>x.t.startsWith(day)),temp:b.temperature_2m[i],gust:b.wind_gusts_10m[i],nextGust:b.wind_gusts_10m[i+1],direction:b.wind_direction_10m[i],code:b.weather_code[i],visibility:b.visibility[i],snow:b.snow_depth[i]==null?null:b.snow_depth[i]*100,valleySnow:t.snow_depth[i]==null?null:t.snow_depth[i]*100,...s.override};if([w.gust,w.direction,w.code,w.visibility].some(x=>!Number.isFinite(x)))throw Error('Incomplete weather');
@@ -41,8 +43,10 @@ Deno.serve(async(req)=>{if(req.method==='OPTIONS')return new Response(null,{stat
    const earlier=await q(db.from('operations_reports').select('report').lt('day',day).order('day',{ascending:false}).limit(7));
    prior=earlier?.map((x:any)=>x.report?.weather?.snowCandidate).find((x:any)=>x?.at)||null;
  }
+ console.info('[SCHNEE] Abruf gestartet; URL-Override',!!Deno.env.get('SNOW_REPORT_URL'));
  const [snowCandidate,condition]=await Promise.all([resolveSnowReport({sources,previous:prior,now:now.getTime()}),resolveSnowCondition(prior,now.getTime())]);
  Object.assign(snowCandidate,condition);
+ console.info('[SCHNEE] Ergebnis',snowCandidate.status,snowCandidate.snow,snowCandidate.valleySnow,!!condition.condition);
  Object.assign(w,{snowCandidate,snowForecast:snowForecast(b.snowfall,i)});
  Object.assign(w,rules.snowWeather(w,s,now.getTime()));
  const items=await q(db.from('resort_items').select('*'));
@@ -63,9 +67,9 @@ Deno.serve(async(req)=>{if(req.method==='OPTIONS')return new Response(null,{stat
  Object.assign(report,{weatherSamples:[...(old?.report.weatherSamples||[]),{at:observedAt,gust:w.gust,temp:w.temp,snow:w.snow,valleySnow:w.valleySnow,snowReport:w.snowReport,snowOverride:{snow:Number.isFinite(s.override?.snow),valleySnow:Number.isFinite(s.override?.valleySnow)}}],observations,plan,evaluatedAt:now.toISOString(),schedule:hour<21?(globalThis as any).OperationsRules.schedule(items,w,s,report.recs):old?.report.schedule||[]}); Object.assign(report,{technicalFaults:await q(db.from('technical_fault_details').select('item_id,reason,started_at'))}); Object.assign(report,{operationNotices:rules.mergeNoticeSnapshots(old?.report.operationNotices,rules.noticeSnapshot(items,await q(db.from('operation_notice_details').select('item_id,reason')),{...w,day}))}); Object.assign(report,{text:rules.text(items,report,s,day)}); Object.assign(report,{morningText:old?.report.morningText||(report as any).text});
  Object.assign(report,{weatherWindows:hour<21?rules.weatherWindows(items,w,{...s,locks:ignoredLocks,weekend:[0,6].includes(new Date(day+'T12:00:00Z').getUTCDay())}):[]});
  // Automatic writes only in explicitly selected automatic mode.
- if(s.mode==='auto'&&s.serverVerified===true){
+ if(!weatherOnly&&s.mode==='auto'&&s.serverVerified===true){
  const result=await q(db.rpc('operations_apply',{p_day:day,p_report:report,p_actions:plan.actions,p_notice:hour>=17?null:rules.notice(items,hour*60+minute<510?report.recs:plan.actions,w,s)||null}));
- return reply({automaticWrites:true,result});
+ console.info('[SCHNEE] RPC Speicherung abgeschlossen');return reply({automaticWrites:true,result});
  }
- await q(db.from('operations_reports').upsert({day,report,acknowledged:report.ack,updated_at:now.toISOString()}));return reply({recommendations:recs.length,automaticWrites:false});
-}catch(e){return reply({error:String(e)},{status:500})}finally{if(lease)await db.rpc('operations_release',{p_token:lease});}});
+ await q(db.from('operations_reports').upsert({day,report,acknowledged:report.ack,updated_at:now.toISOString()}));console.info('[SCHNEE] Bericht gespeichert');return reply({recommendations:recs.length,automaticWrites:false});
+}catch(e){console.warn('[SCHNEE] Funktionsfehler',e instanceof Error?e.name:'unknown');return reply({error:String(e)},{status:500})}finally{if(lease)await db.rpc('operations_release',{p_token:lease});}});
