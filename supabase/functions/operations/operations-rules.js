@@ -154,7 +154,7 @@ function notice(items,recs,w,s){
  const planned=new Map(items.map(x=>[x.id,x.status]));for(const r of baseline)planned.set(r.id,r.to);
  const changes=new Map(recs.filter(r=>r.table!=='ski_connections'&&r.decision!=='Ignoriert').map(r=>[r.id,r]));
  const now=w.hour*60+(w.minute||0), preparing=[],closed=[];
- for(const x of items){if(planned.get(x.id)!=='open'||now>=hours(x,w).end||x.technical_fault||(activeNotice(x,w)?.public!==false&&activeNotice(x,w)?.message?.trim()))continue;const r=changes.get(x.id),status=r?.to||x.status;if(status==='preparing')preparing.push(x.name);if(status==='closed')closed.push(x.name);}
+ for(const x of items){if(planned.get(x.id)!=='open'||now>=hours(x,w).end||x.technical_fault||activeNotice(x,w)?.public===false||activeNotice(x,w)?.message?.trim())continue;const r=changes.get(x.id),status=r?.to||x.status;if(status==='preparing')preparing.push(x.name);if(status==='closed')closed.push(x.name);}
  const faults=items.filter(x=>x.technical_fault&&x.technical_public&&now<hours(x,w).end&&planned.get(x.id)==='open'&&!x.technical_notice?.message);if(!preparing.length&&!closed.length&&!faults.length)return '';
  const parts=[];for(const x of faults)parts.push('Aufgrund einer technischen Störung steht Ihnen '+x.name+' derzeit nicht zur Verfügung. '+faultNoticeEstimate(x,w));if(preparing.length)parts.push((now<510?'Bei ':'Derzeit steht das Angebot bei ')+names(preparing)+(now<510?' verzögert sich die Betriebsaufnahme.':' vorübergehend nicht zur Verfügung.')+' Sobald die Bedingungen es zulassen, ist eine Betriebsaufnahme vorgesehen.');
  if(closed.length)parts.push(names(closed)+(closed.length===1?' steht':' stehen')+' heute bis auf Weiteres nicht zur Verfügung.');

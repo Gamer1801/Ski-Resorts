@@ -1,0 +1,6 @@
+2.6-test2 – Betriebsmeldungen
+Allgemeiner Hinweis: Haken bedeutet ausblenden. Bestehendes JSON-Feld public bleibt unverändert (false = ausgeblendet). Technische Checkbox behält ihre bisherige Bedeutung.
+Aktive ausgeblendete Hinweise werden auch aus der allgemeinen Liste geschlossener/vorbereiteter Anlagen entfernt. Interne Berichte und Anlagenstatus bleiben unverändert.
+Installation von test1: Website aktualisieren, Edge Function operations/operations-rules.js ersetzen und deployen. Kein SQL-Update erforderlich. Hard-Refresh.
+Nach Speichern wird die Meldungsvorschau aktualisiert, sofern die Steuerzentrale geladen ist. Bereits veröffentlichte Meldungen werden erst durch erneutes Veröffentlichen oder den nächsten automatischen Veröffentlichungslauf ersetzt. Keine automatische Statusänderung durch diesen Patch.
+Lokale Tests bestanden; Live-Test ausstehend.
