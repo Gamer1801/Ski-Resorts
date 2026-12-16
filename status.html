@@ -24,6 +24,15 @@
 const $ = id => document.getElementById(id);
 function nightMarker(x){if(!x.night_enabled||!['lift','piste','offer'].includes(x.type))return '';const label='Heute '+(x.type==='offer'?'Nachtrodeln':'Nachtski')+' von '+(x.night_start||'17:00').slice(0,5)+' Uhr bis '+(x.night_end||(x.type==='offer'?'21:00':'20:00')).slice(0,5)+' Uhr';return `<span class="night-marker"><button type="button" class="night-bulb" aria-label="${escapeHTML(label)}" aria-expanded="false"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="#ffd43b" stroke="#b88700" stroke-width="1.3" stroke-linecap="round"><path d="M9 18v-2c0-1-4-3-4-7a7 7 0 0 1 14 0c0 4-4 6-4 7v2z"/><path d="M9 20h6m-5 2h4" fill="none"/></svg></button><span class="night-tooltip" role="tooltip">${escapeHTML(label)}</span></span>`;}
 
+function cleanPublicNoticeBody(value){
+ const seen=new Set();
+ return String(value??'').split(/\r?\n/).filter(line=>{
+  const key=line.trim().replace(/\s+/g,' ');
+  if(!/^Betriebshinweis:/i.test(key))return true;
+  if(seen.has(key))return false;
+  seen.add(key);return true;
+ }).join('\n');
+}
 function noticeToday(now=new Date()){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Vienna'}).format(now)}
 function noticeClock(now=new Date()){return new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Vienna',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now)}
 function visibleNotice(x,now=new Date()){const n=x.operation_notice;if(!n||n.kind==='Technische Störung')return null;return n.expiry&&n.expiry<=noticeToday(now)+'T'+noticeClock(now)?null:n;}
@@ -67,8 +76,9 @@ async function loadExtras(items=[]) {
   ]);
   if(n.error) throw n.error; if(i.error) throw i.error;
   function noticeSymbol(x){const icons={"warning": "<path d=\"M12 3 L22 21 H2 Z M12 9 V14\"/><circle cx=\"12\" cy=\"17.5\" r=\".8\" fill=\"currentColor\"/>", "wind": "<path d=\"M2 8 H16 Q22 8 20 4 Q18 1 15 4 M2 12 H21 M2 16 H15 Q21 16 19 20 Q17 23 14 20\"/>", "snow": "<path d=\"M12 2 V22 M3.3 7 L20.7 17 M3.3 17 L20.7 7 M8 4 L12 8 L16 4 M8 20 L12 16 L16 20\"/>", "info": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 11 V17 M12 7 V8\"/>", "closed": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M6 6 L18 18\"/>", "clock": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 6 V12 L16 15\"/>"};const key=x.ticker_icon||'warning';if(key==='none')return '';return `<svg class="notice-large-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${Object.hasOwn(icons,key)?icons[key]:icons.warning}</svg>`;}
-  $("notices").innerHTML = n.data.length ? n.data.map(x=>`<div class="notice notice-with-icon ${escapeHTML(x.level||"")}">${noticeSymbol(x)}<div class="notice-content"><b>${escapeHTML(x.title)}</b><div>${escapeHTML(x.body)}</div></div></div>`).join("") : '<p class="muted">Keine aktuellen Hinweise.</p>';
-  const publicRows=items.flatMap(x=>[[technicalNotice(x),x.technical_fault?faultHours(x):''],[visibleNotice(x),noticeHours(x)]].filter(([n])=>n?.public).map(([n,h])=>`<div class="notice"><b>${escapeHTML(x.name)}</b>${noticeLine(n)}${redHours(h)}</div>`));if(publicRows.length){if(!n.data.length)$("notices").innerHTML='';$("notices").insertAdjacentHTML('beforeend',publicRows.join(''));}
+  const uniqueNotices=[...new Map(n.data.map(x=>({...x,body:cleanPublicNoticeBody(x.body)})).map(x=>[JSON.stringify([x.title,x.body,x.level]),x])).values()];
+  const noticeRows = uniqueNotices.map(x=>`<div class="notice notice-with-icon ${escapeHTML(x.level||"")}">${noticeSymbol(x)}<div class="notice-content"><b>${escapeHTML(x.title)}</b><div>${escapeHTML(x.body)}</div></div></div>`).join("");
+  const publicRows=items.flatMap(x=>[[technicalNotice(x),x.technical_fault?faultHours(x):''],[visibleNotice(x),noticeHours(x)]].filter(([n])=>n?.public).map(([n,h])=>`<div class="notice"><b>${escapeHTML(x.name)}</b>${noticeLine(n)}${redHours(h)}</div>`));$("notices").innerHTML=noticeRows+[...new Set(publicRows)].join('') || '<p class="muted">Keine aktuellen Hinweise.</p>';
   $("visitor-info").innerHTML = i.data.length ? i.data.map(x=>`<div class="item-row"><div><b>${escapeHTML(x.title)}</b><small>${escapeHTML(x.body)}</small></div></div>`).join("") : '<p class="muted">Keine Besucherinformationen hinterlegt.</p>';
 }
 async function refresh() {

@@ -1,5 +1,8 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import './operations-rules.js';
+import { snowForecast } from './snow-forecast.js';
+import { resolveSnowCondition } from './snow-condition.js';
+import { resolveSnowReport } from './snow-report.js';
 import './operations-seasons.js';
 import './operations-planner.js';
 const db=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
@@ -25,12 +28,23 @@ Deno.serve(async(req)=>{if(req.method==='OPTIONS')return new Response(null,{stat
  if(cron&&Number.isFinite(last)&&Math.floor(now.getTime()/60000)-Math.floor(last/60000)<interval)return reply({skipped:true,interval});
  const get=async(e:number)=>{const p=new URLSearchParams({latitude:'47.25',longitude:'13.56',elevation:String(e),hourly:'temperature_2m,apparent_temperature,wind_speed_10m,snowfall,weather_code,wind_direction_10m,wind_gusts_10m,visibility,snow_depth',minutely_15:'temperature_2m,weather_code,wind_direction_10m,wind_gusts_10m,visibility',timezone:'Europe/Vienna',forecast_days:'5',past_days:'1'});const r=await fetch('https://api.open-meteo.com/v1/forecast?'+p);if(!r.ok)throw Error('Weather unavailable');return await r.json()};
  const [br,tr]=await Promise.all([get(2345),get(1760)]),b=br.hourly,t=tr.hourly,i=b.time.indexOf(day+'T'+String(hour).padStart(2,'0')+':00');if(i<0)throw Error('Missing forecast');
- const w={at:now.toISOString(),hour,minute:Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Vienna',minute:'2-digit'}).format(now)),series:b.time.map((t:string,j:number)=>({t,g:b.wind_gusts_10m[j],direction:b.wind_direction_10m[j],code:b.weather_code[j]})).filter((x:any)=>x.t.startsWith(day)),temp:b.temperature_2m[i],gust:b.wind_gusts_10m[i],nextGust:b.wind_gusts_10m[i+1],direction:b.wind_direction_10m[i],code:b.weather_code[i],visibility:b.visibility[i],snow:b.snow_depth[i]==null?null:b.snow_depth[i]*100,valleySnow:t.snow_depth[i]==null?null:t.snow_depth[i]*100,...s.override};if([w.gust,w.direction,w.code,w.visibility,w.snow,w.valleySnow].some(x=>!Number.isFinite(x)))throw Error('Incomplete weather');
+ const w={at:now.toISOString(),hour,minute:Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Vienna',minute:'2-digit'}).format(now)),series:b.time.map((t:string,j:number)=>({t,g:b.wind_gusts_10m[j],direction:b.wind_direction_10m[j],code:b.weather_code[j]})).filter((x:any)=>x.t.startsWith(day)),temp:b.temperature_2m[i],gust:b.wind_gusts_10m[i],nextGust:b.wind_gusts_10m[i+1],direction:b.wind_direction_10m[i],code:b.weather_code[i],visibility:b.visibility[i],snow:b.snow_depth[i]==null?null:b.snow_depth[i]*100,valleySnow:t.snow_depth[i]==null?null:t.snow_depth[i]*100,...s.override};if([w.gust,w.direction,w.code,w.visibility].some(x=>!Number.isFinite(x)))throw Error('Incomplete weather');
  const m=br.minutely_15, quarter=Math.floor(w.minute/15)*15, stamp=day+'T'+String(hour).padStart(2,'0')+':'+String(quarter).padStart(2,'0');
  const j=m?.time?.indexOf(stamp)??-1;
  if(j>=0&&['temperature_2m','weather_code','wind_direction_10m','wind_gusts_10m','visibility'].every(k=>Number.isFinite(m[k]?.[j]))){Object.assign(w,{stepMinutes:15,temp:m.temperature_2m[j],gust:m.wind_gusts_10m[j],direction:m.wind_direction_10m[j],code:m.weather_code[j],visibility:m.visibility[j],nextGust:m.wind_gusts_10m[j+1],series:m.time.map((t:string,k:number)=>({t,g:m.wind_gusts_10m[k],direction:m.wind_direction_10m[k],code:m.weather_code[k]})).filter((x:any)=>x.t.startsWith(day)),...s.override});}else Object.assign(w,{stepMinutes:60});
  const read=(h:any)=>({temp:h.temperature_2m[i],feels:h.apparent_temperature[i],wind:h.wind_speed_10m[i],gust:h.wind_gusts_10m[i],direction:h.wind_direction_10m[i],code:h.weather_code[i],visibility:h.visibility[i],snow:h.snow_depth[i]==null?null:h.snow_depth[i]*100,fresh:h.snowfall.slice(Math.max(0,i-23),i+1).reduce((a:number,v:number)=>a+(v||0),0)});
  Object.assign(w,{feels:b.apparent_temperature[i],wind:b.wind_speed_10m[i],fresh:read(b).fresh,tal:read(t),forecast:b.time.map((t:string,k:number)=>({t,g:b.wind_gusts_10m[k],temp:b.temperature_2m[k],code:b.weather_code[k]})).filter((x:any)=>x.t.endsWith('T12:00')&&x.t>=day)});
+ // External snow report is the decision input.
+ const sources=[{url:Deno.env.get('SNOW_REPORT_URL')||'https://www.obertauern.com/marker-api.json',token:Deno.env.get('SNOW_REPORT_TOKEN')},{url:Deno.env.get('SNOW_REPORT_FALLBACK_URL'),token:Deno.env.get('SNOW_REPORT_FALLBACK_TOKEN')}];
+ let prior=previous?.snowCandidate;
+ if(!prior?.at){
+   const earlier=await q(db.from('operations_reports').select('report').lt('day',day).order('day',{ascending:false}).limit(7));
+   prior=earlier?.map((x:any)=>x.report?.weather?.snowCandidate).find((x:any)=>x?.at)||null;
+ }
+ const [snowCandidate,condition]=await Promise.all([resolveSnowReport({sources,previous:prior,now:now.getTime()}),resolveSnowCondition(prior,now.getTime())]);
+ Object.assign(snowCandidate,condition);
+ Object.assign(w,{snowCandidate,snowForecast:snowForecast(b.snowfall,i)});
+ Object.assign(w,rules.snowWeather(w,s,now.getTime()));
  const items=await q(db.from('resort_items').select('*'));
  const ignoredLocks={...s.locks};
  const initial=rules.evaluate(items,w,{...s,weekend:[0,6].includes(new Date(day+'T12:00:00Z').getUTCDay())});
@@ -46,7 +60,7 @@ Deno.serve(async(req)=>{if(req.method==='OPTIONS')return new Response(null,{stat
  const observations={...(old?.report.observations||{})};
  for(const x of items){const h=rules.hours(x,{...w,day}),inHours=hour*60+minute>=h.start&&hour*60+minute<h.end;const status=inHours?x.status:'outside';const previous=observations[x.id]||[];if(previous.at(-1)?.status!==status)observations[x.id]=[...previous,{status,at:observedAt,name:x.name}];}
  for(const x of links){const key='connection:'+x.id;const status=hour*60+minute>=510&&hour*60+minute<990?x.status:'outside';const previous=observations[key]||[];if(previous.at(-1)?.status!==status)observations[key]=[...previous,{status,at:observedAt,name:Number(x.id)===1?'Kaiserstein → St. Jakob':'St. Jakob → Kaiserstein'}];}
- Object.assign(report,{weatherSamples:[...(old?.report.weatherSamples||[]),{at:observedAt,gust:w.gust,temp:w.temp,snow:w.snow}],observations,plan,evaluatedAt:now.toISOString(),schedule:hour<21?(globalThis as any).OperationsRules.schedule(items,w,s,report.recs):old?.report.schedule||[]}); Object.assign(report,{technicalFaults:await q(db.from('technical_fault_details').select('item_id,reason,started_at'))}); Object.assign(report,{operationNotices:rules.mergeNoticeSnapshots(old?.report.operationNotices,rules.noticeSnapshot(items,await q(db.from('operation_notice_details').select('item_id,reason')),{...w,day}))}); Object.assign(report,{text:rules.text(items,report,s,day)}); Object.assign(report,{morningText:old?.report.morningText||(report as any).text});
+ Object.assign(report,{weatherSamples:[...(old?.report.weatherSamples||[]),{at:observedAt,gust:w.gust,temp:w.temp,snow:w.snow,valleySnow:w.valleySnow,snowReport:w.snowReport,snowOverride:{snow:Number.isFinite(s.override?.snow),valleySnow:Number.isFinite(s.override?.valleySnow)}}],observations,plan,evaluatedAt:now.toISOString(),schedule:hour<21?(globalThis as any).OperationsRules.schedule(items,w,s,report.recs):old?.report.schedule||[]}); Object.assign(report,{technicalFaults:await q(db.from('technical_fault_details').select('item_id,reason,started_at'))}); Object.assign(report,{operationNotices:rules.mergeNoticeSnapshots(old?.report.operationNotices,rules.noticeSnapshot(items,await q(db.from('operation_notice_details').select('item_id,reason')),{...w,day}))}); Object.assign(report,{text:rules.text(items,report,s,day)}); Object.assign(report,{morningText:old?.report.morningText||(report as any).text});
  Object.assign(report,{weatherWindows:hour<21?rules.weatherWindows(items,w,{...s,locks:ignoredLocks,weekend:[0,6].includes(new Date(day+'T12:00:00Z').getUTCDay())}):[]});
  // Automatic writes only in explicitly selected automatic mode.
  if(s.mode==='auto'&&s.serverVerified===true){

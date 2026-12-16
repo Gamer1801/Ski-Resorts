@@ -33,5 +33,19 @@ function historySnapshots(events,items,first,last,now=Date.now()){
  }}return [...days].sort(([a],[b])=>a.localeCompare(b)).map(([day,operationNotices])=>({day,report:{operationNotices}}));
 }
 function restrictionStatistics(season,rows){const result=new Map();for(const row of rows){if(row.day<season.start||row.day>season.end)continue;for(const n of row.report?.operationNotices||[]){if(n.kind==='Technische Störung'||!(n.lock||['closed','preparing'].includes(n.status)||(n.hours==='custom'&&n.day===row.day)))continue;const key=row.day+':'+n.item_id;const r=result.get(key)||{day:row.day,name:n.name,reasons:[]};const reason=n.reason||n.message||n.kind||'Betriebseinschränkung';if(!r.reasons.includes(reason))r.reasons.push(reason);result.set(key,r);}}return [...result.values()];}
-g.OperationsSeasonReport={historySnapshots,restrictionStatistics,technicalStatistics,totals,summarize,statistics,narrative,groups,hours};if(typeof module!=='undefined')module.exports=g.OperationsSeasonReport;
+function snowStatistics(season,rows,today){
+ const result={days:0,missing:0,manualDays:0,bergMin:null,bergMax:null,talMin:null,talMax:null,reports:0};const seen=new Set();
+ for(const row of rows){if(row.day<season.start||row.day>season.end||row.day>today)continue;const r=row.report||{};const samples=(r.weatherSamples||[]).filter(w=>w.snowReport);if(!samples.length&&r.weather?.snowReport)samples.push(r.weather);let valid=false,manual=false;
+ for(const w of samples){const n=w.snowReport;if(w.snowOverride?.snow||w.snowOverride?.valleySnow)manual=true;if(!['current','cached'].includes(n.status))continue;valid=true;if(n.at)seen.add(n.at);for(const [field,lo,hi] of [['snow','bergMin','bergMax'],['valleySnow','talMin','talMax']]){const v=n[field];if(!Number.isFinite(v))continue;result[lo]=result[lo]===null?v:Math.min(result[lo],v);result[hi]=result[hi]===null?v:Math.max(result[hi],v);}}
+ if(valid)result.days++;else result.missing++;if(manual)result.manualDays++;
+ }result.reports=seen.size;return result;
+}
+function archiveSnow(report){
+ const samples=Array.isArray(report?.weatherSamples)?report.weatherSamples:[];
+ const w=samples.filter(x=>x?.snowReport).at(-1)||(report?.weather?.snowReport?report.weather:null);
+ if(!w)return null;
+ const r=w.snowReport;const num=v=>Number.isFinite(v)?v:null;
+ return {status:r.status,at:r.at||null,observedAt:w.at||null,snow:num(r.snow),valleySnow:num(r.valleySnow),fresh:num(r.fresh),lastSnow:r.lastSnow||null,condition:r.condition||null,usedSnow:num(w.snow),usedValley:num(w.valleySnow),manualSnow:w.snowOverride?.snow===true,manualValley:w.snowOverride?.valleySnow===true};
+}
+g.OperationsSeasonReport={archiveSnow,snowStatistics,historySnapshots,restrictionStatistics,technicalStatistics,totals,summarize,statistics,narrative,groups,hours};if(typeof module!=='undefined')module.exports=g.OperationsSeasonReport;
 })(globalThis);

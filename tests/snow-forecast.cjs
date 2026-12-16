@@ -1,0 +1,2 @@
+const assert=require('node:assert/strict');
+(async()=>{const {snowForecast}=await import('../supabase/functions/operations/snow-forecast.js');const a=Array(100).fill(0.5);assert.deepEqual(snowForecast(a,0),{24:12,48:24,72:36});a[30]=null;assert.deepEqual(snowForecast(a,0),{24:12,48:null,72:null});assert.deepEqual(snowForecast(Array(25).fill(0),0),{24:0,48:null,72:null});assert.equal(snowForecast(a,-1)[24],null);console.log('snow forecast OK')})().catch(e=>{console.error(e);process.exit(1)});

@@ -5,7 +5,7 @@ function plan({now,items,recs,settings,weather,previous={}}){
  for(const r of recs)if(r.decision!=='Ignoriert')desired.set(r.name,r.to);
  const context={...weather,...now};
  const active=minute>=510&&minute<990;
- for(const r of recs){if(r.decision==='Ignoriert'||r.decision==='Automatisch übernommen')continue; const item=items.find(x=>x.id===r.id&&r.table!=='ski_connections');const h=g.OperationsRules.hours(item||{name:r.name},context);const constraint=g.OperationsRules.noticeConstraint(item,context);if((item?.technical_fault&&!(r.faultReopen&&g.OperationsRules.faultDue(item,context)))||settings.locks?.[item?.id]||(constraint&&r.to!==constraint))continue;
+ for(const r of recs){if(r.decision==='Ignoriert'||r.decision==='Automatisch übernommen'||(weather?.snowBlocked&&r.to==='open'))continue; const item=items.find(x=>x.id===r.id&&r.table!=='ski_connections');const h=g.OperationsRules.hours(item||{name:r.name},context);const constraint=g.OperationsRules.noticeConstraint(item,context);if((item?.technical_fault&&!(r.faultReopen&&g.OperationsRules.faultDue(item,context)))||settings.locks?.[item?.id]||(constraint&&r.to!==constraint))continue;
  if(r.table==='ski_connections'&&!active)continue;
  const custom=h.source==='Abweichende Betriebszeit';
  const restoration=r.reason==='Ende der Betriebseinschränkung';
@@ -20,8 +20,8 @@ function plan({now,items,recs,settings,weather,previous={}}){
  }
  const both=['Kaisersteinbahn I','Kaisersteinbahn II'].every(n=>desired.get(n)==='open');
  const drive=previous.drive||(both?'Durchlaufbetrieb':'Umlaufbetrieb');let transition=previous.transition||null;
- if(active&&both&&drive==='Umlaufbetrieb'&&minute>=690&&minute<=810&&!transition&&settings.allowMiddaySwitch){transition={start:minute,end:minute+20,target:'Durchlaufbetrieb'};}
- if(transition&&(!both||!active))transition=null;
+ if(!weather?.snowBlocked&&active&&both&&drive==='Umlaufbetrieb'&&minute>=690&&minute<=810&&!transition&&settings.allowMiddaySwitch){transition={start:minute,end:minute+20,target:'Durchlaufbetrieb'};}
+ if(transition&&(!both||!active||weather?.snowBlocked))transition=null;
  const nextDrive=transition&&minute>=transition.end?transition.target:(!both?'Umlaufbetrieb':drive);
  if(transition&&minute>=transition.end)transition=null;
  if(transition&&active){for(const x of items.filter(x=>['Kaisersteinbahn I','Kaisersteinbahn II'].includes(x.name)&&x.status==='open'&&!settings.locks?.[x.id]&&!x.technical_fault&&!g.OperationsRules.noticeConstraint(x,context))){const idx=actions.findIndex(a=>a.id===x.id);if(idx>=0)actions.splice(idx,1);actions.push({id:x.id,name:x.name,from:x.status,to:'preparing',reason:'Betriebsartenwechsel',minute,forecastMinute:transition.end});}}

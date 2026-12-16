@@ -1,0 +1,10 @@
+Kaiserstein 2.5.9 – TESTPAKET (keine Produktionsfreigabe)
+Voraussetzung: Datenbankstand 2.5.8.1. Keine neue SQL-Migration in den bisherigen 2.5.9-Paketen.
+1. Repository und Datenbank sichern. Separate Testinstanz und Test-Website verwenden; js/config.js auf Testprojekt umstellen. Keine Produktionsschlüssel übernehmen.
+2. In der Testinstanz Betriebsautomatik auf manuell (Morgendlichen Bericht durchführen) setzen. Cron vorerst deaktivieren.
+3. Gesamten Ordner supabase/functions/operations deployen, nicht nur index.ts. Bestehende Authentifizierung und Secrets beibehalten; SNOW_REPORT_URL ggf. auf alten Override prüfen.
+4. Website-Dateien auf Test-Website übernehmen. Zwischen 06 und 21 Uhr Wetter manuell aktualisieren.
+5. Schneebericht, Abrufzeit, Schneezustand, 24/48/72h-Prognose, Winddiagramm und manuelle Korrekturen prüfen. Mehrfach aktualisieren und öffentliche Hinweise auf Duplikate prüfen.
+6. Ausfall und veraltete Daten sowie Nachtpause in Testumgebung prüfen. Vollautomatik erst nach erfolgreicher Prüfung und nur in Testinstanz aktivieren.
+Lokal: 20/20 CJS-Skripte erfolgreich, Browser-/Server-Regeldateien identisch. Kein Live-Deployment, kein Deno-Laufzeit- oder Browser-Test.
+Wichtig: Originalquelle liefert keinen bestätigten Meldezeitpunkt. Abrufzeit ist kein Nachweis der Aktualität; derzeit wird sie für die 36h-Gültigkeitsprüfung verwendet. Vor Produktionsfreigabe klären. Nutzungsrechte offen. HTML-Schneezustand kann bei Layoutänderung ausfallen.
