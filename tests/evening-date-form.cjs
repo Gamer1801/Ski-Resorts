@@ -1,0 +1,30 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const source=fs.readFileSync(require('node:path').join(__dirname,'../js/operations.js'),'utf8');
+const fragment=source.slice(source.indexOf('const eveningGroups='),source.indexOf('function render()',source.indexOf('const eveningGroups=')));
+const handlers={};
+let pending;
+const data={mode:'auto',serverVerified:true,other:'keep',evening:{rodel:{mode:'on',dates:{'2026-12-31':false},dateReasons:{'2026-12-31':'witterungsbedingt'}},jaegerwald:{mode:'off'}}};
+let db=structuredClone(data);
+const dateForm={id:'evening-date-form',elements:{date:{value:'2026-12-23'},kaiserstein:{value:'regular'},jaegerwald:{value:'regular'},rodel:{value:'regular'}}};
+const dateFields={innerHTML:''};
+const root={addEventListener(type,fn){(handlers[type]??=[]).push(fn)},querySelector(s){return s==='#evening-date-form'?dateForm:dateFields}};
+const sandbox={root,settings:data,date:()=> '2026-12-23',esc:String,successMessage:'',q:async p=>(await p).data,run:fn=>{pending=fn()},sb:{from(){return {select(){return {eq(){return {single:async()=>({data:{settings:structuredClone(db)}})}}}},update({settings}){return {eq:async()=>{db=structuredClone(settings);return {data:[]}}}}}}}};
+vm.createContext(sandbox);vm.runInContext(fragment,sandbox);
+async function submit(form){for(const handler of handlers.submit)handler({target:form,preventDefault(){}});await pending}
+(async()=>{
+ assert.match(sandbox.renderEvening(),/Sondertermin speichern/);
+ sandbox.selectEveningDay('2026-12-24');
+ assert.equal(dateForm.elements.date.value,'2026-12-24');
+ dateForm.elements.rodel.value='operational';await submit(dateForm);
+ assert.equal(db.evening.rodel.dates['2026-12-24'],false);assert.equal(db.evening.rodel.dateReasons['2026-12-24'],'betrieblich');
+ assert.equal(db.evening.rodel.dates['2026-12-31'],false);assert.equal(db.evening.rodel.mode,'on');assert.equal(db.other,'keep');assert.equal(db.evening.jaegerwald.mode,'off');
+ assert.match(sandbox.renderEvening(),/Gespeicherte Sondertermine/);
+ assert.match(sandbox.eveningDateFields('2026-12-24'),/value="operational" selected/);
+ const weekly={id:'evening-form',querySelector(sel){return {querySelector(s){return {value:s.includes('start')?'17:00':s.includes('end')?'21:00':'auto',checked:true}},querySelectorAll(){return [0,1,2,3,4,5,6].map(value=>({value}))}}}};
+ await submit(weekly);assert.equal(db.evening.rodel.dates['2026-12-24'],false);assert.equal(db.evening.rodel.dateReasons['2026-12-31'],'witterungsbedingt');
+ dateForm.elements.rodel.value='regular';await submit(dateForm);
+ assert.equal('2026-12-24' in db.evening.rodel.dates,false);assert.equal(db.evening.rodel.dates['2026-12-31'],false);
+ console.log('Date-form handlers: saving, regular settings, restoration and existing exceptions passed');
+})().catch(err=>{console.error(err);process.exitCode=1});

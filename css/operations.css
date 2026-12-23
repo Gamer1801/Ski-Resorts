@@ -25,3 +25,15 @@
 @media(hover:hover){#operations .wx-tip:hover span{display:block}}
 @media(max-width:850px){#operations{padding:12px}#operations .op-workspace{gap:12px}#operations .op-nav-group{padding:8px}#operations .op-nav-group button{padding:8px}}
 @media(max-width:480px){#operations .op-grid{grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr))}#operations .op-nav-group{grid-template-columns:repeat(2,minmax(0,1fr))}#operations .op-nav-group button{font-size:.82rem}#operations .op-nav-icon{width:16px;height:16px;flex-basis:16px}}
+
+/* Date-specific evening planning – admin only. */
+#operations .op-evening-date{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+#operations .op-evening-date label{margin:0}
+#operations .op-evening-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:16px;border-top:1px solid #58758a;padding:14px 0}
+#operations .op-evening-row small,#operations .op-evening-row span{display:block}
+#operations .op-evening-row label{margin:0}
+#operations .op-evening-row select{display:block;width:100%;margin-top:5px}
+#operations .op-evening-save{background:#fab200;color:#012742;font-weight:bold}
+#operations .op-evening-upcoming>div{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:6px 0}
+#operations .op-evening-week{margin-top:16px;padding-top:12px;border-top:1px solid #58758a}
+@media(max-width:600px){#operations .op-evening-row{grid-template-columns:1fr;gap:6px}}

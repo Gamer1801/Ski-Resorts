@@ -1,0 +1,25 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
+const source=fs.readFileSync(path.join(__dirname,'../js/operations.js'),'utf8');
+const fragment=source.slice(source.indexOf('let selectedDayHours='),source.indexOf('function render(){',source.indexOf('let selectedDayHours=')));
+require('../js/operations-rules.js');
+let settings={mode:'auto',serverVerified:true,dayHours:{'2026-12-31':{start:'',end:'15:00'}},evening:{rodel:{dates:{'2026-12-24':false}}}};
+let db=structuredClone(settings);
+const form={id:'day-hours-form',elements:{date:{value:'2026-12-24'},start:{value:''},end:{value:'14:00'}}};
+const sandbox={settings,OperationsRules:globalThis.OperationsRules,root:{addEventListener(){},querySelector(){return form}},date:()=> '2026-12-23',shiftEveningDay:(d,n)=>new Date(Date.parse(d+'T12:00Z')+n*86400000).toISOString().slice(0,10),validEveningDay:d=>/^\d{4}-\d{2}-\d{2}$/.test(d),eveningDayLabel:d=>d,esc:String,confirm:()=>true,q:async p=>(await p).data,successMessage:'',sb:{from(){return {select(){return {eq(){return {single:async()=>({data:{settings:structuredClone(db)}})}}}},update({settings}){return {eq:async()=>{db=structuredClone(settings);return {data:[]}}}}}}}};
+vm.createContext(sandbox);vm.runInContext(fragment,sandbox);
+(async()=>{
+ assert.match(sandbox.renderDayHours(),/value="2026-12-24"/);
+ await sandbox.saveDayHours(form);
+ assert.equal(db.dayHours['2026-12-24'].end,'14:00');
+ assert.equal(db.dayHours['2026-12-31'].end,'15:00');
+ assert.equal(db.evening.rodel.dates['2026-12-24'],false);
+ assert.match(sandbox.renderDayHours(),/14:00/);
+ form.elements.start.value='15:00';
+ await assert.rejects(sandbox.saveDayHours(form),/Betriebsbeginn muss vor Betriebsschluss/);
+ await sandbox.saveDayHours(form,true);
+ assert.equal('2026-12-24' in db.dayHours,false);assert.equal(db.dayHours['2026-12-31'].end,'15:00');
+ console.log('Day hours form: tomorrow default, saving, validation, reset, no unrelated modifications');
+})().catch(e=>{console.error(e);process.exitCode=1});

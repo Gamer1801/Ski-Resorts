@@ -1,0 +1,34 @@
+KAISERSTEIN – 2.6-test5 · Sonderbetriebszeiten, Abendplanung und Meldungen
+Kumulatives Ergänzungsupdate auf Basis von 2.6-test3/test4. Nur betroffene Dateien.
+
+INSTALLATION
+1. Bestehende Website, Edge Function, Datenbank sichern und automatische Schreibvorgänge/Cron für die Installation pausieren.
+2. ZIP-Inhalt mit Ordnerstruktur in den bestehenden Projektordner übernehmen. Keine Konfigurationsdateien oder Bestandsdaten ersetzen.
+3. Im Supabase SQL Editor die neue Migration supabase/update-2.6-test5-day-hours.sql ausführen. Voraussetzung: die bisherige 2.6-Migration supabase/update-2.6-evening.sql ist installiert. Keine alten SQL-Skripte erneut ausführen. Bei Fehler abbrechen.
+4. Den kompletten Ordner supabase/functions/operations einschließlich der aktualisierten Module deployen; vorhandene Secrets/Auth beibehalten.
+5. Website-Dateien committen, Adminseite neu laden. Cache-Busting enthalten.
+6. Erst in einer Testumgebung prüfen und die bisherige freigegebene Automatik/Cron anschließend wieder in Betrieb nehmen.
+
+SONDERBETRIEBSZEITEN
+Betriebszentrale > Tagesplan > Abweichende Tagesbetriebszeiten.
+Standarddatum ist morgen, frei wählbar ab heute. Für Heiligabend 24.12.2026 „Spätester Betriebsschluss“ = 14:00, „Frühester Betriebsbeginn“ leer lassen, speichern.
+Der Zeitrahmen begrenzt die regulären individuellen Zeiten (er erzwingt keine Verlängerung früher schließender oder später öffnender Anlagen). Keine dauerhafte Änderung der individuellen Betriebszeiten.
+Bei aktiver, serverseitig freigegebener Automatik und erfolgreicher Serverbewertung erscheint am betreffenden Tag eine Betriebsmeldung. Außerhalb des gewählten Rahmens werden offene/vorbereitende Tagesanlagen und Skiverbindungen zur Schließung vorgeschlagen und automatisch übernommen. Manuell gesperrte/technisch gestörte Anlagen werden nicht überschrieben; diese bei Bedarf manuell prüfen. Bei fehlendem Wetterabruf wird die Serverbewertung nicht abgeschlossen; bitte bei Bedarf neu bewerten und Status kontrollieren. Die Nachtpause bleibt unverändert.
+Die reguläre Zeitplanung gilt am Folgetag wieder; Öffnung der verwalteten Anlagen nach den bisherigen Wetter-, Nachfrage-, Freigabe- und Abhängigkeitsregeln. Unbekannte/neue Anlagen ohne Öffnungsregel ggf. manuell wieder öffnen. Eigenständige Hütten/Angebote mit bekannten regulären Zeiten behalten die bisherige Wiederherstellungslogik.
+Sonderbetrieb mit „Reguläre Zeiten wiederherstellen“ für das ausgewählte Datum entfernen.
+Die öffentliche Oberfläche bleibt unverändert; abweichende Tageszeiten erscheinen in der bestehenden Betriebsmeldung, nicht als neues Menü. Die ursprünglich hinterlegten Zeiten werden nicht überschrieben.
+
+ABENDBETRIEB
+Wie test4, jetzt zusätzlich gleiche Pisten-Zuordnung wie die Betriebsregeln (Nummer, Name und expliziter Kartenschlüssel; bei Mehrdeutigkeit keine automatische Freigabe).
+Für Heiligabend zusätzlich unter Betriebszentrale > Abendbetrieb > Sondertermine die gewünschten Gruppen absagen. Nachtski Kaiserstein, Nachtski Jägerwald und Nachtrodeln unabhängig steuerbar. Der Tageszeitrahmen verändert den Abendplan nicht.
+Erfolgreiche automatische Bewertung setzt/entfernt die zugehörigen Abendmarker (night_enabled und Zeiten). Die Abendplanung verändert keine Tagesstatusfelder. Nur Jägerwald verfügbar: zusätzlicher Skibus-Hinweis.
+
+MELDUNGEN
+Admin > Aktuelle Hinweise > Bearbeiten: Titel, Text, Wichtigkeit, Symbol ändern, speichern. Aktivierungszustand bleibt erhalten. Betriebszentrale > Meldungen > Alle Hinweise bearbeiten führt direkt dorthin.
+Automatisch erzeugte Meldungen behalten die redaktionelle Fassung, solange der berechnete Ursprungstext desselben Tages gleich bleibt. Sobald er sich ändert oder am neuen Tag neu erzeugt wird, ersetzt die Automatik den Inhalt; neue wichtige Betriebsinformationen sollen nicht verschluckt werden.
+Bearbeitungen werden beim Speichern gegen zwischenzeitliche Text-/Titeländerungen geprüft.
+Manueller oder ausgeschalteter Automatikmodus speichert Sondertermine intern; die öffentliche automatische Übernahme setzt wie bisher auto + serverVerified voraus.
+
+TESTS
+Lokale JS-Syntaxprüfungen, bestehende Testdateien sowie neue Tests für Sonderbetriebszeiten, Abendmarker, Sondertermine und Formularlogik.
+Kein produktiver Supabase- oder vollständiger visuell-interaktiver Browsertest; die neue SQL-Funktion muss vor Freigabe in Supabase geprüft werden.
