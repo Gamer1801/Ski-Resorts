@@ -1,0 +1,7 @@
+KAISERSTEIN – 2.6-test5a (Hotfix für 2.6-test5)
+Ursache: Der allgemeine Klick-Handler der Betriebszentrale behandelte auch Formular-Speichern-Buttons und setzte vor dem nativen Submit den Busy-Zustand. Dadurch wurde der Submit blockiert. Der Handler ist jetzt auf seine eigenen Aktionen beschränkt. Wochenplanung, Sondertermine sowie Tages-Sonderbetriebszeiten werden wieder getrennt gespeichert. Die Wochenplanung bleibt nach dem Speichern aufgeklappt. Die Antwort der Datenbank wird geprüft; Sondertermine und andere Einstellungen bleiben erhalten.
+
+INSTALLATION
+Voraussetzung: 2.6-test5 ist bereits installiert. Nur admin.html und js/operations.js im bestehenden Projekt ersetzen, committen und nach der Veröffentlichung die Admin-Seite mit Strg+F5 neu laden. Cache-Busting test5a ist enthalten. Kein weiteres SQL und kein erneutes Edge-Function-Deployment nötig.
+WICHTIG: Sondertermine und Sonderbetriebszeiten, die zuvor möglicherweise nicht gespeichert wurden, für den 24.12. erneut prüfen und ggf. speichern.
+TEST: 32 lokale Node-Testdateien erfolgreich. Neuer Regressionstest simuliert den Klick vor dem nativen Formular-Submit und weist den Fehler im alten Code nach. Kein Live-Datenbank- oder visueller Browsertest.

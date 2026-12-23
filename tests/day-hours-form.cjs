@@ -8,7 +8,7 @@ require('../js/operations-rules.js');
 let settings={mode:'auto',serverVerified:true,dayHours:{'2026-12-31':{start:'',end:'15:00'}},evening:{rodel:{dates:{'2026-12-24':false}}}};
 let db=structuredClone(settings);
 const form={id:'day-hours-form',elements:{date:{value:'2026-12-24'},start:{value:''},end:{value:'14:00'}}};
-const sandbox={settings,OperationsRules:globalThis.OperationsRules,root:{addEventListener(){},querySelector(){return form}},date:()=> '2026-12-23',shiftEveningDay:(d,n)=>new Date(Date.parse(d+'T12:00Z')+n*86400000).toISOString().slice(0,10),validEveningDay:d=>/^\d{4}-\d{2}-\d{2}$/.test(d),eveningDayLabel:d=>d,esc:String,confirm:()=>true,q:async p=>(await p).data,successMessage:'',sb:{from(){return {select(){return {eq(){return {single:async()=>({data:{settings:structuredClone(db)}})}}}},update({settings}){return {eq:async()=>{db=structuredClone(settings);return {data:[]}}}}}}}};
+const sandbox={settings,OperationsRules:globalThis.OperationsRules,root:{addEventListener(){},querySelector(){return form}},date:()=> '2026-12-23',shiftEveningDay:(d,n)=>new Date(Date.parse(d+'T12:00Z')+n*86400000).toISOString().slice(0,10),validEveningDay:d=>/^\d{4}-\d{2}-\d{2}$/.test(d),eveningDayLabel:d=>d,esc:String,confirm:()=>true,q:async p=>(await p).data,successMessage:'',sb:{from(){return {select(){return {eq(){return {single:async()=>({data:{settings:structuredClone(db)}})}}}},update({settings}){return {eq:()=>({select:()=>({single:async()=>{db=structuredClone(settings);return {data:{settings:structuredClone(db)}}}})})}}}}}};
 vm.createContext(sandbox);vm.runInContext(fragment,sandbox);
 (async()=>{
  assert.match(sandbox.renderDayHours(),/value="2026-12-24"/);

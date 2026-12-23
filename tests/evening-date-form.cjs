@@ -10,7 +10,7 @@ let db=structuredClone(data);
 const dateForm={id:'evening-date-form',elements:{date:{value:'2026-12-23'},kaiserstein:{value:'regular'},jaegerwald:{value:'regular'},rodel:{value:'regular'}}};
 const dateFields={innerHTML:''};
 const root={addEventListener(type,fn){(handlers[type]??=[]).push(fn)},querySelector(s){return s==='#evening-date-form'?dateForm:dateFields}};
-const sandbox={root,settings:data,date:()=> '2026-12-23',esc:String,successMessage:'',q:async p=>(await p).data,run:fn=>{pending=fn()},sb:{from(){return {select(){return {eq(){return {single:async()=>({data:{settings:structuredClone(db)}})}}}},update({settings}){return {eq:async()=>{db=structuredClone(settings);return {data:[]}}}}}}}};
+const sandbox={root,settings:data,date:()=> '2026-12-23',esc:String,successMessage:'',q:async p=>(await p).data,run:fn=>{pending=fn()},sb:{from(){return {select(){return {eq(){return {single:async()=>({data:{settings:structuredClone(db)}})}}}},update({settings}){return {eq:()=>({select:()=>({single:async()=>{db=structuredClone(settings);return {data:{settings:structuredClone(db)}}}})})}}}}}};
 vm.createContext(sandbox);vm.runInContext(fragment,sandbox);
 async function submit(form){for(const handler of handlers.submit)handler({target:form,preventDefault(){}});await pending}
 (async()=>{
