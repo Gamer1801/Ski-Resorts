@@ -1,0 +1,46 @@
+KAISERSTEIN – UPDATE 3.1a – PERSONALSTAMM
+Voraussetzung: Website-Stand 2.6-test5a (inkl. Wochenplan-Speicherfix).
+
+INSTALLATION
+1. ZIP entpacken und die enthaltenen Dateien mit ihren Ordnerpfaden in das
+   vorhandene Website-Repository übernehmen (admin.html, js/, css/, tests/).
+2. Commit und Deployment wie gewohnt. Keine zusätzliche SQL-Migration und
+   kein Edge-Function-Deployment nötig.
+3. Adminseite neu laden (Strg+F5).
+4. Betriebszentrale > Seilbahnen > Personalverwaltung öffnen.
+5. Die gewünschte Wintersaison aus der Saisonverwaltung wählen und
+   „Personalstamm anlegen“ anklicken. Ohne gültige Wintersaison muss zuerst
+   die Saisonverwaltung eingerichtet werden.
+
+NEU
+- Personalübersicht, Dienstplan und Personalverwaltung in eigenen Untermenüs.
+- 53 reguläre Beschäftigte im bestehenden Gebiet (33 festangestellte
+  Maschinisten, 20 Saisonkräfte), zusätzlich 7 Betriebsleiter und 8 Lehrlinge.
+- Mindeststamm der bestehenden Anlagen: 47. Für sechs Anlagen wurde ein
+  zusätzlicher festangestellter Maschinist eingeplant; Kaisersteinbahn I+II
+  bleibt bei neun regulären Mitarbeitern.
+- Personal für Weltcup-Lift und Kaiserfelsbahn: weitere sechs Personen
+  (vier Maschinisten, zwei Saisonkräfte), getrennt als Planung. Keine
+  Anlage wird neu veröffentlicht oder geöffnet.
+- Alle Namen und Personen sind fiktiv, Qualifikationen werden automatisch
+  vergeben; der 4:2-Grunddienstplan ist dauerhaft versetzt.
+- Lehrlinge rotieren bevorzugt an Gondel- und Sesselbahnen, standardmäßig
+  alle zwei Kalendermonate; sie zählen nicht zur Mindestbesetzung.
+- Im nächsten Winter eine neue Saison aus der Saisonverwaltung wählen und
+  „Neue Saisonkräfte einstellen“. Frühere Saisonverträge bleiben archiviert;
+  Festangestellte und Lehrlinge behalten ihre Identität.
+- Speicherung im vorhandenen geschützten operations_state.settings.
+  Keine Änderungen am öffentlichen Bereich oder an Anlagenstatus.
+
+GRENZEN DIESES SCHRITTS
+Grunddienstplan und Qualifikationen, noch keine konkrete dynamische
+Stationsbesetzung, Mittagsablöse, wetterbedingte Bereitschaft, Umverteilung
+oder Abenddienst- und Überstundenberechnung. Diese folgen in einem
+weiteren Update. Der neue Personalstamm muss einmal angelegt werden;
+keine Änderung an der bereits laufenden Website wurde vorgenommen.
+
+TESTS
+34 lokale automatisierte Testdateien erfolgreich, inklusive neuer
+Personalstamm- und UI-Speichertests mit simulierten DB-Antworten.
+Kein Live-Test gegen das produktive Supabase-Projekt und kein visueller
+Browsertest.

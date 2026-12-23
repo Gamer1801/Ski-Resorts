@@ -37,3 +37,20 @@
 #operations .op-evening-upcoming>div{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:6px 0}
 #operations .op-evening-week{margin-top:16px;padding-top:12px;border-top:1px solid #58758a}
 @media(max-width:600px){#operations .op-evening-row{grid-template-columns:1fr;gap:6px}}
+
+/* Personnel – internal only */
+#operations .op-personnel-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:10px;margin:12px 0}
+#operations .op-personnel-stats>div{background:#082c46;border:1px solid #58758a;border-radius:8px;padding:12px}
+#operations .op-personnel-stats strong{display:block;color:#fab200;font-size:1.55rem;font-variant-numeric:tabular-nums;margin-top:3px}
+#operations .op-personnel-table{overflow-x:auto;margin-top:12px}
+#operations .op-personnel-table table{width:100%;border-collapse:collapse;min-width:560px;font-size:.88rem}
+#operations .op-personnel-duty table{min-width:820px}
+#operations .op-personnel-table th,#operations .op-personnel-table td{padding:10px 8px;border-bottom:1px solid #58758a;text-align:left;vertical-align:middle}
+#operations .op-personnel-table th small{display:block;font-weight:normal}
+#operations .op-personnel-table th button{text-align:left;font-weight:bold;margin:0;padding:5px 8px}
+#operations .op-personnel-table th:first-child{min-width:175px}
+#operations .op-personnel-badge{display:inline-block;border-radius:5px;padding:4px 8px;white-space:nowrap;font-size:.8rem}
+#operations .op-personnel-duty .op-personnel-duty{background:#176a3c;color:#fff}
+#operations .op-personnel-free{background:#405b70;color:#fff}
+#operations .op-personnel-inactive{background:#334657;color:#d0dce5}
+#operations .op-personnel-date input{display:block}
