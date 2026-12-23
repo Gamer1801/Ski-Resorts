@@ -6,6 +6,8 @@ require('../js/operations-personnel.js');
 require('../js/operations-attendance.js');
 require('../js/operations-staffing.js');
 require('../js/operations-personnel-print.js');
+require('../js/operations-rules.js');
+require('../js/operations-lifecycle.js');
 const source=fs.readFileSync(path.join(__dirname,'../js/operations.js'),'utf8');
 const fragment=source.slice(source.indexOf('let personnelDay='),source.indexOf('function render(){'));
 const handlers={};
@@ -15,7 +17,7 @@ let db={other:'preserve',evening:{kaiserstein:{mode:'auto'}},seasons:[
 ]};
 let saves=0,pending,printedHTML="",printCount=0;
 db.demandProfile={holidays:'2026-12-24 bis 2027-01-06\n2027-12-24 bis 2028-01-06'};
-const context={window:{OperationsPersonnel,OperationsAttendance,OperationsStaffing,OperationsPersonnelPrint,open(){return {document:{open(){},write(html){printedHTML=html},close(){}},focus(){},print(){printCount++}}}},items:[],report:null,root:{addEventListener(t,fn){(handlers[t]??=[]).push(fn)}},settings:structuredClone(db),date:()=>'2026-12-23',nightParts:()=>({hour:8,minute:0}),esc:String,button:(t,a)=>t,successMessage:'',tab:'Personalverwaltung',render(){},run(fn){pending=fn()},q:async p=>{const r=await p;if(r.error)throw Error(r.error.message);return r.data},sb:{from(){return {select(){return {eq(){return {single:async()=>({data:{settings:structuredClone(db)}})}}}},update({settings}){return {eq:()=>({select:()=>({single:async()=>{db=structuredClone(settings);saves++;return {data:{settings:structuredClone(db)}}}})})}}}}}};
+const context={window:{OperationsPersonnel,OperationsAttendance,OperationsStaffing,OperationsPersonnelPrint,OperationsLifecycle,open(){return {document:{open(){},write(html){printedHTML=html},close(){}},focus(){},print(){printCount++}}}},items:[],report:null,root:{addEventListener(t,fn){(handlers[t]??=[]).push(fn)}},settings:structuredClone(db),date:()=>'2026-12-23',nightParts:()=>({hour:8,minute:0}),esc:String,button:(t,a)=>t,successMessage:'',tab:'Personalverwaltung',render(){},run(fn){pending=fn()},q:async p=>{const r=await p;if(r.error)throw Error(r.error.message);return r.data},sb:{from(){return {select(){return {eq(){return {single:async()=>({data:{settings:structuredClone(db)}})}}}},update({settings}){return {eq:()=>({select:()=>({single:async()=>{db=structuredClone(settings);saves++;return {data:{settings:structuredClone(db)}}}})})}}}}}};
 vm.createContext(context);vm.runInContext(fragment,context);
 function click(dataset){for(const handler of handlers.click)handler({target:{closest(){return {dataset}}}})}
 function change(dataset,value){for(const handler of handlers.change)handler({target:{dataset,value}})}
@@ -41,5 +43,27 @@ function change(dataset,value){for(const handler of handlers.change)handler({tar
  change({personnelSeason:''},'2026-12-01');click({personnelAction:'auto-leave'});await pending;
  assert.ok(db.personnel.attendance.leaves.length>0);assert.ok(db.personnel.attendance.vacationRuns.length===1);assert.equal(db.other,'preserve');
 
+ // The new tab edits a draft, then saves only the selected date and private personnel data.
+ click({personnelAction:'open-preplan'});assert.equal(context.tab,'Personalvorplanung');assert.match(context.renderPersonnelPreplan(),/2026-12-24/);
+ change({preplanMode:'Weltcup'},'closed');change({preplanMode:'Kaiserfelsbahn'},'closed');
+ assert.match(context.renderPersonnelPreplan(),/Ungespeicherte Änderungen/);assert.match(context.renderPersonnelPreplan(),/31\/31/);assert.equal(db.personnel.staffingPreplans,undefined);
+ const countBefore=saves;click({personnelAction:'preplan-save'});await pending;
+ assert.equal(saves,countBefore+1);assert.deepEqual(db.personnel.staffingPreplans['2026-12-24'],{'Weltcup':'closed','Kaiserfelsbahn':'closed'});assert.equal(db.other,'preserve');assert.equal(db.evening.kaiserstein.mode,'auto');
+ assert.match(context.renderPersonnelPreplan(),/Vorplanung gespeichert/);click({personnelAction:'preplan-view'});assert.equal(context.tab,'Einsatzplanung');assert.match(context.renderPersonnelDeployment(),/31\/31/);
+ click({personnelAction:'open-preplan'});change({preplanMode:'Weltcup'},'full');click({personnelAction:'preplan-discard'});assert.match(context.renderPersonnelPreplan(),/31\/31/);
+ click({personnelAction:'preplan-lunch'});assert.equal(context.tab,'Mittagsablöse');assert.match(context.renderPersonnelLunch(),/gespeicherte Personalvorplanung/);
+ const livePage=context.renderPersonnelLive();assert.match(livePage,/Aktueller Personaleinsatz/);assert.match(livePage,/104 von 104 Mitarbeitern/);
+ const employee=db.personnel.employees.find(e=>e.team==='zentrale');
+ click({personnelLivePerson:employee.id});assert.equal(context.tab,'Personal live');assert.match(context.renderPersonnelLive(),/op-live-detail/);assert.match(context.renderPersonnelLive(),new RegExp(employee.name));
+ change({liveDepartment:''},'verwaltung');assert.match(context.renderPersonnelLive(),/30 von 104 Mitarbeitern/);
+ click({personnelAction:'live-close'});assert.doesNotMatch(context.renderPersonnelLive(),/id="op-live-detail"/);
+ assert.match(context.renderPersonnelLive(),/Lokale Vorschau/);assert.match(context.renderLifecycle(),/Erste Personalfahrt/);assert.match(context.renderLifecycle(),/Garagierung/);
+ click({personnelLifecycleSelect:'Kaisersteinbahn I'});assert.equal(context.tab,'Anlagenablauf');assert.match(context.renderLifecycle(),/07:20/);
+ // The UI uses a fresh persisted snapshot rather than the local fallback.
+ vm.runInContext("staffDirtyAt=0;staffLiveRow={day:'2026-12-23',updated_at:new Date().toISOString(),snapshot:window.OperationsLifecycle.build(settings.personnel,{day:'2026-12-23',minute:480},[],null,settings,null)}",context);
+ assert.match(context.renderPersonnelLive(),/Supabase · Serverstand/);
+ const profileForm={id:'lift-profile-form',dataset:{name:'Kaisersteinbahn I'},elements:{garage:{checked:true},staffRide:{checked:true},firstRide:{value:'07:30'},rideMinutes:{value:'10'},loadMinutes:{value:'10'},clearMinutes:{value:'10'},garageMinutes:{value:'20'},shutdownMinutes:{value:'10'}}};
+ for(const fn of handlers.submit)fn({target:profileForm,preventDefault(){}});await pending;
+ assert.equal(db.personnel.lifecycleProfiles['Kaisersteinbahn I'].firstRide,'07:30');assert.equal(db.other,'preserve');
  console.log('Personnel UI: initial hiring, automatic names, persistence, date views, later-season renewal and rotation passed');
 })().catch(err=>{console.error(err);process.exitCode=1});

@@ -8,10 +8,28 @@ import './operations-demand.js';
 import './operations-priority.js';
 import './operations-planner.js';
 import './operations-evening.js';
+import './operations-personnel.js';
+import './operations-attendance.js';
+import './operations-staffing.js';
+import './operations-lifecycle.js';
 const db=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 const q=async(p:any)=>{const r=await p;if(r.error)throw Error(r.error.message);return r.data};
 const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, apikey, content-type, x-client-info','Access-Control-Allow-Methods':'POST, OPTIONS'};
 const reply=(body:any,init:ResponseInit={})=>Response.json(body,{...init,headers:cors});
+// Runs independently of the weather/night-pause decisions, inside the existing
+// authenticated cron lease. A live snapshot failure must not stop weather processing.
+async function publishStaffLive(s:any,now:Date,day:string,hour:number,report?:any,items?:any[]){
+ if(!s?.personnel)return;
+ try{
+  const prev=await q(db.from('operations_staff_live').select('snapshot,updated_at').eq('day',day).maybeSingle());
+  if(!report)report=(await q(db.from('operations_reports').select('report').eq('day',day).maybeSingle()))?.report||null;
+  if(!items)items=await q(db.from('resort_items').select('*'));
+  const minute=hour*60+Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Vienna',minute:'2-digit'}).format(now));
+  const snapshot=(globalThis as any).OperationsLifecycle.build(s.personnel,{day,minute},items,report,s,prev?.snapshot||null);
+  await q(db.from('operations_staff_live').upsert({day,snapshot,updated_at:now.toISOString()},{onConflict:'day'}));
+ }catch(e){console.warn('[PERSONAL] Snapshot fehlgeschlagen:',e instanceof Error?e.message:'unbekannt');}
+}
+
 Deno.serve(async(req)=>{if(req.method==='OPTIONS')return new Response(null,{status:204,headers:cors});if(req.method!=='POST')return reply({error:'Method not allowed'},{status:405});let lease:string|null=null;try{
  const secret=Deno.env.get('OPERATIONS_CRON_SECRET');
  const cron=!!secret&&req.headers.get('x-operations-secret')===secret;
@@ -20,7 +38,9 @@ Deno.serve(async(req)=>{if(req.method==='OPTIONS')return new Response(null,{stat
  const candidate=crypto.randomUUID();if(!await q(db.rpc('operations_claim',{p_token:candidate})))return reply({error:'Bewertung läuft bereits'},{status:409});lease=candidate;
  const now=new Date(),day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Vienna'}).format(now),hour=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Vienna',hour:'2-digit',hourCycle:'h23'}).format(now));
  console.info('[SCHNEE] Aufruf',cron?'cron':'admin',hour);
- const {settings:s}=await q(db.from('operations_state').select('*').eq('id',1).single());if((cron&&s.mode==='off')||(hour<6||hour*60>= (globalThis as any).OperationsEvening.cutoff(s)+60)){console.info('[SCHNEE] Übersprungen: Modus oder Nachtpause');return reply({skipped:true});}
+ const {settings:s}=await q(db.from('operations_state').select('*').eq('id',1).single());
+ await publishStaffLive(s,now,day,hour);
+ if((cron&&s.mode==='off')||(hour<6||hour*60>= (globalThis as any).OperationsEvening.cutoff(s)+60)){console.info('[SCHNEE] Übersprungen: Modus oder Nachtpause');return reply({skipped:true});}
  if(Array.isArray(s.seasons)&&s.seasons.length){const season=(globalThis as any).OperationsSeasons.resolve(s.seasons,day);if(season.type!=='winter')return reply({skipped:true,season:season.type});s.main=season.main;}
  Object.assign(s,(globalThis as any).OperationsDemand.resolve(s,day));
  const old=await q(db.from('operations_reports').select('*').eq('day',day).maybeSingle());
@@ -73,7 +93,8 @@ Deno.serve(async(req)=>{if(req.method==='OPTIONS')return new Response(null,{stat
  // Automatic writes only in explicitly selected automatic mode.
  if(!weatherOnly&&s.mode==='auto'&&s.serverVerified===true){
  const result=await q(db.rpc('operations_apply',{p_day:day,p_report:report,p_actions:plan.actions,p_notice:[hour>=17?null:rules.notice(items,hour*60+minute<510?report.recs:plan.actions,w,s),plan.dayHoursNotice,plan.eveningNotice,rules.publicNoticeLines(items,{...w,day})].filter(Boolean).join("\n\n")||null}));
+ await publishStaffLive(s,now,day,hour,report);
  console.info('[SCHNEE] RPC Speicherung abgeschlossen');return reply({automaticWrites:true,result});
  }
- await q(db.from('operations_reports').upsert({day,report,acknowledged:report.ack,updated_at:now.toISOString()}));console.info('[SCHNEE] Bericht gespeichert');return reply({recommendations:recs.length,automaticWrites:false});
+ await q(db.from('operations_reports').upsert({day,report,acknowledged:report.ack,updated_at:now.toISOString()}));await publishStaffLive(s,now,day,hour,report,items);console.info('[SCHNEE] Bericht gespeichert');return reply({recommendations:recs.length,automaticWrites:false});
 }catch(e){console.warn('[SCHNEE] Funktionsfehler',e instanceof Error?e.name:'unknown');return reply({error:String(e)},{status:500})}finally{if(lease)await db.rpc('operations_release',{p_token:lease});}});

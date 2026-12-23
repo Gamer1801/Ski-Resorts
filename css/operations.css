@@ -92,3 +92,37 @@
 #operations .op-personnel-table [hidden]{display:none!important}
 #operations details>summary{cursor:pointer}
 @media(max-width:850px){#operations .op-navigation{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));align-items:start}}
+
+/* 3.1e — dated staffing preview; all status choices remain internal. */
+#operations .op-preplan table{min-width:500px}
+#operations .op-preplan select{max-width:100%;width:100%;min-width:180px}
+#operations .op-preplan td:nth-child(2){white-space:nowrap}
+#operations .op-preplan td:last-child{width:42%}
+#operations .op-preplan th:first-child{min-width:145px}
+
+/* 3.1f — read-only live employee activity view */
+#operations .op-live-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#operations .op-live-heading p{margin:0 0 8px}
+#operations .op-live-table{max-height:64vh;overflow:auto}
+#operations .op-live-table table{min-width:800px;border-collapse:separate;border-spacing:0}
+#operations .op-live-table thead th{position:sticky;top:0;background:#082c46;z-index:2}
+#operations .op-live-table th small,#operations .op-live-table td small{display:block}
+#operations .op-live-table th:first-child{width:26%}
+#operations .op-live-badge{display:inline-block;border:1px solid #6d8b9b;border-radius:5px;padding:4px 8px;font-size:.81rem;background:#193b50;color:#fff;white-space:normal}
+#operations .op-live-badge[data-live-kind="station"],#operations .op-live-badge[data-live-kind="leader"],#operations .op-live-badge[data-live-kind="training"]{background:#176a3c;color:#fff}
+#operations .op-live-badge[data-live-kind="relief"],#operations .op-live-badge[data-live-kind="reserve"]{background:#075f92;color:#fff}
+#operations .op-live-badge[data-live-kind="weather"],#operations .op-live-badge[data-live-kind="check"],#operations .op-live-badge[data-live-kind="recall"]{background:#ad6d00;color:#fff}
+#operations .op-live-badge[data-live-kind="sick"]{background:#a82d36}
+#operations .op-live-badge[data-live-kind="vacation"],#operations .op-live-badge[data-live-kind="pause"]{background:#6b52ae}
+#operations .op-live-badge[data-live-kind="free"],#operations .op-live-badge[data-live-kind="off"],#operations .op-live-badge[data-live-kind="home"]{background:#405b70}
+#operations #op-live-detail{border:1px solid #89b1cc}
+
+/* 3.1g — private lift lifecycle and server snapshots */
+#operations .op-lifecycle-table table{min-width:790px}
+#operations .op-lifecycle-table td small{display:block}
+#operations .op-lifecycle-detail table{min-width:290px}
+#operations .op-phase-current{background:#1b5962}
+#operations .op-live-badge[data-live-kind="staffRide"],#operations .op-live-badge[data-live-kind="loading"]{background:#176a73}
+#operations .op-live-badge[data-live-kind="garage"],#operations .op-live-badge[data-live-kind="clearing"],#operations .op-live-badge[data-live-kind="shutdown"]{background:#6754a0}
+#operations .op-live-badge[data-live-kind="garaged"],#operations .op-live-badge[data-live-kind="finished"],#operations .op-live-badge[data-live-kind="operation"]{background:#176a3c}
+#operations #lift-profile-form input[type=number]{max-width:100%}

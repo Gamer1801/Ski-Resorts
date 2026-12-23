@@ -1,0 +1,51 @@
+KAISERSTEIN – UPDATE 3.1g: SUPABASE LIVE & ANLAGENABLAUF
+Voraussetzung: installierter Stand 3.1f.
+
+INSTALLATION
+1. supabase/update-3.1g-live.sql im Supabase SQL Editor ausführen.
+   Die letzte Abfrage prüft den bestehenden Cron-Job
+   kaiserstein-operations (aktiv, * * * * *). Kein zweiter Cron nötig.
+2. Vollständigen Ordner supabase/functions/operations aus diesem Paket
+   übernehmen und die vorhandene Edge Function operations neu deployen.
+   Bei verknüpftem CLI-Projekt: supabase functions deploy operations
+   Bestehende Secrets und Einstellungen unverändert lassen.
+3. Restliche Dateien in ihrer Ordnerstruktur übernehmen, committen und
+   die Adminseite mit Strg+F5 neu laden.
+
+KONTROLLE
+Nach ca. 1–2 Minuten im SQL Editor prüfen:
+select day, updated_at, jsonb_array_length(snapshot->'lifts') as anlagen,
+       jsonb_array_length(snapshot->'rows') as mitarbeiter
+from public.operations_staff_live order by day desc limit 1;
+Der Zeitstempel sollte bei laufendem Minuten-Cron weiter aktualisiert werden.
+Falls keine Zeile erscheint: vorhandenen Cron und Edge-Function-Logs prüfen
+([PERSONAL] Snapshot fehlgeschlagen). Die Personalverwaltung muss eingerichtet
+sein. In der Adminansicht wird ein fehlender/veralteter Serverstand explizit
+als lokale Vorschau angezeigt. Realtime-Verbindung und Serverstand sind sichtbar.
+
+BETRIEBSZENTRALE > SEILBAHNEN > ANLAGENABLAUF
+- Tagesablauf pro Anlage, aktuelle Phase, erste Personalfahrt mit eingeplanten
+  Mitarbeitern, geplante Betriebszeiten, Nachbereitung und Phasenhistorie.
+- Standardzeiten sind Modellannahmen und je Anlage im Ablaufprofil anpassbar.
+- Dienstbeginn 07:00, Beispiel Kaisersteinbahn I: Beschickung 07:10,
+  Personalfahrt 07:20, Kontrollen bis zur Öffnung. Kaisersteinbahn II:
+  versetzte Personalfahrt 07:35.
+- Beispiel Betriebsschluss 16:30: Auslauf bis 16:40, Garagierung bis 17:00.
+  Bei Betriebsschluss 14:00: geplante Fertigstellung 14:30.
+- Standardmäßig Garagierung bei Gondel-/Kaisersteinbahnen; Weltcup und
+  Kaiserfelsbahn mit Abstellen/Nachbereitung. Andere Anlagen konfigurierbar.
+- Betriebszeiten-Ausnahmen, bekannte Wetterbereitschaft, Nichtbetrieb und
+  der vorhandene Abendplan werden berücksichtigt. Individuelle Abenddienste
+  sind noch nicht vollständig disponiert.
+
+SUPABASE LIVE
+- Der bestehende serverseitige Minuten-Cron berechnet den privaten Datensatz
+  operations_staff_live unabhängig von der Wetterautomatik, auch wenn die
+  Adminseite geschlossen ist. Realtime liefert neue Daten an die Adminseite.
+- Personal live verwendet denselben Serverstand; alle Stammdaten bleiben
+  geschützt. RLS beschränkt das Lesen auf berechtigte Admins.
+- Wetter-/Empfehlungs-Nachtpause und öffentliche Status/Marker unverändert.
+- Kein Sensor, keine GPS- oder physische Arbeitszeit-/Garagierungserfassung.
+  Historie der berechneten Phasen, keine tatsächlichen Betriebsnachweise.
+- 39 automatisierte JS-Tests bestanden. Die Supabase-Migration/Edge Function
+  und die echte Adminseite wurden nicht im Zielsystem ausgeführt.
