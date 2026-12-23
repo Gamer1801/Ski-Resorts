@@ -1,0 +1,67 @@
+KAISERSTEIN – UPDATE 3.1h
+Neue Betriebszentrale, Anlagenabläufe und Betriebsfunkbuch
+Voraussetzung: 3.1g inkl. Supabase-Live-Migration und aktivem Minuten-Cron.
+
+INSTALLATION
+1. supabase/update-3.1h-funkbuch.sql im Supabase SQL Editor ausführen.
+   Erstellt ausschließlich eine geschützte Tabelle für interne Funkmeldungen.
+2. Den vollständigen Ordner supabase/functions/operations aus diesem Paket
+   übernehmen und die vorhandene Edge Function operations neu deployen.
+   Bei verknüpftem CLI-Projekt: supabase functions deploy operations
+   Bestehende Secrets und Cron-Einstellungen bleiben unverändert.
+3. Geänderte Webdateien in ihrer Ordnerstruktur übernehmen, committen,
+   veröffentlichen und die Adminseite mit Strg+F5 neu laden.
+   Das Begrüßungsbild nutzt das bestehende assets/portal/kaiserstein.webp.
+4. Nach ein bis zwei Minuten sollte der Supabase-Serverstand (Version 2)
+   in der Betriebszentrale sichtbar werden. Bei fehlendem/veraltetem Stand
+   wird weiterhin ausdrücklich eine lokale Vorschau angezeigt.
+
+NEUE STRUKTUR
+- Nur das gewählte Hauptmenü zeigt seine Untermenüs.
+- Betriebsübersicht mit phasenabhängiger, heimischer Begrüßung, vier
+  Kennzahlen, wichtigen Funkmeldungen und direktem Zugriff auf Anlagen.
+- Anlagenübersicht: Name, Betriebsstatus, Zeit; Details erst per Klick.
+- Einstellungen > Anlagenprofile: Zeiten, Garagierung, Anfahrt.
+- Fachliche Einstellungen, Personalverwaltung, Dienstplan/Monatsdruck,
+  Abwesenheiten, Tages- und Abendplanung bleiben erreichbar.
+
+SEILBAHNEN
+- Personalfahrt ausschließlich Kaisersteinbahn I, Dorfalmbahn, Spitzalmbahn.
+- Andere Anlagen: Anfahrt Skidoo/Ski (je Anlage konfigurierbar), Dauer
+  standardmäßig 15 Minuten. Kaisersteinbahn I befördert Mittelstationspersonal;
+  Bergstationspersonal der Kaisersteinbahn II fährt separat zur Station.
+- Betriebsstatus "Anlage garagiert", "Anlage abgestellt"; Personal "Dienstende".
+- Nach Betriebsende überschreibt Wetterbereitschaft den Tagesabschluss nicht
+  mehr. Wetterbedingt ganztägig geschlossene Anlagen bleiben außer Betrieb.
+- Beim erstmaligen Einstieg spät am Abend wird bei regulär eingeplanten
+  Anlagen ohne Öffnungsverlauf der Tagesabschluss nach Betriebsplan abgeleitet;
+  tatsächlich beobachtete Öffnung wird bevorzugt. Optionale neue Bahnen
+  (Weltcup/Kaiserfelsbahn) werden nicht dadurch als betrieben angenommen.
+- Abendbetrieb (Kaiserstein I/Jägerwald) und datierte Absagen: Berechnung bis
+  zum Abendende bzw. zur wirksamen Absage; danach Auslauf und Nachbereitung.
+- Abendbesetzung: Kaiserstein I je zwei Tal-/Mittelstation einschließlich
+  eines Maschinisten an der Mittelstation, Jägerwald je einer Tal/Berg
+  einschließlich Maschinist am Berg. Dienstfähige, qualifizierte Mitarbeiter,
+  bevorzugt Stammbesetzung/eigenes Gebiet, danach zentrale/andere Reserve.
+  Keine Doppelbesetzung gleichzeitig. Bei fehlender Besetzung erscheint
+  ein Hinweis. Abenddienst über 17:00 und Nachbereitung werden angezeigt.
+  Individuelle Überstunden sind eine Tagesdisposition, keine Lohnabrechnung.
+
+FUNKBUCH
+- Chronologische serverseitige Anlagenphasen aus privatem Tagesdatensatz;
+  einmalige zusammenfassende Dienstmeldungen, kein Eintrag pro Cron-Minute.
+- Bei erstmaliger Übernahme eines Zustands steht "Stand übernommen";
+  verpasste Phasen werden nicht rückwirkend als stattgefunden protokolliert.
+- Manuelle interne Meldungen, Filter und Tagesarchiv.
+- Keine Push-Mitteilungen in diesem Update.
+- Wetterautomatik, bestehende Nachtpause, öffentliche Status/Marker und
+  bestehende öffentliche Seiten unverändert. Keine Sensor-/GPS-Telemetrie;
+  die Live-Anzeige stellt die serverseitige Betriebssimulation dar.
+
+PRÜFUNG
+11 gezielte automatisierte Tests bestanden, u.a. Nachtabschluss 23:23,
+nur drei Personalfahrten, Wetterausfall, Abendabsage während des Betriebs,
+qualifizierte Abendbesetzung ohne Doppelzuteilungen, Dienstende, keine
+wiederholten Phasenmeldungen sowie bestehende Planungsformulare und Druck.
+Die echte Supabase-Migration/Edge Function und die visuelle Browseransicht
+wurden nicht im Zielsystem ausgeführt.

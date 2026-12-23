@@ -126,3 +126,54 @@
 #operations .op-live-badge[data-live-kind="garage"],#operations .op-live-badge[data-live-kind="clearing"],#operations .op-live-badge[data-live-kind="shutdown"]{background:#6754a0}
 #operations .op-live-badge[data-live-kind="garaged"],#operations .op-live-badge[data-live-kind="finished"],#operations .op-live-badge[data-live-kind="operation"]{background:#176a3c}
 #operations #lift-profile-form input[type=number]{max-width:100%}
+
+/* 3.1h – quiet, focused control centre */
+#operations{background:#082738;color:#edf4f6;padding:clamp(12px,2vw,24px)}
+#operations .op-central-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0 16px;border-bottom:1px solid #375364}
+#operations .op-central-header small{display:block;font-size:.75rem;letter-spacing:.08em}
+#operations .op-central-header h2{color:#fff;font-size:clamp(1.35rem,2.4vw,2rem);margin:2px 0 0}
+#operations .op-central-status{text-align:right}
+#operations .op-central-status strong{display:block;font-size:1.55rem;font-variant-numeric:tabular-nums}
+#operations .op-central-status small{letter-spacing:0}
+#operations .op-workspace{grid-template-columns:220px minmax(0,1fr);gap:20px}
+#operations .op-navigation{position:sticky;top:10px;display:flex;flex-direction:column;gap:4px}
+#operations .op-menu-group{border-radius:8px;overflow:hidden}
+#operations .op-menu-group.op-menu-active{background:#143c4b}
+#operations .op-menu-main,#operations .op-menu-sub button{display:flex;width:100%;margin:0;align-items:center;text-align:left;border:0;border-radius:6px;min-height:42px}
+#operations .op-menu-main{justify-content:space-between;padding:10px 12px;background:transparent;font-weight:650}
+#operations .op-menu-main:hover{background:#1b4453}
+#operations .op-menu-sub{padding:0 6px 6px}
+#operations .op-menu-sub button{padding:8px 14px;background:transparent;font-size:.88rem;font-weight:450}
+#operations .op-menu-sub button.active{background:#e5eee9;color:#133a37;font-weight:700}
+#operations .op-subheading{display:block;padding:12px 14px 2px;color:#b5c9d1;font-size:.72rem;text-transform:uppercase;letter-spacing:.05em}
+#operations .op-page-title{color:#edf4f6;font-size:1.35rem;margin:0 0 14px}
+#operations .op-content article{background:#143746;border:1px solid #375361;border-radius:12px}
+#operations .op-content h3{color:#edf4f6;font-size:1.08rem}
+#operations .op-welcome{border-radius:12px;overflow:hidden;background:linear-gradient(90deg,rgba(8,31,42,.94),rgba(8,31,42,.67)),url('../assets/portal/kaiserstein.webp') center 46%/cover}
+#operations .op-welcome-inner{padding:clamp(18px,4vw,36px);min-height:135px;display:flex;flex-direction:column;justify-content:center}
+#operations .op-welcome h2{color:white;margin:6px 0;font-size:clamp(1.4rem,3vw,2rem)}
+#operations .op-welcome p{margin:0;color:#e3edf0;max-width:45ch}
+#operations .op-welcome small{font-weight:650;color:#dce8e7}
+#operations .op-dashboard-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}
+#operations .op-dashboard-stats button{display:flex;flex-direction:column;text-align:left;align-items:flex-start;justify-content:space-between;min-height:100px;padding:12px;margin:0;border:1px solid #3c5965;background:#143746;border-radius:10px}
+#operations .op-dashboard-stats strong{font-size:clamp(1.35rem,2.5vw,1.9rem);font-variant-numeric:tabular-nums}
+#operations .op-sync{display:block;margin:8px 0 14px}
+#operations .op-radio-row{display:grid;grid-template-columns:52px minmax(0,1fr);gap:10px;padding:10px 0;border-bottom:1px solid #3b5863}
+#operations .op-radio-row:last-child{border-bottom:0}
+#operations .op-radio-row time{font-variant-numeric:tabular-nums;color:#c0d0d7;font-size:.86rem}
+#operations .op-radio-list{max-height:58vh;overflow:auto}
+#operations .op-radio-fault{color:#ffb6b8;font-weight:650}
+#operations .op-radio-warning{color:#f5d490}
+#operations .op-summary-lift{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #3b5863}
+#operations .op-summary-lift:last-child{border-bottom:0}
+#operations .op-link-button{border:0;background:transparent;text-align:left;padding:4px 0;margin:0}
+#operations .op-link-button:hover{text-decoration:underline}
+#operations .op-lifecycle-table table{min-width:440px}
+#operations .op-live-badge{border:0;border-radius:5px;background:#41545e;color:#f5f8fa;font-weight:600}
+#operations .op-live-badge:is([data-live-kind="garaged"],[data-live-kind="finished"],[data-live-kind="off"],[data-live-kind="night"],[data-live-kind="weatherHome"],[data-live-kind="free"],[data-live-kind="home"]){background:#40545e;color:#f0f3f5}
+#operations .op-live-badge:is([data-live-kind="operation"],[data-live-kind="evening"],[data-live-kind="ready"],[data-live-kind="station"]){background:#27634c;color:#f1fff7}
+#operations .op-live-badge:is([data-live-kind="fault"],[data-live-kind="sick"]){background:#8c3541;color:#fff4f4}
+#operations .op-live-badge:is([data-live-kind="garage"],[data-live-kind="shutdown"],[data-live-kind="clearing"],[data-live-kind="loading"],[data-live-kind="preparation"],[data-live-kind="travel"],[data-live-kind="staffRide"],[data-live-kind="eveningReady"]){background:#245d78;color:#effaff}
+#operations .op-live-badge:is([data-live-kind="weather"],[data-live-kind="check"]){background:#805f26;color:#fff6dd}
+@media(max-width:850px){#operations .op-workspace{grid-template-columns:1fr}#operations .op-navigation{position:static;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#operations .op-menu-active{grid-column:1/-1}#operations .op-menu-sub{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#operations .op-subheading{grid-column:1/-1}#operations .op-dashboard-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){#operations .op-navigation{grid-template-columns:1fr}#operations .op-menu-sub{grid-template-columns:1fr}#operations .op-central-status small{max-width:110px}}

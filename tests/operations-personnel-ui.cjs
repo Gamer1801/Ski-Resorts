@@ -57,13 +57,18 @@ function change(dataset,value){for(const handler of handlers.change)handler({tar
  click({personnelLivePerson:employee.id});assert.equal(context.tab,'Personal live');assert.match(context.renderPersonnelLive(),/op-live-detail/);assert.match(context.renderPersonnelLive(),new RegExp(employee.name));
  change({liveDepartment:''},'verwaltung');assert.match(context.renderPersonnelLive(),/30 von 104 Mitarbeitern/);
  click({personnelAction:'live-close'});assert.doesNotMatch(context.renderPersonnelLive(),/id="op-live-detail"/);
- assert.match(context.renderPersonnelLive(),/Lokale Vorschau/);assert.match(context.renderLifecycle(),/Erste Personalfahrt/);assert.match(context.renderLifecycle(),/Garagierung/);
- click({personnelLifecycleSelect:'Kaisersteinbahn I'});assert.equal(context.tab,'Anlagenablauf');assert.match(context.renderLifecycle(),/07:20/);
+ assert.match(context.renderPersonnelLive(),/Lokale Vorschau/);assert.match(context.renderLifecycle(),/Betriebsstatus/);assert.doesNotMatch(context.renderLifecycle(),/lift-profile-form/);
+ click({personnelLifecycleSelect:'Kaisersteinbahn I'});assert.equal(context.tab,'Anlagenablauf');assert.match(context.renderLifecycle(),/07:20/);assert.match(context.renderLifecycle(),/Erste Personalfahrt/);assert.match(context.renderLifecycleProfiles(),/lift-profile-form/);
  // The UI uses a fresh persisted snapshot rather than the local fallback.
  vm.runInContext("staffDirtyAt=0;staffLiveRow={day:'2026-12-23',updated_at:new Date().toISOString(),snapshot:window.OperationsLifecycle.build(settings.personnel,{day:'2026-12-23',minute:480},[],null,settings,null)}",context);
  assert.match(context.renderPersonnelLive(),/Supabase · Serverstand/);
  const profileForm={id:'lift-profile-form',dataset:{name:'Kaisersteinbahn I'},elements:{garage:{checked:true},staffRide:{checked:true},firstRide:{value:'07:30'},rideMinutes:{value:'10'},loadMinutes:{value:'10'},clearMinutes:{value:'10'},garageMinutes:{value:'20'},shutdownMinutes:{value:'10'}}};
  for(const fn of handlers.submit)fn({target:profileForm,preventDefault(){}});await pending;
  assert.equal(db.personnel.lifecycleProfiles['Kaisersteinbahn I'].firstRide,'07:30');assert.equal(db.other,'preserve');
+ assert.match(context.renderOverview(),/Betriebsfunkbuch/);
+ assert.match(context.renderRadioLog(),/Interne Funkmeldung/);
+ const sql=fs.readFileSync(path.join(__dirname,'../supabase/update-3.1h-funkbuch.sql'),'utf8');
+ assert.match(sql,/ENABLE ROW LEVEL SECURITY/);assert.match(sql,/WITH CHECK \(public.is_resort_admin\(\) AND created_by=auth.uid\(\)\)/);
+ assert.match(source,/data-tab="Anlagenprofile"/);assert.match(source,/op-menu-main/);
  console.log('Personnel UI: initial hiring, automatic names, persistence, date views, later-season renewal and rotation passed');
 })().catch(err=>{console.error(err);process.exitCode=1});

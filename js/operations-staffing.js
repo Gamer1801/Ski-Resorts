@@ -52,7 +52,7 @@ function unitState(item,now,report,settings,{manual=false,planned='full'}={}){
   wind=w.bad||report.weather.code>=95||settings.extreme===true;
  }
  if(!item.technical_fault&&(weatherRE.test(reason)||wind)){
-  if(now.minute>=840&&haveObservation&&observedFromStart&&!opened&&fresh&&['closed','preparing'].includes(item.status))return {kind:'home',reason:'Wetterbedingt bis 14:00 ohne beobachtete Öffnung – Dienstende im Modell'};
+  if(now.minute>=840&&haveObservation&&observedFromStart&&!opened&&fresh&&['closed','preparing'].includes(item.status))return {kind:'home',reason:'Wetterbedingt bis 14:00 ohne Öffnung – Dienstende'};
   return {kind:'weather',reason:opened?'Wetterunterbrechung nach Öffnung – Bereitschaft bleibt':'Wetterbereitschaft'+(now.minute<840?' bis 14:00 Uhr':' (Öffnungsverlauf nicht eindeutig/Anlage in Vorbereitung)')};
  }
  if(item.technical_fault)return {kind:'unknown',reason:'Technische Störung – Personal vorhalten'};
@@ -149,7 +149,7 @@ function lunch(model,day,plan){
  return rows.sort((a,b)=>(a.start??10000)-(b.start??10000)||a.team.localeCompare(b.team)||a.person.id.localeCompare(b.person.id));
 }
 // Employee activity is a snapshot of the current planning model, not attendance telemetry.
-const liveLabels={staffRide:'Personalfahrt',loading:'Beschickung',garage:'Garagierung',clearing:'Betriebsende / Auslauf',shutdown:'Abstellen / Nachbereitung',station:'Stationsdienst',preparation:'Betriebsvorbereitung',wrapup:'Nachbereitung',relief:'Mittagsablöse',pause:'Mittagspause',weather:'Wetterbereitschaft',reserve:'Ablösereserve',leader:'Betriebsleitung',training:'Ausbildung',check:'Einsatz prüfen',recall:'Notreserve vorgeschlagen',home:'Wetter-Dienstende',off:'Außerhalb Grunddienst',free:'Frei',vacation:'Urlaub',sick:'Krank',other:'Dienst'};
+const liveLabels={evening:'Abenddienst',travel:'Anfahrt zur Station',staffRide:'Personalfahrt läuft',loading:'Beschickung läuft',garage:'Garagierung läuft',clearing:'Betriebsende / Auslauf',shutdown:'Abstellen / Nachbereitung',station:'Stationsdienst',preparation:'Betriebsvorbereitung',wrapup:'Nachbereitung',relief:'Mittagsablöse',pause:'Mittagspause',weather:'Wetterbereitschaft',reserve:'Ablösereserve',leader:'Betriebsleitung',training:'Ausbildung',check:'Einsatz prüfen',recall:'Notreserve vorgeschlagen',home:'Wetter-Dienstende',off:'Dienstende / noch nicht im Dienst',free:'Dienstfrei',vacation:'Urlaub',sick:'Krank',other:'Dienst'};
 const teamName=id=>P().teamById(id)?.name||(id==='leader'?'Betriebsleitung':P().departmentName(id));
 function slotUnits(slot,units){
  const own=units.filter(u=>u.team===slot.team);
@@ -184,7 +184,7 @@ function livePersonnel(model,now,items=[],report=null,settings={}){
    if(person.status==='vacation')return noLocation('vacation','Geplanter Urlaub');
    return noLocation('free','Planmäßiger freier Tag');
   }
-  if(!inShift)return noLocation('off',minute<420?'Regulärer Dienst beginnt um 07:00 Uhr.':'Regulärer Dienst beendet; Abenddienste noch nicht individuell modelliert.');
+  if(!inShift)return noLocation('off',minute<420?'Regulärer Dienst beginnt um 07:00 Uhr.':'Regulärer Dienst beendet.');
   if(homeIds.has(person.id))return noLocation('home','Wetterbedingtes Dienstende ab 14:00 Uhr laut beobachtetem Betriebsverlauf.');
   base.events=reliefs.map(r=>({start:r.start,end:r.end,label:'Ablöse '+teamName(r.team)+' · '+r.station,team:r.team}));
   if(Number.isInteger(meal?.start))base.events.push({start:meal.start,end:meal.end,label:meal.away?'Mittagspause abseits Station':meal.nonStation||meal.station==='Reserve'?'Mittagspause':'Pause an der Station'});
@@ -204,7 +204,7 @@ function livePersonnel(model,now,items=[],report=null,settings={}){
    if(weather&&!opening)return done('weather','Anlage wetterbedingt unterbrochen; Bereitschaft an der zugeteilten Station.');
    const hours=states.map(u=>known.find(x=>x.name===u.name)?.item).filter(Boolean).map(x=>g.OperationsRules?.effectiveHours(x,context,settings)).filter(Boolean);
    if(hours.length&&minute<Math.min(...hours.map(h=>h.start))&&states.every(u=>u.kind==='open'||/Vor regulärem Betriebsbeginn/.test(u.reason||'')))return done('preparation','Vor der geplanten Öffnungszeit.');
-   if(hours.length&&minute>=Math.max(...hours.map(h=>h.end))&&states.every(u=>u.kind==='open'||/Schließungsgrund nicht eindeutig/.test(u.reason||'')))return done('wrapup','Nach der geplanten Betriebszeit; keine reale Garagierung erfasst.');
+   if(hours.length&&minute>=Math.max(...hours.map(h=>h.end))&&states.every(u=>u.kind==='open'||/Schließungsgrund nicht eindeutig/.test(u.reason||'')))return done('wrapup','Nachbereitung nach Betriebsschluss.');
    if(!opening)return done('check',states.map(u=>u.reason).filter(Boolean).join(' · ')||'Stationsbesetzung vorgesehen, Betriebslage nicht eindeutig.');
    return done('station',slot.drive?'Antriebsstation · Maschinist erforderlich':'Zugewiesener Stationsdienst');
   }
@@ -212,7 +212,7 @@ function livePersonnel(model,now,items=[],report=null,settings={}){
    if(plan.restricted.includes(person.team))return done('weather','Gebundene Bereitschaft an der eigenen Anlage.',{station:''});
    return done('reserve',person.team==='zentrale'?'Qualifizierte Reserve in der Talzentrale.':'Für Stationsbesetzung und Ablösen verfügbar.',{station:''});
   }
-  return done('other','Regulärer Dienst; für diese Abteilung ist noch kein genauer Einsatz modelliert.',{station:''});
+  return done('other','Regulärer Dienst.',{station:''});
  });
  return {rows,plan,now};
 }
