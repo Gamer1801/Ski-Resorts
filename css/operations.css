@@ -59,3 +59,9 @@
 #operations .op-personnel-alert{color:#ffb5ad;font-weight:600}
 #operations .op-personnel-table td button{white-space:nowrap;margin:0}
 #operations #personnel-absence-form{margin:12px 0}
+#operations .op-personnel-month table{min-width:1350px;table-layout:fixed}
+#operations .op-personnel-month th:first-child{width:205px;position:sticky;left:0;z-index:1;background:#173650}
+#operations .op-personnel-month th,#operations .op-personnel-month td{text-align:center;padding:7px 2px}
+#operations .op-personnel-month th:first-child{text-align:left;padding-left:8px}
+#operations .op-personnel-month .op-personnel-badge{padding:4px 5px;min-width:24px}
+#operations .op-personnel-table select{max-width:180px}

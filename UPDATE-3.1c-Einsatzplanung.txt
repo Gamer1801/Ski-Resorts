@@ -1,0 +1,93 @@
+KAISERSTEIN – UPDATE 3.1c
+MONATSDIENSTPLAN, URLAUBSKONTEN, EINSATZPLANUNG UND ZWEI NEUE BAHNEN
+
+VORAUSSETZUNG / INSTALLATION
+1. Auf Basis von 3.1b (bzw. 2.6-test5a mit allen enthaltenen Personaldateien)
+   die Dateien dieser ZIP unter Beibehaltung der Ordnerstruktur in das
+   vorhandene Website-Repository übernehmen.
+2. In Supabase SQL Editor die mitgelieferte Datei
+   supabase/update-3.1c-neue-bahnen.sql vollständig ausführen.
+   Sie ist wiederholt ausführbar, prüft doppelte Einträge und legt fehlende
+   Anlagen geschlossen an. Bei bereits vorhandenen Anlagen bleiben Status,
+   IDs und vorhandene Betriebszeiten bestehen. Die SQL-Datei setzt die
+   fehlende Kaiserfelsbahn-Zeit auf 09:00–16:00 und korrigiert die Symbole
+   und den Namen Weltcup. Bestehende Prioritäten bleiben erhalten.
+3. Commit / Deployment und Adminseite mit Strg+F5 neu laden.
+   Keine Edge-Function-Änderung für diesen Schritt.
+4. Bei noch fehlendem Personalstamm diesen wie in 3.1a anlegen.
+   Bei bestehendem 3.1b-Stamm ist keine Neuanlage erforderlich.
+
+ZWEI NEUE ANLAGEN
+- Weltcup (3er-Sesselbahn; nicht Weltcup-Lift), Antrieb Bergstation,
+  1 Mitarbeiter im Tal und 1 am Berg, 3 im Stamm. Standardpriorität 1,
+  Öffnungszeiten noch nicht festgelegt. Kein Diesel-Vermerk.
+- Kaiserfelsbahn (4er-Sesselbahn), Antrieb Bergstation, 1 Mitarbeiter im Tal
+  und 1 am Berg, 3 im Stamm. Regulär 09:00–16:00, Standardpriorität 2.
+- Beide erscheinen nach der SQL-Ausführung regulär in der öffentlichen
+  Statustafel und in der Anlagenverwaltung. Die sechs bisher separat
+  geplanten Personalstellen sind jetzt regulär, mit unveränderten IDs,
+  Namen und Dienstphasen. Gesamt 74: 59 Stammpersonal, 7 Betriebsleiter,
+  8 Lehrlinge. Vollbetriebs-Mindestbedarf 35 Stationsstellen.
+- Der interaktive Pistenplan und seine Kartendateien bleiben unverändert.
+  Keine neuen Pisten, Kartenpositionen oder Marker werden angelegt.
+- Beide Bahnen werden bis zur Festlegung ihrer lokalen Windgrenzen,
+  Betriebsbedingungen und Pistenabhängigkeiten manuell geführt. Es gibt
+  keine neuen automatischen Öffnungsvorschläge für sie. Vorhandene
+  gebietsweite Betriebszeitregeln und manuelle Statusfunktionen bleiben.
+
+MONATSDIENSTPLAN / PDF
+Betriebszentrale > Seilbahnen > Dienstplan: Kalendermonat und einzelne
+Personalgruppe oder alle Mitarbeiter auswählen. „Monat drucken / als PDF
+speichern“ öffnet eine Druckansicht im A4-Querformat. Im Browserdialog
+„Als PDF speichern“ wählen. Pop-ups müssen ggf. erlaubt sein.
+Enthält jeden Tag des ausgewählten Monats mit D (Dienst), F (Frei),
+U (Urlaub), K (Krank) oder – (kein Vertrag / nicht zugeordnet).
+Keine Mittagsablösen, Umverteilungen, Abenddienste oder Reservezuweisungen.
+Zukünftige spontane Krankmeldungen erscheinen erst ab Meldezeit.
+Bei „Alle Mitarbeiter“ wird jeder Mitarbeiter nur einmal ausgegeben.
+
+URLAUBSKONTEN
+- Modellwert 24 Tage je Kalenderjahr für Festangestellte/Lehrlinge,
+  anteilig nach der Vertragsdauer für Saisonkräfte (ein Konto über die
+  gesamte Saison, auch beim Jahreswechsel). Jahresbudget einstellbar
+  unter Urlaubskonten. Keine gesetzlichen Urlaubsansprüche.
+- Verbraucht, gebucht, Rest; nur reguläre 4:2-Diensttage zählen, manuelle
+  Krankmeldungen überlagern Urlaubstage. Neue Buchung bei unzureichendem
+  Resturlaub wird abgelehnt. Kalender-/Ferienprüfung bleibt bestehen.
+- Automatische Urlaubsplanung bleibt der erste 2-Diensttage-Block pro
+  Person, weitere Tage können manuell eingeplant werden.
+
+EINSATZPLANUNG UND MITTAGSABLÖSE
+- Regulärer Dienst 07:00–17:00. Bei heutiger Betriebslage innerhalb des
+  Dienstfensters berücksichtigt der Vorschlag aktuelle Anlagenstatus.
+  Nachfrage-/betriebsbedingte Schließungen mit erkennbarer Ursache geben
+  Reserve frei. Bei Wetterbereitschaft bleiben Beschäftigte an der Anlage
+  gebunden. Ab 14:00 Dienstende im Modell nur, wenn die Schließung und
+  fehlende Öffnung durch hinreichende Tagesbeobachtungen nachvollziehbar
+  sind. Bei unklarer Lage bleibt Personal vorsorglich bereit.
+  Gemeinsame Anlagen wie Kaiserstein I/II oder Übungshang/Förderband
+  werden konservativ als gemeinsamer Personalpool geführt.
+- Andere Tage und außerhalb des regulären Dienstfensters:
+  Vollbetriebsannahme. Keine automatische Status-/Anlagenfreigabe.
+- Stationen: Antriebsstation stets Maschinist; Ersatz bevorzugt aus
+  der eigenen Anlage bzw. dem eigenen Gebiet. Bei fehlender Besetzung
+  wird gewarnt. Kein Mitarbeiter doppelt belegt.
+- Mittag 11:30–14:00, 60 Minuten. Simulierte Wünsche für Pause abseits
+  der Station können geändert werden; bei vorhandener Reserve
+  qualifizierte Ablöse, ggf. Wechsel über qualifizierten Kollegen an der
+  Gegenstation, wenn diese gleichzeitig abgedeckt ist. Bei fehlender
+  sicherer Modell-Ablöse wird die Pause offen ausgewiesen. Personal
+  ohne externen Pausenwunsch erhält eine Pause vor Ort.
+- Pistendienstkräfte sind noch nicht personell erfasst; sie werden daher
+  nicht als garantiert verfügbare Ablöse erfunden. Betriebsleiter werden
+  nicht automatisch zur Stationsablöse herangezogen.
+- Die Mittagsplanung ist ein Vorschlag; absolvierte Pausen, konkrete
+  Fahr-/Übergabezeiten, Abenddienste und Überstunden folgen separat.
+- Alle Personaldaten bleiben in der geschützten Admin-Betriebszentrale.
+
+TESTS
+36 lokale automatisierte Testdateien erfolgreich, darunter Monatsdruck,
+Schaltjahr, neue Anlagen, 4:2-Dienstplan, krankheits-/betriebsabhängige
+Umverteilung, Wetterbereitschaft und Mittagsablöse ohne Doppelbelegung.
+Kein echter Browsertest des Druckdialogs und keine Ausführung der
+SQL-Migration an der produktiven Datenbank.

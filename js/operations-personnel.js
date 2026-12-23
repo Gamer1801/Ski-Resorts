@@ -22,8 +22,8 @@ const teams=[
  two('hochkopf','Hochkopflift','Talstation'),
  two('scharten','Schartenlift','Talstation'),
  {id:'uebung','name':'Übungshanglift / Förderband',units:['Übungshanglift'],minimum:3,drive:'Talstation',stations:[['Talstation / Förderband',2],['Bergstation',1]],slots:[...pool('Talstation',trio),...pool('Bergstation',[S,S],[0,3])]},
- two('weltcup','Weltcup-Lift','Bergstation',false,true),
- two('kaiserfels','Kaiserfelsbahn','Bergstation',false,true)
+ two('weltcup','Weltcup','Bergstation'),
+ two('kaiserfels','Kaiserfelsbahn','Bergstation')
 ];
 // Stagger the optional extra permanent machinists across the six-day cycle.
 let reservePhase=0;
@@ -32,12 +32,12 @@ const leadership=[
  ['Kaisersteinbahn I','Kaisersteinbahn II'],
  ['Jägerwaldbahn','Kaiserfelsbahn'],
  ['Wettersteinbahn','Muldenlift'],
- ['Kaiserbodenlift','Weltcup-Lift'],
+ ['Kaiserbodenlift','Weltcup'],
  ['Steinalmlift','Dorfalmbahn','Übungshanglift'],
  ['Spitzalmbahn','Steinkopfbahn'],
  ['Hochkopflift','Schartenlift']
 ];
-const apprenticeTeams=['kaiser','jaeger','wetter','dorf','spitz','steinkopf'];
+const apprenticeTeams=['kaiser','jaeger','wetter','dorf','spitz','steinkopf','weltcup','kaiserfels'];
 const female=['Anna','Katharina','Elisabeth','Lena','Julia','Hannah','Sophie','Marlene','Theresa','Nina','Clara','Verena','Eva','Lisa','Sabine','Marie','Johanna','Lea','Franziska','Miriam','Laura','Sandra','Isabel','Barbara','Amelie','Sarah','Magdalena','Simone','Selina','Daniela','Christina','Anja','Helene','Antonia','Nora','Paula'];
 const male=['Matthias','Lukas','Thomas','Jakob','Andreas','Florian','Michael','Sebastian','Simon','Stefan','Martin','Alexander','David','Christoph','Tobias','Felix','Johannes','Markus','Philipp','Dominik','Daniel','Oliver','Fabian','Patrick','Georg','Benjamin','Paul','Maximilian','Christian','Raphael','Moritz','Josef','Anton','Bernhard','Vincent','Julian'];
 const surnames=['Gruber','Moser','Bauer','Mayr','Huber','Steiner','Winkler','Fuchs','Berger','Aigner','Hofer','Pichler','Leitner','Brunner','Eder','Schmid','Koller','Rainer','Schuster','Baumann','Stocker','Reiter','Winter','Fischer','Weber','Lang','Egger','Kraus','Schwarz','Haas','Wallner','Kogler','Seidl','Kaiser','Weiss','Koch','Wolf','Eberl','Ortner','Binder','Wagner','Schneider','Neumann','Graf','Sonnleitner','Brenner','Bergmann','Lindner','Reichl','Kern','Wieser','Albrecht','Pfeiffer','Baier','Schaller','Zeller','Lorenz','Lenz','Freund','Kaufmann','Sailer'];
@@ -91,7 +91,7 @@ function assignedTeam(model,p,day){
  return p.team||null;
 }
 function rows(model,day,{historical=false,getStatus=duty}={}){
- return model.employees.filter(p=>historical||active(p,day)).map(p=>({...p,assignedTeam:assignedTeam(model,p,day),status:getStatus(model,p,day),planned:!!teamById(p.team)?.planned}));
+ return model.employees.filter(p=>historical||active(p,day)).map(p=>({...p,...(p.units?{units:p.units.map(n=>n==='Weltcup-Lift'?'Weltcup':n)}:{}),assignedTeam:assignedTeam(model,p,day),status:getStatus(model,p,day),planned:!!teamById(p.team)?.planned}));
 }
 function summarize(model,day,getStatus=duty){
  const people=rows(model,day,{getStatus}),regular=people.filter(p=>['machinist','station'].includes(p.role)&&!p.planned),planned=people.filter(p=>p.planned);

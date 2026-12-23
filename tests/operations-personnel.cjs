@@ -7,7 +7,8 @@ assert.equal(m.employees.length,74);
 assert.equal(new Set(m.employees.map(p=>p.name)).size,74);
 assert.equal(new Set(m.employees.map(p=>p.id)).size,74);
 const groups=h.teams;
-assert.equal(groups.filter(t=>!t.planned).reduce((n,t)=>n+t.minimum,0),31);
+assert.equal(groups.filter(t=>!t.planned).reduce((n,t)=>n+t.minimum,0),35);
+assert.equal(h.teamById('weltcup').name,'Weltcup');assert.equal(h.teamById('kaiserfels').planned,false);
 const leaders=m.employees.filter(e=>e.role==='leader');
 assert.equal(leaders.length,7);
 assert.equal(leaders.filter(x=>x.units.length===2).length,6);
@@ -25,8 +26,8 @@ for(const p of m.employees){
 }
 for(let i=0;i<12;i++){
  const d=h.nextDay('2026-12-23',i),x=h.summarize(m,d);
- assert.equal(x.regular,53);assert.equal(x.planned,6);assert.equal(x.minimum,31);
- assert.ok(x.duty>=35, 'staggered extra personnel: '+d+' '+x.duty);
+ assert.equal(x.regular,59);assert.equal(x.planned,0);assert.equal(x.minimum,35);
+ assert.ok(x.duty>=39, 'staggered extra personnel: '+d+' '+x.duty);
  for(const a of x.byTeam){assert.ok(a.duty>=a.team.minimum,a.team.name+' '+d);assert.ok(a.machinists>=1,a.team.name+' qualified availability');}
  const k=h.rows(m,d).filter(p=>p.team==='kaiser'&&p.status==='duty');
  for(const home of ['Talstation','Mittelstation','Bergstation'])assert.equal(k.filter(p=>p.home===home).length,2);
@@ -40,7 +41,7 @@ assert.throws(()=>h.hireSeason(m,{...s,end:'2027-05-01'}),/bereits Saisonkräfte
 const next=h.hireSeason(m,future);
 assert.equal(m.hirings.length,1);assert.equal(next.hirings.length,2);
 assert.equal(h.summarize(m,'2027-05-01').seasonal,0);
-assert.equal(h.summarize(next,'2027-12-23').regular,53);
+assert.equal(h.summarize(next,'2027-12-23').regular,59);
 assert.equal(h.rows(next,'2027-12-23').filter(e=>e.employment==='seasonal').every(e=>e.start===future.start),true);
 assert.equal(new Set(next.employees.map(p=>p.name)).size,next.employees.length);
 assert.deepEqual(next.employees.filter(e=>e.employment!=='seasonal'),m.employees.filter(e=>e.employment!=='seasonal'));

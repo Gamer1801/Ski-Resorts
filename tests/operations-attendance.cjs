@@ -21,8 +21,8 @@ assert.equal(A.holidayState({demandProfile:{holidays:'wrong'}},today).configured
 assert.equal(A.holidayState({},today).configured,false);
 for(let i=0;i<12;i++){
  const d=P.nextDay(today,i),plan=A.plan(m,d,{day:today,minute:0},{simulate:false});
- assert.equal(plan.required,31);assert.equal(plan.covered,31);
- assert.equal(new Set(plan.slots.map(s=>s.person.id)).size,31);
+ assert.equal(plan.required,35);assert.equal(plan.covered,35);
+ assert.equal(new Set(plan.slots.map(s=>s.person.id)).size,35);
  for(const slot of plan.slots){assert.equal(P.duty(m,slot.person,d),'duty');if(slot.drive)assert.equal(slot.person.role,'machinist');assert.ok(!P.teamById(slot.person.team).planned);}
  assert.ok(!plan.slots.some(s=>['leader','apprentice'].includes(s.person.role)));
 }
@@ -32,7 +32,7 @@ let sick=A.addSick(m,driver.id,today,P.nextDay(today),660,today);
 assert.equal(A.status(sick,driver,today,current,false),'sick');
 const replanned=A.plan(sick,today,current,{simulate:false});
 assert.ok(!replanned.slots.some(s=>s.person?.id===driver.id));
-assert.equal(replanned.covered,31);
+assert.equal(replanned.covered,35);
 assert.equal(replanned.slots.filter(s=>s.drive&&s.person?.role!=='machinist').length,0);
 assert.throws(()=>A.addSick(sick,driver.id,today,today,660,today),/Bereits eine Krankmeldung/);
 let shortage=structuredClone(m);
@@ -57,7 +57,7 @@ assert.ok(!A.illness(m,e,d,{day:d,minute:ill.minute-1})||A.illness(m,e,d,{day:d,
 assert.deepEqual(A.illness(JSON.parse(JSON.stringify(m)),e,d,{day:d,minute:1439}),ill);
 assert.ok(A.illness(m,e,d,{day:P.nextDay(d,-1),minute:1439})?.start!==d);
 const future=A.autoLeave(m,settings,season,today);
-assert.ok(future.attendance.leaves.length>50);
+assert.ok(future.attendance.leaves.length>60);
 for(const l of future.attendance.leaves){assert.ok(!A.holidayState(settings,l.start).blocked);assert.ok(!A.holidayState(settings,l.end).blocked);assert.equal(P.duty(future,future.employees.find(p=>p.id===l.person),l.start),'duty');}
 for(const d of new Set(future.attendance.leaves.flatMap(l=>[l.start,l.end]))){assert.equal(A.plan(future,d,{day:today,minute:0},{simulate:false}).missing.length,0);}
 assert.throws(()=>A.autoLeave(future,settings,season,today),/bereits durchgeführt/);

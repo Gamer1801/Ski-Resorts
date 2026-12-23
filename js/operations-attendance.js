@@ -67,12 +67,12 @@ function slotsFor(t){
 }
 // First staff all drive stations with machinists, then all other stations.
 // Keep home assignments first; transfers use available reserves only.
-function plan(m,day,now={day,minute:1439},{simulate=true,released=[]}={}){
- const employees=m.employees.filter(p=>['machinist','station'].includes(p.role)&&!P().teamById(p.team)?.planned&&status(m,p,day,now,simulate)==='duty');
- const slots=P().teams.filter(t=>!t.planned&&!released.includes(t.id)).flatMap(slotsFor);
+function plan(m,day,now={day,minute:1439},{simulate=true,released=[],requirements=null,excluded=[],restricted=[]}={}){
+ const employees=m.employees.filter(p=>['machinist','station'].includes(p.role)&&!P().teamById(p.team)?.planned&&status(m,p,day,now,simulate)==='duty'&&!excluded.includes(p.team));
+ const slots=requirements?requirements.map(s=>({...s})):P().teams.filter(t=>!t.planned&&!released.includes(t.id)).flatMap(slotsFor);
  const used=new Set();
  const pick=(slot,scope)=>{
-  const choices=employees.filter(p=>!used.has(p.id)&&(!slot.drive||p.role==='machinist')&&(scope==='home'?p.team===slot.team:true));
+  const choices=employees.filter(p=>!used.has(p.id)&&(!slot.drive||p.role==='machinist')&&(scope==='home'?p.team===slot.team:true)&&(!slot.ownOnly||p.team===slot.team)&&(!restricted.includes(p.team)||p.team===slot.team));
   const score=p=>(p.team===slot.team?0:area(p.team)===area(slot.team)?100:200)+(p.home===slot.station||p.home==='Talstation'&&slot.station.startsWith('Talstation')?0:p.home==='Wechselbesetzung'?3:7)+(!slot.drive&&p.role==='machinist'?10:0);
   choices.sort((a,b)=>score(a)-score(b)||a.id.localeCompare(b.id));
   const p=choices[0];if(p){slot.person=p;used.add(p.id);}
@@ -100,6 +100,26 @@ function nextEntry(m,key,e){const a={id:'A-'+m.attendance.next++,...e};m.attenda
 function canCover(m,d){
  return !plan(m,d,{day:d,minute:0},{simulate:false}).missing.length&&m.employees.filter(p=>p.role==='leader'&&status(m,p,d,undefined,false)==='duty').length>=3;
 }
+const annualBudget=m=>Number.isInteger(m.attendance?.annualLeave)&&m.attendance.annualLeave>=0&&m.attendance.annualLeave<=60?m.attendance.annualLeave:24;
+function leaveAccount(m,p,day){
+ if(!P().dayOK(day))throw Error('Ungültiges Kontodatum.');
+ const seasonal=p.employment==='seasonal',year=day.slice(0,4);
+ const start=seasonal?p.start:year+'-01-01',end=seasonal?p.end:year+'-12-31';
+ const budget=seasonal?Math.round(annualBudget(m)*(1+(Date.parse(end)-Date.parse(start))/86400000)/365):annualBudget(m);
+ let consumed=0,booked=0;
+ for(const e of entries(m,'leaves').filter(e=>!e.cancelled&&e.person===p.id&&overlap(e.start,e.end,start,end))){
+  const from=e.start>start?e.start:start,to=e.end<end?e.end:end;
+  for(let d=from;d<=to;d=P().nextDay(d)){
+   if(P().duty(m,p,d)!=='duty'||current(m,'manualSick',p,d))continue;
+   if(d<day)consumed++;else booked++;
+  }
+ }
+ return {start,end,budget,consumed,booked,remaining:budget-consumed-booked};
+}
+function setAnnualBudget(m,n,day){
+ requireModel(m);if(!Number.isInteger(n)||n<0||n>60)throw Error('Bitte 0 bis 60 Urlaubstage eingeben.');
+ const next=copy(m);next.attendance.annualLeave=n;return next;
+}
 function addLeave(m,s,id,a,b,{source='manual',today=a}={}){
  requireModel(m);const p=employee(m,id);interval(p,a,b);
  if(a<today)throw Error('Urlaub kann nur ab heute eingetragen werden.');
@@ -109,6 +129,8 @@ function addLeave(m,s,id,a,b,{source='manual',today=a}={}){
  const workdays=[];for(let d=a;d<=b;d=P().nextDay(d))if(P().duty(m,p,d)==='duty')workdays.push(d);
  if(!workdays.length)throw Error('Im Zeitraum liegen nur freie Tage.');
  const n=copy(m);nextEntry(n,'leaves',{person:id,start:a,end:b,source});
+ const periods=p.employment==='seasonal'?[a]:[...new Set(workdays.map(d=>d.slice(0,4)+'-01-01'))];
+ for(const d of periods)if(leaveAccount(n,p,d).remaining<0)throw Error('Zu wenig Resturlaub für diesen Zeitraum.');
  for(const d of workdays)if(!canCover(n,d))throw Error('Urlaub nicht möglich: Mindestbesetzung am '+d+' kann nicht gewährleistet werden.');
  return n;
 }
@@ -147,5 +169,5 @@ function autoLeave(m,s,season,today){
  return n;
 }
 function conflicts(m,s,today){try{return entries(m,'leaves').filter(e=>!e.cancelled&&e.end>=today&&ranges(s).some(r=>overlap(e.start,e.end,r.start,r.end)))}catch{return []}}
-g.OperationsAttendance={upgrade,holidayState,illness,status,plan,addLeave,addSick,cancel,autoLeave,conflicts};
+g.OperationsAttendance={upgrade,holidayState,illness,status,plan,addLeave,addSick,cancel,autoLeave,conflicts,leaveAccount,annualBudget,setAnnualBudget,slotsFor,area};
 })(globalThis);
