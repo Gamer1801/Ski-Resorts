@@ -39,7 +39,7 @@ const staffed=s=>!['released','home'].includes(s.kind);
 function deployment(model,day,now,items=[],report=null,settings={}){
  const live=day===now.day&&now.minute>=420&&now.minute<1020;
  const units=[],requirements=[],excluded=[],restricted=[];
- for(const t of P().teams.filter(t=>!t.planned)){
+ for(const t of P().teams.filter(t=>!t.planned&&!t.support)){
   const add=(name,item,manual=false)=>{const s=live?unitState(item,now,report,settings,{manual}):{kind:'forecast',reason:'Vollbetriebsannahme'};units.push({team:t.id,name,...s});return s};
   const slot=(station,count,drive=false)=>{for(let i=0;i<count;i++)requirements.push({team:t.id,station,drive:drive&&i===0,ordinal:i})};
   let states=[];
@@ -55,7 +55,7 @@ function deployment(model,day,now,items=[],report=null,settings={}){
   if(states.every(s=>s.kind==='home'))excluded.push(t.id);
   else if(states.some(s=>['weather','home'].includes(s.kind)))restricted.push(t.id);
  }
- const result=A().plan(model,day,now,{requirements,excluded,restricted});
+ const result=A().plan(model,day,now,{requirements,excluded,restricted,firstFreeReserve:model.rules?.firstFreeReserve===true});
  const home=model.employees.filter(e=>excluded.includes(e.team)&&A().status(model,e,day,now)==='duty');
  return {...result,live,units,excluded,restricted,home,now};
 }
@@ -71,28 +71,28 @@ function setLunchRequest(model,day,id,away){
 }
 const times=[690,720,750,780],overlap=(a,b)=>a<b+60&&b<a+60;
 function lunch(model,day,plan){
- const bookings=new Map(),lunches=new Map(),rows=[];
+ const bookings=new Map(),lunches=new Map(),rows=[],startLoads=new Map();
  const slots=plan.slots.filter(s=>s.person),reserves=plan.reserves;
   const isFree=(id,t)=>!(bookings.get(id)||[]).some(b=>overlap(b,t))&&(!lunches.has(id)||!overlap(lunches.get(id),t));
  const canRelieve=(p,t)=>isFree(p.id,t)&&(lunches.has(p.id)||times.some(a=>!overlap(a,t)&&isFree(p.id,a)));
  const book=(id,t)=>bookings.set(id,[...(bookings.get(id)||[]),t]);
- const rank=(p,s)=>p.team===s.team?0:A().area(p.team)===A().area(s.team)?1:2;
+ const rank=(p,s)=>p.team===s.team?0:A().area(p.team)===A().area(s.team)?1:p.team==='zentrale'?2:3;
  const allowed=(p,s)=>!plan.restricted?.includes(p.team)||p.team===s.team;
  const reserve=(s,t)=>reserves.filter(p=>allowed(p,s)&&(!s.drive||p.role==='machinist')&&canRelieve(p,t)).sort((a,b)=>rank(a,s)-rank(b,s)||a.id.localeCompare(b.id))[0];
  const requests=slots.map(s=>({slot:s,away:requestAway(model,day,s.person)})).sort((a,b)=>Number(b.slot.drive)-Number(a.slot.drive)||a.slot.person.id.localeCompare(b.slot.person.id));
  for(const r of requests.filter(r=>r.away)){
   const s=r.slot,id=s.person.id;let found=false;
-  for(const t of times){
+  for(const t of times.slice().sort((a,b)=>(startLoads.get(a)||0)-(startLoads.get(b)||0)||a-b)){
    if(!isFree(id,t))continue;
    const direct=reserve(s,t);
-   if(direct){book(direct.id,t);lunches.set(id,t);rows.push({person:s.person,team:s.team,station:s.station,start:t,end:t+60,away:true,relief:direct});found=true;break;}
+   if(direct){book(direct.id,t);lunches.set(id,t);startLoads.set(t,(startLoads.get(t)||0)+1);rows.push({person:s.person,team:s.team,station:s.station,start:t,end:t+60,away:true,relief:direct});found=true;break;}
    if(s.drive){
     // A qualified colleague on the other station may travel up only if their own
     // station is simultaneously covered by another qualified available employee.
     const options=slots.filter(x=>x.team===s.team&&x.station!==s.station&&!x.drive&&x.person.role==='machinist'&&canRelieve(x.person,t));
     for(const other of options){
      const replacement=reserve(other,t);if(!replacement)continue;
-     book(other.person.id,t);book(replacement.id,t);lunches.set(id,t);
+     book(other.person.id,t);book(replacement.id,t);lunches.set(id,t);startLoads.set(t,(startLoads.get(t)||0)+1);
      rows.push({person:s.person,team:s.team,station:s.station,start:t,end:t+60,away:true,relief:other.person,swap:{station:other.station,relief:replacement}});
      found=true;break;
     }

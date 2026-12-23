@@ -65,3 +65,30 @@
 #operations .op-personnel-month th:first-child{text-align:left;padding-left:8px}
 #operations .op-personnel-month .op-personnel-badge{padding:4px 5px;min-width:24px}
 #operations .op-personnel-table select{max-width:180px}
+
+/* 3.1d — compact expandable administration, clear month roster. */
+#operations .op-nav-group{display:block;padding:7px 9px}
+#operations .op-nav-group summary{cursor:pointer;font-size:.88rem;font-weight:700;padding:10px 5px}
+#operations .op-nav-items{display:grid;gap:4px;padding-top:3px}
+#operations .op-nav-group:not([open]) .op-nav-items{display:none}
+#operations .op-navigation{gap:7px}
+#operations .op-roster{padding:9px}
+#operations .op-personnel-month{max-height:70vh;overflow:auto;margin-top:0;border:1px solid #6b8394;border-radius:5px}
+#operations .op-personnel-month table{min-width:1100px;table-layout:fixed;border-collapse:separate;border-spacing:0}
+#operations .op-personnel-month th,#operations .op-personnel-month td{border-right:1px solid #738a9c;border-bottom:1px solid #738a9c}
+#operations .op-personnel-month thead th{position:sticky;top:0;z-index:3;background:#223e54}
+#operations .op-personnel-month thead th:first-child{z-index:4}
+#operations .op-personnel-month thead th.weekend{background:#ffdf71;color:#182a36}
+#operations .op-personnel-month thead th.holiday{background:#ff9e47;color:#182a36}
+#operations .op-personnel-month th:first-child{width:205px}
+#operations .op-personnel-month .op-roster-department th,#operations .op-personnel-month .op-roster-team th,#operations .op-personnel-month .op-roster-station th{position:static;width:auto;text-align:left;padding:7px 10px}
+#operations .op-roster-department th{background:#082c46!important;font-size:1rem}
+#operations .op-roster-team th{background:#214862!important}
+#operations .op-roster-station th{background:#36536a!important;font-weight:normal;font-size:.78rem}
+#operations .op-plan-color{display:inline-block;width:14px;height:14px;border:1px solid #7890a0;vertical-align:middle;border-radius:2px;margin-right:5px}
+#operations .op-personnel-legend{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:10px 0;font-size:.85rem}
+#operations .op-personnel-legend span{display:inline-flex;align-items:center}
+#operations .op-personnel-month td.op-month-status{min-width:22px;padding:0}
+#operations .op-personnel-table [hidden]{display:none!important}
+#operations details>summary{cursor:pointer}
+@media(max-width:850px){#operations .op-navigation{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));align-items:start}}

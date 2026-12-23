@@ -45,7 +45,8 @@ for(const r of lunch){
  if(r.relief){add(r.relief.id,r.start,r.end);const slot=plan.slots.find(s=>s.person?.id===r.person.id);if(slot.drive)assert.equal(r.relief.role,'machinist');}
  if(r.swap)add(r.swap.relief.id,r.start,r.end);
 }
-assert.ok(lunch.some(r=>r.relief));assert.ok(lunch.some(r=>r.uncovered));
+assert.ok(lunch.some(r=>r.relief)); // Extreme requests can still exceed the reserve; never double-book.
+for(let d=day;d<=season.end;d=P.nextDay(d)){const pp=S.deployment(m,d,{day:d,minute:1439},[]);assert.equal(pp.missing.length,0,d);assert.equal(S.lunch(m,d,pp).filter(r=>r.uncovered).length,0,d);}
 // Vacation accounts: duty days only, seasonal contracts get prorated rather than resetting Jan 1.
 const permanent=m.employees.find(e=>e.employment==='permanent'&&e.team==='kaiser'),seasonal=m.employees.find(e=>e.employment==='seasonal');
 assert.equal(A.leaveAccount(m,permanent,day).budget,24);
@@ -58,9 +59,14 @@ const budgetZero=A.setAnnualBudget(m,0,day);
 assert.throws(()=>A.addLeave(budgetZero,settings,person.id,e.start,e.end,{today:day}),/Resturlaub/);
 // Month export: full months, selected group, no lunch substitutions, known illness.
 assert.equal(R.monthDays('2027-02').length,28);assert.equal(R.monthDays('2028-02').length,29);assert.equal(R.monthDays('2026-12').length,31);assert.throws(()=>R.monthDays('2026-13'));
-const result=R.groups(m,'2026-12','all');assert.equal(result.groups.flatMap(g=>g.rows).length,74);assert.equal(new Set(result.groups.flatMap(g=>g.rows.map(p=>p.id))).size,74);
+const result=R.groups(m,'2026-12','all');assert.equal(result.groups.flatMap(g=>g.rows).length,104);assert.equal(new Set(result.groups.flatMap(g=>g.rows.map(p=>p.id))).size,104);
 const pdf=R.html(m,'2026-12','weltcup',now);
-assert.match(pdf,/Dezember 2026/);assert.match(pdf,/Weltcup/);assert.match(pdf,/@page\{size:A4 landscape/);assert.ok(!pdf.includes('Kaiserfelsbahn'));assert.match(pdf,/>31<br>/);
+assert.match(pdf,/Dezember 2026/);assert.match(pdf,/Weltcup/);assert.match(pdf,/@page\{size:A4 landscape/);assert.match(R.html(m,'2026-12','all',now),/@page\{size:A3 portrait/);assert.ok(!pdf.includes('Kaiserfelsbahn'));assert.ok(!/<td[^>]*>\s*[DFUK]\s*<\/td>/.test(pdf));assert.ok(pdf.includes(R.teamColor('weltcup')));assert.match(pdf,/>31<br>/);
 const sick=A.addSick(m,plan.slots[0].person.id,day,day,600,day);
-assert.match(R.html(sick,'2026-12','kaiser',now),/class="sick" title="Krank">K/);
+assert.match(R.html(sick,'2026-12','kaiser',now),/class="status-cell sick" title="Krank"/);
+const filtered=R.groups(m,'2026-12','dept:seilbahnen');assert.equal(filtered.groups.flatMap(g=>g.rows).length,74);assert.ok(filtered.groups.find(g=>g.id==='kaiser').sections.some(s=>s.title==='Mittelstation'&&s.rows.length===3));
+assert.equal(R.groups(m,'2026-12','dept:verwaltung').groups.flatMap(g=>g.rows).length,30);
+assert.notEqual(R.teamColor('kaiser'),R.teamColor('jaeger'));assert.equal(R.cellColor('duty',filtered.groups[0]),'#ffffff');assert.equal(R.dateClass('2026-12-25',settings),'holiday');
+const emergency=structuredClone(m);for(const e of emergency.employees.filter(e=>P.canLiftWork(e)&&P.duty(emergency,e,day)==='duty'))emergency.attendance.manualSick.push({person:e.id,start:day,end:day});
+const recalled=A.plan(emergency,day,now,{firstFreeReserve:true,simulate:false});assert.ok(recalled.recalled.length);for(const s of recalled.recalled)assert.ok(P.firstFree(emergency,s.person,day));assert.equal(A.plan(emergency,day,now,{simulate:false}).recalled.length,0);
 console.log('Staffing: new lifts, weather standby, actual status, 35 stations, qualified lunch coverage, accounts and complete monthly print passed.');

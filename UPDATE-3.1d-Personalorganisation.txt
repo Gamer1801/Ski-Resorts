@@ -1,0 +1,76 @@
+KAISERSTEIN – UPDATE 3.1d
+PERSONALORGANISATION UND MONATSDIENSTPLAN
+
+INSTALLATION
+Dieses Änderungs-Paket setzt 3.1c-Einsatzplanung voraus.
+1. ZIP entpacken und die enthaltenen Dateien mit gleicher Ordnerstruktur
+   in das bestehende Website-Repository übernehmen.
+2. Commit / Deployment und Adminseite mit Strg+F5 neu laden.
+3. Keine neue Supabase-SQL-Datei und keine neue Edge Function erforderlich.
+   Die SQL-Migration 3.1c für Weltcup und Kaiserfelsbahn muss bereits
+   durchgeführt worden sein, falls diese Anlagen noch fehlen.
+
+MONATSDIENSTPLAN (Betriebszentrale > Personal > Dienstplan)
+- Weiß = regulärer Dienst; kräftige, je Anlage unterschiedliche Farbe = frei.
+- Urlaub violett, Krankheit rot, kein Vertrag bzw. keine Zuordnung hellgrau.
+- Keine Statusbuchstaben in den Tageszellen. Wochenende gelb, konfigurierte
+  Ferien- und Feiertage orange in der Datumsleiste.
+- Gruppierung nach Abteilung, Anlage und fester Heimatstation, bei
+  wechselnder Besetzung entsprechend gekennzeichnet.
+- Lehrlinge bei ihrer für den Monat zugeordneten Ausbildungsanlage.
+  Betriebsleitung in eigener Gruppe, Talzentrale unter Verwaltung.
+- Durchgehende Monatstabelle; Kopf- und Namensspalte bleiben beim Scrollen
+  sichtbar. Abteilung, Team und Monat auswählbar.
+- PDF: Gesamt- oder Abteilungsplan im A3-Hochformat, einzelne Anlagen/
+  Personalgruppen in A4-Querformat. Ausschließlich fester Monatsdienstplan
+  und bekannte Abwesenheiten, keine Ablösen, Umverteilungen und Abenddienste.
+  Im Browserdruckdialog „Als PDF speichern“ wählen. Pop-ups ggf. erlauben.
+  Farben sind auch als SVG-Flächen in der Druckansicht hinterlegt.
+
+PERSONAL UND ABLÖSUNG
+- Vorhandene 59 Stationskräfte, sieben Betriebsleiter und acht Lehrlinge
+  bleiben unverändert. Neu: 30 festangestellte fiktive Maschinisten in
+  der Talzentrale / Verwaltung; damit 104 Mitarbeiter im Anfangsstamm.
+  20 Zentralmaschinisten sind im 4:2-Grundplan täglich eingeteilt,
+  abzüglich Urlaub/Krankheit. Die neuen Verträge beginnen am Einrichtungsdatum.
+- Bestehender Stamm wird beim Start der Admin-Betriebszentrale einmalig
+  auf die neue Reserve ergänzt, ohne IDs, Verträge, Dienstphasen oder
+  gespeicherte Abwesenheiten zu ersetzen; neue Einträge erhalten eigene Namen.
+- Bei Bedarf in der Personalverwaltung bzw. bei offenen Mittagsablösen
+  weitere sechs Maschinisten einstellen. Urlaub und simulierte Krankmeldungen
+  gelten auch für die Reserve. Die automatische Urlaubsplanung kann für
+  ergänzte Mitarbeiter erneut gestartet werden; bestehende Urlaube bleiben.
+- Unbesetzte Stationspositionen können optional einen Einsatz am ersten
+  freien Tag vorschlagen (Einsatzplanung, Schalter standardmäßig aus).
+  Der zweite freie Tag bleibt geschützt. Es handelt sich um einen
+  internen Vorschlag, nicht um eine Änderung des Monatsdienstplans
+  oder eine automatische Betriebserlaubnis.
+- Antrieb ausschließlich Maschinisten, keine Lehrlinge alleine oder
+  als Mindestbesetzung. Ablösen 60 Minuten im Fenster 11:30–14:00,
+  keine zeitlichen Doppelbelegungen. Extreme Ausfälle oder gleichzeitig
+  sehr viele externe Pausenwünsche können weiterhin offene Positionen
+  erzeugen; diese werden angezeigt statt versteckt.
+
+ÜBERSICHTLICHKEIT
+- Einklappbare Hauptmenüs Betrieb, Planung & Einstellungen,
+  Auswertung & Prüfung, Personal, Seilbahnen. Aktiver Abschnitt offen.
+- Personal: Übersicht, Dienstplan, Abwesenheiten, Urlaubskonten,
+  Personalverwaltung. Seilbahnen: Stammbesetzung, Einsatzplanung,
+  Mittagsablöse. Personalstamm nach Abteilungen filter-/durchsuchbar.
+- Weitere Abteilungen vorbereitet (Pistendienst, Beschneiung,
+  Pistenpräparierung, Rettung, Werkstatt, Marketing, Kassa).
+  Deren tatsächlicher Mitarbeiterstamm, Schichtlogik, Qualifikationen und
+  Einsätze folgen in den jeweiligen Update-3-Schritten; keine erfundenen
+  Abteilungsstärken. Nachtbetrieb, Wegezeiten und weitere operative
+  Einsatzlogik sind ebenfalls noch nicht vollständig modelliert.
+- Keine Änderungen an der öffentlichen Statustafel oder am Pistenplan.
+
+PRÜFUNG
+36 vorhandene/erweiterte Node-Tests erfolgreich, darunter UI-Persistenz,
+Migrations- und Datenintegrität, Monatsdruck, 4:2, Qualifikationen,
+Urlaub/Krankheit und die reguläre Ablöseplanung für den restlichen Winter.
+Drei deterministische Urlaubs-/Krankheitsverläufe mit üblichen
+Pausenwünschen ohne offene Station oder Ablöse bis Saisonende geprüft.
+HTML-Druckansicht: 104 Zeilen mit je 31 farbigen, buchstabenfreien Zellen.
+Ein echter Browser-PDF-Druck konnte in der Arbeitsumgebung nicht gerendert
+werden; bitte nach dem Deployment einmal beide Druckformate ausprobieren.

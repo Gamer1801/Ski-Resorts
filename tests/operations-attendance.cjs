@@ -3,16 +3,16 @@ require('../js/operations-personnel.js');require('../js/operations-attendance.js
 const P=OperationsPersonnel,A=OperationsAttendance;
 const season={type:'winter',name:'Winter 2026/27',start:'2026-12-01',end:'2027-04-30'},today='2026-12-23',current={day:today,minute:1439},settings={demandProfile:{holidays:'2026-12-24 bis 2027-01-06\n2027-02-13 bis 2027-02-21',holidayMode:'off'}};
 let m=A.upgrade(P.initialize(season,today),today,'test-stable-seed');
-assert.equal(m.employees.length,74);
-assert.equal(m.employees.filter(e=>e.gender==='female').length,25);
-assert.equal(new Set(m.employees.map(e=>e.name)).size,74);
+assert.equal(m.employees.length,104);
+assert.equal(m.employees.filter(e=>e.gender==='female').length,35);
+assert.equal(new Set(m.employees.map(e=>e.name)).size,104);
 const legacy=P.initialize(season,today);
 for(const [i,p] of legacy.employees.entries()){
  delete p.gender;
  p.name=(i%2===0?P.female[Math.floor(i/2)%P.female.length]:P.male[Math.floor(i/2)%P.male.length])+' Testname'+i;
 }
 const upgraded=A.upgrade(legacy,today,'test');
-assert.equal(upgraded.employees.filter(e=>e.gender==='female').length,25);
+assert.equal(upgraded.employees.filter(e=>e.gender==='female').length,35);
 for(let i=0;i<legacy.employees.length;i++)for(const key of ['id','team','home','role','phase','employment','start','end'])assert.equal(upgraded.employees[i][key],legacy.employees[i][key]);
 assert.deepEqual(A.upgrade(upgraded,today,'new-seed'),upgraded);
 assert.equal(A.holidayState(settings,'2026-12-25').blocked,true);

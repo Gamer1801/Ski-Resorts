@@ -22,13 +22,13 @@ function change(dataset,value){for(const handler of handlers.change)handler({tar
 (async()=>{
  assert.match(context.renderPersonnelOverview(),/Personalstamm anlegen/);
  click({personnelAction:'hire'});await pending;
- assert.equal(saves,1);assert.ok(db.personnel.attendance);assert.equal(db.personnel.employees.length,74);assert.equal(db.other,'preserve');assert.equal(db.evening.kaiserstein.mode,'auto');
- assert.equal(context.tab,'Personalübersicht');assert.match(context.renderPersonnelOverview(),/Weltcup/);assert.match(context.renderPersonnelDeployment(),/Stationsbesetzung/);assert.match(context.renderPersonnelAbsences(),/Urlaubsplanung/);
+ assert.equal(saves,1);assert.ok(db.personnel.attendance);assert.equal(db.personnel.employees.length,104);assert.equal(db.other,'preserve');assert.equal(db.evening.kaiserstein.mode,'auto');
+ assert.equal(context.tab,'Personalübersicht');assert.match(context.renderPersonnelStations(),/Weltcup/);assert.match(context.renderPersonnelDeployment(),/Stationsbesetzung/);assert.match(context.renderPersonnelAbsences(),/Urlaubsplanung/);
  click({personnelOpenTeam:'kaiser'});assert.equal(context.tab,'Dienstplan');assert.match(context.renderPersonnelSchedule(),/Anna Moser/);assert.match(context.renderPersonnelSchedule(),/Monat drucken/);change({personnelMonth:''},'2027-01');click({personnelAction:'print-month'});assert.equal(printCount,1);assert.match(printedHTML,/Januar 2027/);assert.match(printedHTML,/>31<br>/);assert.match(context.renderPersonnelLunch(),/Mittagsablöse/);assert.match(context.renderPersonnelAccounts(),/Urlaubskonten/);
  assert.match(context.renderPersonnelManagement(),/bereits Saisonkräfte eingestellt/);
  change({personnelSeason:''},'2027-12-01');click({personnelAction:'hire'});await pending;
  assert.equal(saves,2);assert.equal(db.personnel.hirings.length,2);
- assert.equal(OperationsPersonnel.summarize(db.personnel,'2027-12-23').regular,59);
+ assert.equal(OperationsPersonnel.summarize(db.personnel,'2027-12-23').regular,89);
  assert.equal(db.personnel.employees.filter(e=>e.employment==='seasonal'&&e.start==='2027-12-01').length,22);
  change({personnelRotation:''},'3');await pending;assert.equal(db.personnel.trainingRotationMonths,3);
  assert.equal(new Set(db.personnel.employees.map(e=>e.name)).size,db.personnel.employees.length);
