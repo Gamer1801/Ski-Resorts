@@ -54,3 +54,8 @@
 #operations .op-personnel-free{background:#405b70;color:#fff}
 #operations .op-personnel-inactive{background:#334657;color:#d0dce5}
 #operations .op-personnel-date input{display:block}
+#operations .op-personnel-sick{background:#a82d36;color:#fff}
+#operations .op-personnel-vacation{background:#6b52ae;color:#fff}
+#operations .op-personnel-alert{color:#ffb5ad;font-weight:600}
+#operations .op-personnel-table td button{white-space:nowrap;margin:0}
+#operations #personnel-absence-form{margin:12px 0}

@@ -1,0 +1,66 @@
+KAISERSTEIN – UPDATE 3.1b – ABWESENHEITEN UND EINSATZPLANUNG
+Voraussetzung: Website mit 2.6-test5a; enthält die Dateien von 3.1a
+plus die Erweiterungen von 3.1b.
+
+INSTALLATION
+1. Alle Dateien des ZIP mit ihren Ordnerpfaden in das bestehende Repository
+   übernehmen. Commit, Deployment und Adminseite mit Strg+F5 neu laden.
+2. Unter Betriebszentrale > Seilbahnen > Personalverwaltung bei einem
+   bestehenden 3.1a-Personalstamm einmal „Personal aktualisieren“ anklicken.
+   Noch kein Personalstamm? Wintersaison wählen und wie in 3.1a anlegen.
+3. Unter Planung & Einstellungen > Nachfrage & Gäste den vorhandenen
+   Ferien- und Feiertagskalender kontrollieren. Für Urlaub muss er gültig
+   sein und Ferienzeiträume der betreffenden Wintersaison enthalten.
+4. Unter Seilbahnen > Abwesenheiten manuell Abwesenheiten eintragen oder
+   für die ausgewählte Wintersaison erste Urlaubsblöcke automatisch planen.
+5. Unter Seilbahnen > Einsatzplanung die verfügbare Stationsbesetzung,
+   Personalreserve, Umverteilungen und etwaige offene Stellen prüfen.
+
+ENTHALTEN
+- Neue Namensverteilung für die fiktive Simulation: rund ein Drittel Frauen.
+  Neu angelegte Stammbelegschaft: 25 von 74 inkl. geplanter Erweiterung
+  (22 von 68 im bestehenden Gebiet). Beim bestehenden Stamm werden nur
+  ausgewählte fiktive Namen angepasst, Personalnummern, Verträge,
+  Qualifikationen, Dienstphasen und Anlagenzuordnung bleiben erhalten.
+- Der 4:2-Grunddienstplan bleibt unverändert. Abwesenheit auf einem
+  planmäßigen Diensttag wird als Urlaub oder Krank angezeigt.
+- Krankmeldungen: simulierte Wahrscheinlichkeit 0,9 % pro vorgesehenem
+  Diensttag und Person, 1–4 Kalendertage Dauer; meist morgens, gelegentlich
+  spontan tagsüber zwischen 09:00 und 14:30. Fälle sind anhand eines einmal
+  gespeicherten Zufalls-Seeds reproduzierbar. Keine Vorhersage zukünftiger
+  spontaner Krankmeldungen; keine Neuauslosung bei Reload.
+- Manuelle Krankmeldungen und Urlaub werden gespeichert. Krankmeldungen
+  sind auch während der Ferien möglich. Automatische Urlaubsplanung:
+  ein erster zusammenhängender Block von zwei Diensttagen je aktivem
+  Mitarbeiter, sofern Mindestbesetzung erhalten bleibt. Keine vollständige
+  Berechnung von Jahresurlaubsansprüchen. Manuell sind weitere Blöcke möglich.
+- Urlaubsbuchungen in den hinterlegten Ferien oder an Feiertagen werden
+  abgelehnt, auch bei deaktiviertem Ferien-Nachfragemodus. Nachträgliche
+  Kalenderänderungen mit Urlaubsüberschneidung werden angezeigt; vorhandene
+  Buchungen werden nicht stillschweigend gelöscht.
+- Interner Stationsplan für Vollbetrieb: Antrieb nur mit Maschinist;
+  keine Doppelbesetzung, keine Lehrlinge/Betriebsleiter als alleinige
+  Stationsbesetzung. Stammzuordnung und eigenes Gebiet werden bevorzugt,
+  danach verfügbare Reserve aus anderem Gebiet. Personalbedarf und
+  Unterdeckung werden angezeigt. Gebietszuordnung der Stationsteams als
+  Modellannahme: Steinalm bis einschließlich Übungshang St. Jakob,
+  übrige bestehende Teams Kaiserstein.
+- Weltcup-Lift und Kaiserfelsbahn bleiben reine Personalplanung.
+- Keine Änderung am öffentlichen Bereich, Anlagenstatus, Betriebsautomatik
+  oder an den vorhandenen SQL/Edge-Funktionen. Die Daten bleiben im
+  geschützten operations_state.settings.personnel.
+
+NOCH NICHT ENTHALTEN
+- Aktueller Stationsbedarf abhängig von tatsächlichen Anlagenschließungen,
+  wetterbedingte Bereitschaft bis 14 Uhr, qualifizierte Mittagsablöse,
+  Abend- und Überstundenplanung. Der neue Plan ist eine interne
+  Vollbetriebsrechnung, keine automatische Freigabe.
+- Kein serverseitiger Krankmeldungs-Push bei geschlossenem Adminbereich.
+  Die deterministische Simulation wird bei Öffnen bzw. in der bestehenden
+  regelmäßigen Adminaktualisierung neu berechnet.
+
+TESTS
+35 lokale automatisierte Testdateien erfolgreich einschließlich
+Namensmigration, Kalenderprüfung, Krankmeldungen, automatische
+Urlaubsplanung, qualifizierte Stationsumverteilung und UI-Speicherlogik.
+Kein Live-Test mit der produktiven Datenbank oder visueller Browsertest.

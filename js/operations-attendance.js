@@ -1,0 +1,151 @@
+(function(g){
+'use strict';
+// Internal fictional staffing simulation. No writes to resort status.
+const P=()=>g.OperationsPersonnel;
+const copy=x=>JSON.parse(JSON.stringify(x));
+const ranges=s=>String(s?.demandProfile?.holidays||'').split(/\n/).map(x=>x.trim()).filter(Boolean).map(x=>{
+ const [a,b=a,...extra]=x.split(/\s+bis\s+/);
+ if(extra.length||!P().dayOK(a)||!P().dayOK(b)||b<a)throw Error('Ferienkalender enthält ungültige Datumsangaben.');
+ return {start:a,end:b};
+});
+const inRange=(d,a,b)=>a<=d&&d<=b;
+const overlap=(a,b,c,d)=>a<=d&&c<=b;
+const holiday=(s,day)=>ranges(s).some(r=>inRange(day,r.start,r.end));
+function holidayState(s,day){try{return {blocked:holiday(s,day),configured:ranges(s).length>0}}catch(e){return {blocked:true,configured:false,error:e.message}}}
+function hash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0)/4294967296;}
+function upgrade(model,day,seed){
+ if(!model||!P().dayOK(day))throw Error('Personalstamm oder Datum fehlt.');
+ if(model.attendance)return copy(model);
+ const p=copy(model), names=new Set(p.employees.map(e=>e.name));
+ for(const e of p.employees)e.gender=P().female.includes(e.name.split(' ')[0])?'female':'male';
+ // Only change fictional names; IDs, assignments, qualifications and contract dates never change.
+ const women=p.employees.filter(e=>e.gender==='female'), target=Math.ceil(p.employees.length/3);
+ let n=0;
+ for(const e of women.filter((_,i)=>i%3===2).concat(women.filter((_,i)=>i%3!==2)).slice(0,Math.max(0,women.length-target))){
+  names.delete(e.name);const surname=e.name.split(' ').slice(1).join(' ');let name;
+  do{name=P().male[n++%P().male.length]+' '+surname+(n>P().male.length*2?' '+n:'')}while(names.has(name));
+  e.name=name;e.gender='male';names.add(name);
+ }
+ p.attendance={since:day,seed:String(seed??Math.random()),next:1,leaves:[],manualSick:[],vacationRuns:[]};
+ return p;
+}
+const entries=(m,key)=>m.attendance?.[key]||[];
+const current=(m,key,p,d)=>entries(m,key).find(e=>!e.cancelled&&e.person===p.id&&inRange(d,e.start,e.end));
+function autoOnset(m,p,d){
+ if(!m.attendance||d<m.attendance.since||P().teamById(p.team)?.planned||P().duty(m,p,d)!=='duty'||current(m,'leaves',p,d))return null;
+ const h=key=>hash(m.attendance.seed+'|'+p.id+'|'+d+'|'+key);
+ if(h('ill')>=.009)return null;
+ const minute=h('when')<.76?390:540+Math.floor(h('minute')*331);
+ const span=1+Math.floor(h('span')*4);
+ return {person:p.id,start:d,end:P().nextDay(d,span-1),minute,source:'auto'};
+}
+function illness(m,p,day,now={day,minute:1439}){
+ const manual=current(m,'manualSick',p,day);if(manual)return manual;
+ if(!m.attendance)return null;
+ for(let i=3;i>=0;i--){
+  const start=P().nextDay(day,-i);
+  if(start>now.day)continue;
+  const e=autoOnset(m,p,start);
+  if(e&&e.end>=day&&(start<now.day||e.minute<=now.minute))return e;
+ }
+ return null;
+}
+function status(m,p,d,now,simulate=true){
+ const base=P().duty(m,p,d);if(base!=='duty')return base;
+ if(current(m,'manualSick',p,d)||(simulate&&illness(m,p,d,now)))return 'sick';
+ return current(m,'leaves',p,d)?'vacation':'duty';
+}
+const stJakob=new Set(['steinalm','dorf','spitz','steinkopf','hochkopf','scharten','uebung']);
+const area=t=>stJakob.has(t)?'St. Jakob':'Kaiserstein';
+function slotsFor(t){
+ const slots=[];
+ for(const [station,count] of t.stations){
+  let drive=t.id==='kaiser'?['Mittelstation','Bergstation'].includes(station):t.drive===station||(t.id==='uebung'&&station.startsWith('Talstation'));
+  for(let i=0;i<count;i++)slots.push({team:t.id,station,drive:drive&&i===0,ordinal:i});
+ }
+ return slots;
+}
+// First staff all drive stations with machinists, then all other stations.
+// Keep home assignments first; transfers use available reserves only.
+function plan(m,day,now={day,minute:1439},{simulate=true,released=[]}={}){
+ const employees=m.employees.filter(p=>['machinist','station'].includes(p.role)&&!P().teamById(p.team)?.planned&&status(m,p,day,now,simulate)==='duty');
+ const slots=P().teams.filter(t=>!t.planned&&!released.includes(t.id)).flatMap(slotsFor);
+ const used=new Set();
+ const pick=(slot,scope)=>{
+  const choices=employees.filter(p=>!used.has(p.id)&&(!slot.drive||p.role==='machinist')&&(scope==='home'?p.team===slot.team:true));
+  const score=p=>(p.team===slot.team?0:area(p.team)===area(slot.team)?100:200)+(p.home===slot.station||p.home==='Talstation'&&slot.station.startsWith('Talstation')?0:p.home==='Wechselbesetzung'?3:7)+(!slot.drive&&p.role==='machinist'?10:0);
+  choices.sort((a,b)=>score(a)-score(b)||a.id.localeCompare(b.id));
+  const p=choices[0];if(p){slot.person=p;used.add(p.id);}
+ };
+ for(const drive of [true,false]){
+  const list=slots.filter(s=>s.drive===drive);
+  for(const s of list)pick(s,'home');
+  for(const s of list)if(!s.person)pick(s,'all');
+ }
+ return {slots,missing:slots.filter(s=>!s.person),transfers:slots.filter(s=>s.person&&s.person.team!==s.team),reserves:employees.filter(p=>!used.has(p.id)),required:slots.length,covered:used.size};
+}
+function requireModel(m){if(!m?.attendance)throw Error('Personalaktualisierung zuerst durchführen.');}
+function employee(m,id){const p=m.employees.find(x=>x.id===id);if(!p)throw Error('Mitarbeiter nicht vorhanden.');if(P().teamById(p.team)?.planned)throw Error('Geplante Erweiterungen sind nicht im aktiven Personalplan.');return p;}
+function interval(p,a,b){
+ if(!P().dayOK(a)||!P().dayOK(b)||a>b||(Date.parse(b)-Date.parse(a))/86400000>60)throw Error('Bitte gültigen Zeitraum bis maximal 61 Kalendertage eingeben.');
+ if(!P().active(p,a)||!P().active(p,b))throw Error('Zeitraum liegt außerhalb des Arbeitsvertrags.');
+}
+function checkCalendar(settings,a,b,m){
+ const r=ranges(settings);
+ if(!r.length)throw Error('Bitte zuerst die Ferien- und Feiertagszeiträume hinterlegen.');
+ for(const season of [...(settings.seasons||[]).filter(s=>s.type==='winter'),...m.hirings])if(overlap(a,b,season.start,season.end)&&!r.some(x=>overlap(x.start,x.end,season.start,season.end)))throw Error('Für diese Wintersaison fehlen Ferienzeiträume.');
+ if(r.some(x=>overlap(a,b,x.start,x.end)))throw Error('Urlaubssperre: Der Zeitraum überschneidet sich mit Ferien oder Feiertagen.');
+}
+function nextEntry(m,key,e){const a={id:'A-'+m.attendance.next++,...e};m.attendance[key].push(a);return a;}
+function canCover(m,d){
+ return !plan(m,d,{day:d,minute:0},{simulate:false}).missing.length&&m.employees.filter(p=>p.role==='leader'&&status(m,p,d,undefined,false)==='duty').length>=3;
+}
+function addLeave(m,s,id,a,b,{source='manual',today=a}={}){
+ requireModel(m);const p=employee(m,id);interval(p,a,b);
+ if(a<today)throw Error('Urlaub kann nur ab heute eingetragen werden.');
+ checkCalendar(s,a,b,m);
+ if(entries(m,'leaves').some(e=>!e.cancelled&&e.person===id&&overlap(a,b,e.start,e.end)))throw Error('Urlaub überschneidet sich mit bestehendem Urlaub.');
+ if(entries(m,'manualSick').some(e=>!e.cancelled&&e.person===id&&overlap(a,b,e.start,e.end)))throw Error('Es liegt bereits eine Krankmeldung vor.');
+ const workdays=[];for(let d=a;d<=b;d=P().nextDay(d))if(P().duty(m,p,d)==='duty')workdays.push(d);
+ if(!workdays.length)throw Error('Im Zeitraum liegen nur freie Tage.');
+ const n=copy(m);nextEntry(n,'leaves',{person:id,start:a,end:b,source});
+ for(const d of workdays)if(!canCover(n,d))throw Error('Urlaub nicht möglich: Mindestbesetzung am '+d+' kann nicht gewährleistet werden.');
+ return n;
+}
+function addSick(m,id,a,b,minute=390,today=a){
+ requireModel(m);const p=employee(m,id);interval(p,a,b);
+ if(a<today)throw Error('Krankmeldung nur ab heute eintragen.');
+ if(!Number.isInteger(minute)||minute<0||minute>1439)throw Error('Uhrzeit ungültig.');
+ if(entries(m,'manualSick').some(e=>!e.cancelled&&e.person===id&&overlap(a,b,e.start,e.end)))throw Error('Bereits eine Krankmeldung im Zeitraum.');
+ const n=copy(m);nextEntry(n,'manualSick',{person:id,start:a,end:b,source:'manual',minute});return n;
+}
+function cancel(m,id){
+ requireModel(m);const n=copy(m);const e=[...n.attendance.leaves,...n.attendance.manualSick].find(x=>x.id===id&&!x.cancelled);
+ if(!e)throw Error('Abwesenheit nicht gefunden.');e.cancelled=true;return n;
+}
+function autoLeave(m,s,season,today){
+ requireModel(m);if(!P().seasonOK(season))throw Error('Wintersaison fehlt.');
+ if(!ranges(s).some(r=>overlap(r.start,r.end,season.start,season.end)))throw Error('Für diese Wintersaison sind keine Ferienzeiträume hinterlegt.');
+ if(entries(m,'vacationRuns').some(r=>r.start===season.start))throw Error('Urlaubsplanung für diese Saison bereits durchgeführt.');
+ let n=copy(m),count=0,unplanned=[];
+ const employees=n.employees.filter(p=>!P().teamById(p.team)?.planned&&P().active(p,season.end)).sort((a,b)=>hash(m.attendance.seed+'vac'+a.id)-hash(m.attendance.seed+'vac'+b.id));
+ for(const p of employees){
+  const first=[today,season.start,p.start||p.trainingStart].sort().at(-1),last=season.end;
+  if(first>last)continue;
+  if(entries(n,'leaves').some(e=>!e.cancelled&&e.person===p.id&&overlap(e.start,e.end,first,last)))continue;
+  const days=[];
+  for(let d=first;d<last;d=P().nextDay(d)){
+   const end=P().nextDay(d);
+   if(P().duty(n,p,d)==='duty'&&P().duty(n,p,end)==='duty'&&!holiday(s,d)&&!holiday(s,end))days.push(d);
+  }
+  days.sort((a,b)=>hash(m.attendance.seed+'vac'+p.id+a)-hash(m.attendance.seed+'vac'+p.id+b));
+  let found=false;
+  for(const d of days){try{n=addLeave(n,s,p.id,d,P().nextDay(d),{source:'auto',today});found=true;count++;break}catch(e){/* try a different date */}}
+  if(!found)unplanned.push(p.id);
+ }
+ n.attendance.vacationRuns.push({start:season.start,end:season.end,count,unplanned});
+ return n;
+}
+function conflicts(m,s,today){try{return entries(m,'leaves').filter(e=>!e.cancelled&&e.end>=today&&ranges(s).some(r=>overlap(e.start,e.end,r.start,r.end)))}catch{return []}}
+g.OperationsAttendance={upgrade,holidayState,illness,status,plan,addLeave,addSick,cancel,autoLeave,conflicts};
+})(globalThis);

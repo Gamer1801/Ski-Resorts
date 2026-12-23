@@ -50,14 +50,14 @@ function addPerson(model,props){
  let seq=model.nextId;
  const used=new Set(model.employees.map(p=>p.name));
  let name;
- // Alternate women and men; new seasonal contracts receive new identities.
+ // Fictional names: roughly one third women; roles and phases are independent.
  do{
-  const a=seq%2?female:male,i=Math.floor((seq-1)/2);
-  name=a[mod(i*13,a.length)]+' '+surnames[mod(i*17+Math.floor(i/a.length)+seq%2,surnames.length)];
+  const a=seq%3===1?female:male,i=seq%3===1?Math.floor((seq-1)/3):Math.floor((seq-1)*2/3);
+  name=a[mod(i*13,a.length)]+' '+surnames[mod(i*17+Math.floor(i/a.length)+Number(seq%3===1),surnames.length)];
   if(used.has(name)&&seq>female.length*surnames.length*2)name+=' '+seq;
   seq++;
  }while(used.has(name));
- const p={id:'MA-'+String(seq-1).padStart(3,'0'),name,...props};
+ const p={id:'MA-'+String(seq-1).padStart(3,'0'),name,gender:female.includes(name.split(' ')[0])?'female':'male',...props};
  model.nextId=seq;model.employees.push(p);return p;
 }
 function contractProps(s){return {season:s.name||'Winter '+s.start.slice(0,4),start:s.start,end:s.end};}
@@ -90,16 +90,16 @@ function assignedTeam(model,p,day){
  }
  return p.team||null;
 }
-function rows(model,day,{historical=false}={}){
- return model.employees.filter(p=>historical||active(p,day)).map(p=>({...p,assignedTeam:assignedTeam(model,p,day),status:duty(model,p,day),planned:!!teamById(p.team)?.planned}));
+function rows(model,day,{historical=false,getStatus=duty}={}){
+ return model.employees.filter(p=>historical||active(p,day)).map(p=>({...p,assignedTeam:assignedTeam(model,p,day),status:getStatus(model,p,day),planned:!!teamById(p.team)?.planned}));
 }
-function summarize(model,day){
- const people=rows(model,day),regular=people.filter(p=>['machinist','station'].includes(p.role)&&!p.planned),planned=people.filter(p=>p.planned);
+function summarize(model,day,getStatus=duty){
+ const people=rows(model,day,{getStatus}),regular=people.filter(p=>['machinist','station'].includes(p.role)&&!p.planned),planned=people.filter(p=>p.planned);
  const byTeam=teams.map(t=>{
   const roster=people.filter(p=>p.assignedTeam===t.id),staff=roster.filter(p=>p.role!== 'apprentice'),working=staff.filter(p=>p.status==='duty');
-  return {team:t,staff:staff.length,duty:working.length,machinists:working.filter(p=>p.role===M).length,free:staff.filter(p=>p.status==='free').length,apprentices:roster.filter(p=>p.role==='apprentice'&&p.status==='duty').length};
+  return {team:t,staff:staff.length,duty:working.length,machinists:working.filter(p=>p.role===M).length,free:staff.filter(p=>p.status==='free').length,absent:staff.filter(p=>['vacation','sick'].includes(p.status)).length,apprentices:roster.filter(p=>p.role==='apprentice'&&p.status==='duty').length};
  });
- return {regular:regular.length,duty:regular.filter(p=>p.status==='duty').length,free:regular.filter(p=>p.status==='free').length,permanent:regular.filter(p=>p.employment==='permanent').length,seasonal:regular.filter(p=>p.employment==='seasonal').length,leaders:people.filter(p=>p.role==='leader').length,leadersDuty:people.filter(p=>p.role==='leader'&&p.status==='duty').length,apprentices:people.filter(p=>p.role==='apprentice').length,apprenticesDuty:people.filter(p=>p.role==='apprentice'&&p.status==='duty').length,planned:planned.length,minimum:teams.filter(t=>!t.planned).reduce((n,t)=>n+t.minimum,0),byTeam};
+ return {regular:regular.length,duty:regular.filter(p=>p.status==='duty').length,free:regular.filter(p=>p.status==='free').length,vacation:regular.filter(p=>p.status==='vacation').length,sick:regular.filter(p=>p.status==='sick').length,permanent:regular.filter(p=>p.employment==='permanent').length,seasonal:regular.filter(p=>p.employment==='seasonal').length,leaders:people.filter(p=>p.role==='leader').length,leadersDuty:people.filter(p=>p.role==='leader'&&p.status==='duty').length,apprentices:people.filter(p=>p.role==='apprentice').length,apprenticesDuty:people.filter(p=>p.role==='apprentice'&&p.status==='duty').length,planned:planned.length,minimum:teams.filter(t=>!t.planned).reduce((n,t)=>n+t.minimum,0),byTeam};
 }
-g.OperationsPersonnel={roles,employment,teams,leadership,dayOK,nextDay,seasonOK,teamById,initialize,hireSeason,active,duty,assignedTeam,rows,summarize};
+g.OperationsPersonnel={roles,employment,teams,leadership,dayOK,nextDay,seasonOK,teamById,initialize,hireSeason,active,duty,assignedTeam,rows,summarize,female,male};
 })(typeof window==='undefined'?globalThis:window);
