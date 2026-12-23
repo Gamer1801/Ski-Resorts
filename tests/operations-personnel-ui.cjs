@@ -7,7 +7,7 @@ require('../js/operations-attendance.js');
 require('../js/operations-staffing.js');
 require('../js/operations-personnel-print.js');
 require('../js/operations-rules.js');
-require('../js/operations-lifecycle.js');
+require('../js/operations-lifecycle.js');require('../js/admin-overview.js');
 const source=fs.readFileSync(path.join(__dirname,'../js/operations.js'),'utf8');
 const fragment=source.slice(source.indexOf('let personnelDay='),source.indexOf('function render(){'));
 const handlers={};
@@ -17,8 +17,8 @@ let db={other:'preserve',evening:{kaiserstein:{mode:'auto'}},seasons:[
 ]};
 let saves=0,pending,printedHTML="",printCount=0;
 db.demandProfile={holidays:'2026-12-24 bis 2027-01-06\n2027-12-24 bis 2028-01-06'};
-const context={window:{OperationsPersonnel,OperationsAttendance,OperationsStaffing,OperationsPersonnelPrint,OperationsLifecycle,open(){return {document:{open(){},write(html){printedHTML=html},close(){}},focus(){},print(){printCount++}}}},items:[],report:null,root:{addEventListener(t,fn){(handlers[t]??=[]).push(fn)}},settings:structuredClone(db),date:()=>'2026-12-23',nightParts:()=>({hour:8,minute:0}),esc:String,button:(t,a)=>t,successMessage:'',tab:'Personalverwaltung',render(){},run(fn){pending=fn()},q:async p=>{const r=await p;if(r.error)throw Error(r.error.message);return r.data},sb:{from(){return {select(){return {eq(){return {single:async()=>({data:{settings:structuredClone(db)}})}}}},update({settings}){return {eq:()=>({select:()=>({single:async()=>{db=structuredClone(settings);saves++;return {data:{settings:structuredClone(db)}}}})})}}}}}};
-vm.createContext(context);vm.runInContext(fragment,context);
+const context={AdminOverview,OperationsRules,hour:()=>8,localTime:v=>v||'Noch nicht bewertet',window:{OperationsPersonnel,OperationsAttendance,OperationsStaffing,OperationsPersonnelPrint,OperationsLifecycle,open(){return {document:{open(){},write(html){printedHTML=html},close(){}},focus(){},print(){printCount++}}}},items:[],report:null,root:{addEventListener(t,fn){(handlers[t]??=[]).push(fn)}},settings:structuredClone(db),date:()=>'2026-12-23',nightParts:()=>({hour:8,minute:0}),esc:String,button:(t,a)=>t,successMessage:'',tab:'Personalverwaltung',render(){},run(fn){pending=fn()},q:async p=>{const r=await p;if(r.error)throw Error(r.error.message);return r.data},sb:{from(){return {select(){return {eq(){return {single:async()=>({data:{settings:structuredClone(db)}})}}}},update({settings}){return {eq:()=>({select:()=>({single:async()=>{db=structuredClone(settings);saves++;return {data:{settings:structuredClone(db)}}}})})}}}}}};
+vm.createContext(context);vm.runInContext(source.slice(source.indexOf('function evaluationInfo(){'),source.indexOf('const nightFormatter=')),context);vm.runInContext(fragment,context);
 function click(dataset){for(const handler of handlers.click)handler({target:{closest(){return {dataset}}}})}
 function change(dataset,value){for(const handler of handlers.change)handler({target:{dataset,value}})}
 (async()=>{
@@ -65,7 +65,7 @@ function change(dataset,value){for(const handler of handlers.change)handler({tar
  const profileForm={id:'lift-profile-form',dataset:{name:'Kaisersteinbahn I'},elements:{garage:{checked:true},staffRide:{checked:true},firstRide:{value:'07:30'},rideMinutes:{value:'10'},loadMinutes:{value:'10'},clearMinutes:{value:'10'},garageMinutes:{value:'20'},shutdownMinutes:{value:'10'}}};
  for(const fn of handlers.submit)fn({target:profileForm,preventDefault(){}});await pending;
  assert.equal(db.personnel.lifecycleProfiles['Kaisersteinbahn I'].firstRide,'07:30');assert.equal(db.other,'preserve');
- assert.match(context.renderOverview(),/Betriebsfunkbuch/);
+ assert.match(context.renderOverview(),/Betriebsfunkbuch/);assert.match(context.renderOverview(),/Letzte Bewertung/);assert.match(context.renderOverview(),/Kaiserstein macht Nachtpause/);assert.match(context.renderOverview(),/Interner Tagesbericht/);
  assert.match(context.renderRadioLog(),/Interne Funkmeldung/);
  const sql=fs.readFileSync(path.join(__dirname,'../supabase/update-3.1h-funkbuch.sql'),'utf8');
  assert.match(sql,/ENABLE ROW LEVEL SECURITY/);assert.match(sql,/WITH CHECK \(public.is_resort_admin\(\) AND created_by=auth.uid\(\)\)/);

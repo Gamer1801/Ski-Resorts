@@ -1,0 +1,25 @@
+KAISERSTEIN – UPDATE 3.1j
+Voraussetzung: Update 3.1i (Mobiloptimierung).
+
+INSTALLATION
+ZIP entpacken und die Dateien in das bestehende Projekt übernehmen, 
+Dateien an derselben Stelle ersetzen. Die neue Datei js/admin-overview.js
+unbedingt mit übernehmen. Danach Adminbereich neu laden.
+Keine Supabase-Migration und keine Edge-Function-Bereitstellung nötig.
+
+NEU
+- Nach der Anmeldung öffnet sich die Betriebszentrale mit der Übersicht.
+- Seilbahnen in Betrieb: aktuelle Anzahl separat von der geplanten
+  Tagesanzahl. Außerhalb des Betriebs ist die aktuelle Zahl 0.
+  Die Tagesplanung berücksichtigt die letzte Bewertung, Tageszeiten und
+  bereits erfolgten Betrieb. Vor der ersten Bewertung wird die Anzahl
+  ausdrücklich als vorläufige Planung gekennzeichnet.
+- Interner Tagesbericht, freundlicher Nachtpausentext und Bewertungskachel
+  (letzte/nächste Bewertung, Prüfintervall und manuelle Neubewertung)
+  sind wieder direkt in der Übersicht.
+- Pisten werden im Adminbereich nach Nummer und Buchstabenzusatz sortiert.
+- Öffentliche Ansichten und Betriebsautomatik bleiben unverändert.
+
+PRÜFUNG
+Sechs gezielte automatisierte Tests sowie JavaScript-Syntaxprüfung bestanden.
+Keine Prüfung an der produktiven Supabase-Instanz oder im echten Handy-Browser.
