@@ -160,7 +160,7 @@ function assignedLifts(lifts,slot){
  return lifts.filter(l=>l.team===slot.team&&(slot.team!=='kaiser'||(slot.station==='Bergstation'?l.name==='Kaisersteinbahn II':l.name==='Kaisersteinbahn I')));
 }
 function regularAssignments(live,now,prior){
- if(now.minute>=1020&&prior?.minute>=420&&Array.isArray(prior.regularCrew))return prior.regularCrew;
+ if(now.minute>=1020&&prior?.minute>=420&&!prior.manualDutyEnd&&Array.isArray(prior.regularCrew))return prior.regularCrew;
  // After a restart without saved assignments, the roster supplies a planned fallback.
  return live.plan.slots.filter(s=>s.person&&!s.recalled).map(s=>({id:s.person.id,team:s.team,station:s.station,drive:s.drive}));
 }
@@ -268,8 +268,21 @@ function stationOverview(live,lifts,rows,eveningCrew,now){
  }
  return groups;
 }
+// A confirmed release applies only to the current operational day, not the roster.
+function dutyEnd(model,now){
+ const end=model?.manualDutyEnd;
+ return end?.day===now?.day&&Number.isInteger(end.minute)&&end.minute>=0&&end.minute<1440&&end.minute<=now.minute?end:null;
+}
+function setDutyEnd(model,now,release){
+ if(!model||!P().dayOK(now?.day)||!Number.isInteger(now.minute)||now.minute<0||now.minute>=1440)throw Error('Ungültiger Zeitpunkt für Dienstende.');
+ const next={...model};
+ if(release){if(!dutyEnd(model,now))next.manualDutyEnd={day:now.day,minute:now.minute};}
+ else if(next.manualDutyEnd?.day===now.day)delete next.manualDutyEnd;
+ return next;
+}
 function build(model,now,items=[],report=null,settings={},previous=null){
  const {day,minute:current}=now,prior=previous?.day===day&&previous.version===8?previous:null,live=S().livePersonnel(model,now,items,report,settings,prior?.rows||[]),context={...report?.weather,day,hour:Math.floor(current/60),minute:current%60};
+ const manualEnd=dutyEnd(model,now);
  const chosen=S().plannedUnits(model,day,settings),units=S().planningUnits(items).filter(u=>u.name!=='Förderband St. Jakob');
  const hours=new Map(units.map(u=>[u.name,R().effectiveHours(u.item||{name:u.name,type:'lift'},context,settings)]));
  const profiles=new Map(units.map(u=>[u.name,profile(model,u)])),accessPlans=new Map(units.map(u=>[u.name,accessPlan(model,u,profiles.get(u.name),hours.get(u.name))]));
@@ -314,9 +327,13 @@ function build(model,now,items=[],report=null,settings={},previous=null){
  });
  // Add planned personnel ride / loading / garage to the computed individual display.
  const regularCrew=regularAssignments(live,now,prior);
- const eveningCrew=eveningStaff(model,now,lifts,live,prior,regularCrew,items,report,settings);
+ const eveningCrew=eveningStaff(model,now,lifts,live,prior,regularCrew,items,report,settings).map(c=>manualEnd?{...c,id:null,name:'Nicht besetzt – Dienstende'}:c);
  for(const l of lifts){const crew=eveningCrew.filter(c=>c.lift===l.name);l.eveningStaff=crew;if(crew.some(c=>!c.id))l.warning='Abendbesetzung unvollständig – bitte Einsatzplanung prüfen.';}
  const rows=live.rows.map(r=>{
+  if(manualEnd){
+   if(['free','sick','vacation'].includes(r.person.status))return {person:r.person,homeTeam:r.homeTeam,team:r.homeTeam,station:'',kind:r.person.status,label:S().liveLabels[r.person.status],detail:r.person.status==='free'?'Planmäßiger freier Tag':r.detail,events:[],mealUncovered:false};
+   return {person:r.person,homeTeam:r.homeTeam,team:r.homeTeam,station:'',kind:'off',label:'Dienstende',detail:'Seit '+time(manualEnd.minute)+' Uhr für heute im Feierabend (manuell freigegeben).',events:[],mealUncovered:false};
+  }
   let journey=journeys.get(r.person.id);
   if(r.person.role==='apprentice'&&r.training&&current>=540&&prior?.minute>=420){
    const former=prior.rows?.find(x=>x.person.id===r.person.id);
@@ -375,9 +392,11 @@ function build(model,now,items=[],report=null,settings={},previous=null){
  const completed=lifts.length>0&&lifts.every(l=>['garaged','finished','off','weatherHome'].includes(l.phase));
  logOnce('nachtstellung',current>=840&&completed&&lifts.some(l=>l.seenOpen),'Betriebsleitung','Alle Anlagen sind in Nachtstellung oder heute außer Betrieb.');
  const onDuty=rows.some(r=>!['off','free','home','sick','vacation'].includes(r.kind));
- logOnce('dienstende',current>=840&&!onDuty&&prior?.rows?.some(r=>!['off','free','home','sick','vacation'].includes(r.kind)),'Personal','Die Seilbahnmannschaft hat Dienstende. Einen schönen Feierabend!');
+ if(manualEnd)logOnce('manuelles-dienstende-'+manualEnd.minute,true,'Personal','Die Mannschaft hat um '+time(manualEnd.minute)+' Uhr manuell Dienstende erhalten. Einen schönen Feierabend!');
+ if(!manualEnd&&prior?.manualDutyEnd)logOnce('dienstende-aufgehoben-'+prior.manualDutyEnd.minute,true,'Personal','Das manuelle Dienstende wurde aufgehoben. Die normale Einsatzplanung gilt wieder.');
+ logOnce('dienstende',!manualEnd&&current>=840&&!onDuty&&prior?.rows?.some(r=>!['off','free','home','sick','vacation'].includes(r.kind)),'Personal','Die Seilbahnmannschaft hat Dienstende. Einen schönen Feierabend!');
  const stationGroups=stationOverview(live,lifts,rows,eveningCrew,now);
- return {version:8,day,minute:current,lifts,rows,stationGroups,regularCrew,eveningStaff:eveningCrew,patrolWork:live.patrolWork||[],closureChecks:live.closures||[],logEvents};
+ return {version:8,day,minute:current,lifts,rows,stationGroups,manualDutyEnd:manualEnd,regularCrew:manualEnd?[]:regularCrew,eveningStaff:eveningCrew,patrolWork:(live.patrolWork||[]).map(j=>manualEnd?{...j,person:null,name:'Unbesetzt – Dienstende'}:j),closureChecks:live.closures||[],logEvents};
 }
-g.OperationsLifecycle={phaseLabels,defaultProfile,minimumMinutes,routeGateway,accessPlan,profile,setProfile,schedule,plannedEvening,stationOverview,build,time};
+g.OperationsLifecycle={phaseLabels,defaultProfile,minimumMinutes,routeGateway,accessPlan,profile,setProfile,schedule,plannedEvening,stationOverview,dutyEnd,setDutyEnd,build,time};
 })(typeof window==='undefined'?globalThis:window);

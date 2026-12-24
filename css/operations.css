@@ -463,3 +463,11 @@
 #operations .op-roster-evening ul{margin:0;padding-left:1.2rem}
 #operations .op-personnel-month .op-month-evening{box-shadow:inset 0 0 0 1px #342279}
 #operations .op-live-person-card p{overflow-wrap:anywhere}
+
+/* Pisten- und Rettungsdienst: own high-contrast amber instead of neutral grey. */
+#operations .op-live-badge[data-live-kind="patrol"]{background:#f4bd45;color:#241a06;border:1px solid #ffdc85}
+#operations .op-duty-end{border:1px solid #597384}
+#operations .op-duty-end p{margin:5px 0}
+#operations .op-duty-end .op-duty-end-button{white-space:normal;flex-shrink:0}
+#operations .op-duty-ended{border-color:#5e9f8b}
+@media(max-width:600px){#operations .op-duty-end .op-live-heading{align-items:flex-start;flex-direction:column}#operations .op-duty-end .op-duty-end-button{width:100%}}

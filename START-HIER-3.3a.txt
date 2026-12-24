@@ -1,0 +1,37 @@
+KAISERSTEIN – UPDATE 3.3a – KOMPLETTVERSION
+
+NEU
+- Pisten- und Rettungsdienst: aktive Einsätze in der Live-Übersicht mit
+  gut lesbarer goldgelber Statusfarbe. Frei, Krank, Urlaub und Dienstende
+  behalten ihre eigenen Statusfarben.
+- Betriebszentrale und Personal > Live-Personaleinsatz: Schaltfläche
+  "Alle in den Feierabend". Nach Bestätigung endet die interne Live-
+  Personaleinsatzplanung für sämtliche Beschäftigte für den restlichen
+  Tag. Alle laufenden Einsätze, Besetzungen, Pausen und Ablösen werden
+  nicht mehr als aktiv angezeigt. Krank, Urlaub und Frei bleiben erhalten.
+- Offene Aufträge bleiben offen, aber ohne Personalbesetzung. Das
+  Funkbuch erhält beim nächsten Serverlauf eine Dienstende-Meldung.
+- "Dienstende aufheben" stellt die normale Einsatzplanung wieder her.
+  Am nächsten Kalendertag gilt automatisch wieder der reguläre Plan.
+- Bei weiterhin betrieblich aktiven Anlagen oder offenen Aufträgen
+  warnt die Bestätigung. Der Knopf ändert keine Anlagenstatus, Schließzeiten,
+  Abendfreigaben, öffentlichen Anzeigen, festen Dienste oder Monats-PDFs.
+  Eine Anlage wird dadurch nicht tatsächlich geschlossen oder garagiert.
+- Das manuelle Dienstende ist eine interne Dispositionsfunktion, kein
+  tatsächlicher Arbeitszeitnachweis.
+
+INSTALLATION
+1. Bestehendes Projekt sichern und ZIP komplett übernehmen. Eigene
+   js/config.js und individuelle lokale Änderungen beibehalten.
+2. Den vollständigen Ordner supabase/functions/operations aus dem Paket
+   ersetzen und die Edge Function operations erneut deployen.
+3. Website wie bisher veröffentlichen und Admin neu laden.
+   Bestehende Cron-, JWT- und Secret-Einstellungen unverändert lassen.
+   Die Live-Änderung ist lokal sofort und auf dem Server beim nächsten
+   regulären Cron-Aufruf sichtbar.
+
+SQL: Keine neue Migration seit 3.3 erforderlich.
+49 automatisierte Testskripte erfolgreich, einschließlich Server-Snapshot,
+manueller Freigabe und Rücknahme, Tageswechsel, unbesetzter Stationen
+und unverändertem Grunddienstplan. Produktives Supabase und echter
+Desktop-/Mobilbrowser nicht getestet.

@@ -27,6 +27,6 @@ const post=()=>handler(new Request('https://example.invalid/functions/v1/operati
  let r=await post();let body=await r.json();assert.equal(r.status,200,JSON.stringify(body));assert.ok(saved.weather.planningSeries.length);assert.equal(staffLive.snapshot.version,8);assert.ok(staffLive.snapshot.stationGroups.length);assert.equal(releases,1);
  old={report:{...saved,evaluatedAt:'2026-12-24T09:00:00Z'}};settings.mode='auto';settings.serverVerified=true;
  r=await post();body=await r.json();assert.equal(r.status,200,JSON.stringify(body));assert.equal(body.automaticWrites,true);assert.equal(releases,2);
- settings.mode='manual';failWeather=true;r=await post();body=await r.json();assert.equal(r.status,500);assert.equal(body.stage,'Wetterabruf');assert.match(body.error,/HTTP 503/);assert.match(logs.join('\n'),/Wetterabruf.*HTTP 503/);assert.equal(releases,3);
+ settings.mode='manual';settings.personnel=ctx.OperationsLifecycle.setDutyEnd(settings.personnel,{day,minute:590},true);failWeather=true;r=await post();body=await r.json();assert.equal(r.status,500);assert.equal(body.stage,'Wetterabruf');assert.match(body.error,/HTTP 503/);assert.match(logs.join('\n'),/Wetterabruf.*HTTP 503/);assert.equal(releases,3);assert.equal(staffLive.snapshot.manualDutyEnd.minute,590);assert.ok(staffLive.snapshot.rows.every(r=>['off','free','vacation','sick'].includes(r.kind)));
  console.log('Edge Function: complete manual evaluation, automatic save, and diagnostic 500 response verified with mock services');
 })().catch(e=>{console.error(e);process.exitCode=1;});

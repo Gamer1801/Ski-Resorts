@@ -125,6 +125,21 @@ function change(dataset,value){for(const handler of handlers.change)handler({tar
  assert.ok(recent.indexOf('08:10')<recent.indexOf('07:50'));
  assert.match(context.renderRadioLog(),/Personalfahrt läuft/);assert.equal(allRadio.length,6);
  assert.match(context.renderPersonnelPreplan(),/op-symbol/);
+ // Cancel does not write; confirm writes once and immediately reflects all staff off.
+ assert.match(context.renderPersonnelLive(),/Alle in den Feierabend/);
+ let decision=false;
+ context.window.confirm=()=>decision;
+ const writes=saves;
+ click({personnelAction:'duty-end-now'});assert.equal(saves,writes);
+ decision=true;click({personnelAction:'duty-end-now'});await pending;
+ assert.equal(db.personnel.manualDutyEnd.day,'2026-12-23');assert.equal(saves,writes+1);
+ assert.match(context.renderOverview(),/Einen schönen Feierabend!/);
+ assert.match(context.renderPersonnelLive(),/Dienstende aufheben/);
+ assert.equal(context.currentLifecycle(db.personnel,{day:'2026-12-23',minute:480}).snapshot.rows.filter(r=>!['off','free','sick','vacation'].includes(r.kind)).length,0);
+ click({personnelAction:'duty-end-reset'});await pending;
+ assert.equal(db.personnel.manualDutyEnd,undefined);assert.equal(saves,writes+2);
+ assert.match(context.renderPersonnelLive(),/Alle in den Feierabend/);
+
  const currentStaffing=context.window.OperationsStaffing;
  context.window.OperationsStaffing={...currentStaffing,planMode:undefined};
  assert.match(context.renderPersonnelPreplan(),/operations-staffing.js unvollständig/);

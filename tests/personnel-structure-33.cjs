@@ -60,4 +60,28 @@ assert.ok(legacy.employees.filter(e=>e.team!=='zentrale').every(e=>migrated.empl
 assert.deepEqual(migrated.attendance,legacy.attendance);assert.deepEqual(migrated.staffingPreplans,legacy.staffingPreplans);assert.deepEqual(P.restructure(migrated,settings,day),migrated);
 const next=P.hireSeason(m,{type:'winter',start:'2027-12-01',end:'2028-04-30'});assert.equal(P.rows(next,'2027-12-24').length,98);assert.equal(next.hirings[1].count,41);
 for(const f of ['operations-personnel','operations-attendance','operations-staffing','operations-lifecycle','operations-evening'])assert.equal(fs.readFileSync('js/'+f+'.js','utf8'),fs.readFileSync('supabase/functions/operations/'+f+'.js','utf8'));
+// A day-only manual end clears every live assignment, never the monthly roster.
+const beforeEnd=L.build(task,now,items,null,settings),released=L.setDutyEnd(task,now,true);
+assert.deepEqual(released.employees,task.employees);assert.deepEqual(released.attendance,task.attendance);
+const ended=L.build(released,{day,minute:721},items,null,settings,beforeEnd);
+assert.equal(ended.manualDutyEnd.minute,720);
+assert.equal(ended.rows.filter(r=>!['off','free','sick','vacation'].includes(r.kind)).length,0);
+assert.ok(ended.rows.every(r=>!r.station&&r.events.length===0&&!r.mealUncovered&&!r.until&&!r.assignmentLabel));
+assert.ok(ended.rows.some(r=>r.kind==='off'&&r.detail.includes('12:00')));
+assert.ok(ended.rows.some(r=>r.kind==='free'));
+assert.ok(ended.stationGroups.every(g=>g.occupied===0));assert.ok(ended.stationGroups.some(g=>g.required>0&&g.needsCheck));
+assert.ok(ended.patrolWork.length&&ended.patrolWork.every(j=>j.person===null));
+assert.deepEqual(ended.lifts.map(l=>[l.name,l.phase]),L.build(task,{day,minute:721},items,null,settings,beforeEnd).lifts.map(l=>[l.name,l.phase]));
+assert.equal(ended.logEvents.filter(e=>e.key==='manuelles-dienstende-720').length,1);
+assert.deepEqual(L.setDutyEnd(released,{day,minute:725},true).manualDutyEnd,released.manualDutyEnd);
+const resumedModel=L.setDutyEnd(released,{day,minute:722},false),resume=L.build(resumedModel,{day,minute:722},items,null,settings,ended);
+assert.equal(resume.manualDutyEnd,null);assert.ok(resume.rows.some(r=>r.kind==='station'||r.kind==='relief'||r.kind==='patrol'));
+assert.ok(resume.logEvents.some(e=>e.key==='dienstende-aufgehoben-720'));
+const tomorrow=L.build(released,{day:P.nextDay(day),minute:730},items,null,settings,ended);
+assert.equal(tomorrow.manualDutyEnd,null);assert.ok(tomorrow.rows.some(r=>r.kind==='station'||r.kind==='patrol'));
+assert.deepEqual(R.groups(released,'2026-12','all'),R.groups(task,'2026-12','all'));
+const nightAt={day:sat,minute:1150},nightOpen=items.map(i=>({...i,night_enabled:i.name==='Kaisersteinbahn I'||i.name==='Jägerwaldbahn'}));
+const nightEnd=L.build(L.setDutyEnd(m,nightAt,true),nightAt,nightOpen,null,settings);
+assert.ok(nightEnd.rows.every(r=>['off','free','sick','vacation'].includes(r.kind)));assert.ok(nightEnd.eveningStaff.every(c=>c.id===null));assert.equal(nightEnd.regularCrew.length,0);
+assert.match(fs.readFileSync('css/operations.css','utf8'),/data-live-kind="patrol"[^}]*#f4bd45/);
 console.log('3.3: 98 staff, qualifications, six permanent drag staff, age boundaries, emergency leadership fallback, patrol priority, lunch qualification, four-cabin ride, evening dates/print, migration and server parity passed');
