@@ -19,7 +19,7 @@ assert.equal(saved.lifecycleProfiles.Dorfalmbahn.firstRide,'07:35');assert.equal
 assert.ok(L.profile(saved,units.find(u=>u.name==='Spitzalmbahn')).firstRide>saved.lifecycleProfiles.Dorfalmbahn.firstRide);
 const at=(minute,model=m,list=items,previous=null)=>L.build(model,{day,minute},list,null,{},previous);
 const morning=at(445),ki=get(morning,'Kaisersteinbahn I'),dorf=get(morning,'Dorfalmbahn'),spitz=get(morning,'Spitzalmbahn');
-assert.equal(morning.version,6);assert.equal(ki.phase,'staffRide');assert.equal(dorf.phase,'staffRide');assert.equal(spitz.phase,'accessRide');
+assert.equal(morning.version,7);assert.equal(ki.phase,'staffRide');assert.equal(dorf.phase,'staffRide');assert.equal(spitz.phase,'accessRide');
 assert.ok(spitz.firstRide>=dorf.firstRide+dorf.profile.rideMinutes+spitz.profile.travelMinutes+spitz.profile.loadMinutes);
 for(const [gate,teams] of [[ki,['kaiser','jaeger','wetter','kaiserboden','mulde','kaiserfels']],[dorf,['dorf','steinalm','spitz','steinkopf','hochkopf','scharten']]]){
  for(const team of teams)assert.ok(gate.riders.some(r=>r.team===team),gate.name+' needs '+team);

@@ -1,0 +1,63 @@
+KAISERSTEIN – UPDATE 3.2d – KOMPLETTVERSION
+24. Dezember 2026
+
+Vollständiger Projektstand 3.2d einschließlich aller bisherigen Änderungen.
+Keine früheren ZIPs einzeln installieren.
+
+INSTALLATION
+1. Bestehendes Repository sichern (Git-Commit).
+2. ZIP vollständig entpacken und den Inhalt übernehmen. Eigene aktuellere
+   js/config.js und individuelle lokale Änderungen sichern/beibehalten.
+3. Committen, Website wie bisher veröffentlichen und neu laden.
+4. Den vollständigen Ordner supabase/functions/operations aus diesem Paket
+   ersetzen und die bestehende Edge Function neu deployen.
+   Im verbundenen CLI-Projekt: supabase functions deploy operations
+   Bestehende Secrets, JWT- und Cron-Einstellungen unverändert lassen.
+   Nächster Minutenlauf veröffentlicht das neue Liveformat Version 7.
+
+SQL
+Keine neue Migration seit 3.2c. Die bestehenden Migrationen müssen installiert
+sein, insbesondere 3.1g (Live-Personal) und 3.1h (Funkbuch).
+Nicht alle SQL-Dateien oder schema.sql erneut ausführen.
+Gespeicherte Personaldaten, Pläne, Profile, Betriebsstatus und öffentliche
+Ansichten bleiben unverändert.
+
+NEUE BETRIEBSLOGIK
+- Alle Lifte ohne Beschickung/Garagierung: Stationsankunft 45 Minuten vor
+  dem jeweiligen tatsächlichen geplanten Öffnungsbeginn, einschließlich
+  abweichender Tagesbetriebszeiten. Beispielsweise 09:00 -> 08:15 Uhr.
+- Dienstbeginn 07:00 bleibt bestehen; vorher geplante Fahrt/War­tezeit statt
+  bereits am Lift begonnener Vorbereitung. Die tatsächliche Aufenthalts­
+  position während dieser Wartephase wird nicht erfunden.
+- Zubringerfahrten sind unverändert, auch die doppelte Personalfahrt für
+  Schartenlift, Steinkopfbahn und Hochkopflift. Letzte Weiterfahrt ggf.
+  später beginnen. Wenn die notwendige Anfahrt die 45-Minuten-Frist nicht
+  zulässt, Zeitkonflikt in der internen Ansicht anzeigen; keine öffentlichen
+  Öffnungszeiten abändern. Gekuppelte Anlagen behalten Beschickung und
+  Garagierung inklusive ihrer bestehenden Mindestzeiten.
+- Keine neue Regel für das gesonderte Förderbandangebot.
+
+LIVE-STATIONSBESATZUNG
+Unter Personal > Live-Stationsbesetzung oder direkt aus der Betriebslage.
+Anlagenkarten je Gebiet, aufklappbar, mit Mitarbeitern an Tal-, Mittel-
+und Bergstation; Kaisersteinbahn I + II gemeinsame Mittelstation.
+Qualifizierte Sollstellen, Maschinist, aktuelle Ablösen und Pausen an
+der Station; Lehrlinge ausdrücklich zusätzlich. Noch unterwegs,
+Einsatz prüfen sowie Pausen abseits der Station werden getrennt angezeigt.
+Mitarbeitername öffnet die zugehörige Live-Personenansicht.
+Das Einsatzmodell wird aus dem bestehenden Supabase-Live-Snapshot gelesen,
+bei fehlendem/neuem Serverformat ausdrücklich als lokale Vorschau angezeigt.
+Keine Positions- oder Anwesenheitssensorik, keine physische Betriebsfreigabe.
+
+HANDY
+Live-Personaleinsatz mit flexibel angeordneten Mitarbeiterkarten anstelle
+der breiten Tabelle; lesbare Zustände, Namen und Einsatzangaben. Gleiches
+Filter- und Suchverhalten. Aufklappzustände bleiben dank bestehender
+Ansichtssicherung bei Aktualisierungen erhalten.
+
+PRÜFUNG
+48 automatisierte Node-Testskripte bestanden. Einschließlich dynamischer
+Anfahrtszeit, Zubringerkonflikt, Pause/Ablöse, zusätzlicher Lehrlinge,
+geteilter Mittelstation, Ende/Nachtzustand, UI-Renderlogik und simuliertem
+Edge-Function-Aufruf mit neuem Stationssnapshot. Echter Handy-/Browser-
+und produktiver Supabase-Test nicht durchgeführt.

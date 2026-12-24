@@ -220,7 +220,7 @@ function lunch(model,day,plan){
  return rows.sort((a,b)=>(a.start??10000)-(b.start??10000)||a.team.localeCompare(b.team)||a.person.id.localeCompare(b.person.id));
 }
 // Employee activity is a snapshot of the current planning model, not attendance telemetry.
-const liveLabels={evening:'Abenddienst',travel:'Anfahrt zur Station',staffRide:'Personalfahrt läuft',loading:'Beschickung läuft',garage:'Garagierung läuft',clearing:'Betriebsende / Auslauf',shutdown:'Abstellen / Nachbereitung',station:'Stationsdienst',preparation:'Betriebsvorbereitung',wrapup:'Nachbereitung',relief:'Mittagsablöse',pause:'Mittagspause',weather:'Wetterbereitschaft',reserve:'Ablösereserve',leader:'Betriebsleitung',training:'Ausbildung',check:'Einsatz prüfen',recall:'Notreserve vorgeschlagen',home:'Wetter-Dienstende',off:'Dienstende / noch nicht im Dienst',free:'Dienstfrei',vacation:'Urlaub',sick:'Krank',other:'Dienst'};
+const liveLabels={awaiting:'Wartet / spätere Ankunft',evening:'Abenddienst',travel:'Anfahrt zur Station',staffRide:'Personalfahrt läuft',loading:'Beschickung läuft',garage:'Garagierung läuft',clearing:'Betriebsende / Auslauf',shutdown:'Abstellen / Nachbereitung',station:'Stationsdienst',preparation:'Betriebsvorbereitung',wrapup:'Nachbereitung',relief:'Mittagsablöse',pause:'Mittagspause',weather:'Wetterbereitschaft',reserve:'Ablösereserve',leader:'Betriebsleitung',training:'Ausbildung',check:'Einsatz prüfen',recall:'Notreserve vorgeschlagen',home:'Wetter-Dienstende',off:'Dienstende / noch nicht im Dienst',free:'Dienstfrei',vacation:'Urlaub',sick:'Krank',other:'Dienst'};
 const teamName=id=>P().teamById(id)?.name||(id==='leader'?'Betriebsleitung':P().departmentName(id));
 function slotUnits(slot,units){
  const own=units.filter(u=>u.team===slot.team);
@@ -313,7 +313,7 @@ function livePersonnel(model,now,items=[],report=null,settings={},previousRows=[
   base.events=base.events.filter(e=>e.end>minute).sort((a,b)=>a.start-b.start);
   if(recalled)return done('recall','Einsatz am ersten freien Tag nur vorgeschlagen; noch nicht als Dienst bestätigt.');
   if(activeRelief)return done('relief','Löst '+activeRelief.forPerson+' ab.',{team:activeRelief.team,station:activeRelief.station,until:activeRelief.end});
-  if(isNow(meal))return done('pause',meal.away?'Geplante Pause abseits der Station':meal.station==='Reserve'||meal.nonStation?'Geplantes Pausenfenster':'Geplantes Pausenfenster an der Station',{until:meal.end,...(meal.away?{station:'',assignmentLabel:'Pause abseits Station · Ort nicht erfasst'}:{})});
+  if(isNow(meal))return done('pause',meal.away?'Geplante Pause abseits der Station':meal.station==='Reserve'||meal.nonStation?'Geplantes Pausenfenster':'Geplantes Pausenfenster an der Station',{until:meal.end,...(meal.away||meal.nonStation||meal.station==='Reserve'?{station:'',assignmentLabel:meal.away?'Pause abseits Station · Ort nicht erfasst':'Pause · Ort nicht erfasst'}:{})});
   if(person.role==='leader')return done('leader','Zuständig für '+(person.units||[]).join(' · '),{team:'leader',station:''});
   if(person.role==='apprentice'){
    if(apprenticeTraining){

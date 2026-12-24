@@ -406,3 +406,49 @@
  #operations .op-plan-mobile-row{grid-template-columns:1fr;gap:5px;padding:8px 0}
  #operations .op-plan-mobile-row .op-plan-select{width:100%}
 }
+
+/* 3.2d – content-width responsive live personnel and station cards.
+   No compressed table columns or mid-word status breaks. */
+#operations .op-live-person-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:10px;min-width:0;max-width:100%;margin-top:10px}
+#operations .op-live-person-card{min-width:0;padding:12px;border:1px solid #456274;border-radius:8px;background:#102e3e;display:grid;gap:8px;align-content:start}
+#operations .op-live-person-card[hidden]{display:none!important}
+#operations .op-live-person-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#operations .op-live-person-top>div{flex:1 1 155px;min-width:0}
+#operations .op-live-person-top small,#operations .op-station-member small{display:block;color:#c1d3de;line-height:1.35}
+#operations .op-live-person-assignment{display:grid;gap:2px;min-width:0}
+#operations .op-live-person-assignment strong{font-size:.92rem;font-weight:600;line-height:1.35;word-break:normal;overflow-wrap:normal}
+#operations .op-live-person-next{padding-top:6px;border-top:1px solid #3c5965}
+#operations .op-staff-name{max-width:100%;padding:4px 0;margin:0;text-align:left;white-space:normal;word-break:normal;overflow-wrap:normal;font-weight:700;line-height:1.3}
+#operations .op-live-person-card .op-live-badge,#operations .op-station-member .op-live-badge{align-items:center;max-width:100%;width:fit-content;overflow-wrap:normal;word-break:normal;white-space:normal;font-size:.81rem;padding:5px 8px;line-height:1.25}
+#operations .op-live-badge>span{min-width:0;word-break:normal;overflow-wrap:normal}
+#operations .op-live-badge:is([data-live-kind="awaiting"],[data-live-kind="waiting"],[data-live-kind="waitTravel"],[data-live-kind="accessWait"]){background:#345967;color:#eef8fc}
+#operations .op-station-list{display:grid;gap:9px}
+#operations .op-station-lift{min-width:0;border:1px solid #4d6976;border-radius:8px;background:#102e3e}
+#operations .op-station-lift>summary{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:12px;cursor:pointer;list-style:none}
+#operations .op-station-lift>summary::-webkit-details-marker{display:none}
+#operations .op-station-lift>summary::before{content:'›';font-size:1.35rem;line-height:1;color:#b8d5e0}
+#operations .op-station-lift[open]>summary::before{content:'⌄'}
+#operations .op-station-summary{flex:1 1 160px;min-width:0}
+#operations .op-station-summary strong{display:block;white-space:normal;word-break:normal;overflow-wrap:normal}
+#operations .op-station-summary small{display:block;color:#c1d3de;font-size:.78rem}
+#operations .op-station-count{font-size:.8rem;font-weight:700;white-space:normal;word-break:normal;overflow-wrap:normal;background:#284553;padding:5px 9px;border-radius:6px}
+#operations .op-station-count.op-station-ok{background:#236247;color:#e4faeb}
+#operations .op-station-count.op-station-warn{background:#8c5c20;color:#fff4d5}
+#operations .op-station-sections{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:9px;padding:0 10px 10px}
+#operations .op-station-section{min-width:0;border:1px solid #3c5965;border-radius:6px;padding:10px;background:#133647}
+#operations .op-station-section>header{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;padding-bottom:7px;border-bottom:1px solid #3c5965}
+#operations .op-station-section h4{margin:0;font-size:.95rem;word-break:normal;overflow-wrap:normal}
+#operations .op-station-section>header small{font-size:.76rem;color:#c1d3de}
+#operations .op-station-member{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #385464;flex-wrap:wrap}
+#operations .op-station-member:last-child{border-bottom:0}
+#operations .op-station-member>div:first-child{flex:1 1 145px;min-width:0}
+#operations .op-station-activity{display:grid;justify-items:start;gap:3px;min-width:0}
+#operations .op-station-empty{font-size:.85rem;color:#c1d3de;margin:10px 0 0}
+#operations .op-station-secondary{margin-top:8px;padding-top:7px;border-top:1px solid #466471}
+#operations .op-station-secondary>small{font-weight:600;color:#d4e5eb}
+@media(max-width:850px){
+ #operations .op-live-person-list,#operations .op-station-sections{grid-template-columns:minmax(0,1fr)}
+ #operations .op-live-person-card{padding:10px}
+ #operations .op-station-lift>summary{padding:10px}
+ #operations .op-station-member .op-staff-name,#operations .op-live-person-card .op-staff-name{min-height:36px}
+}

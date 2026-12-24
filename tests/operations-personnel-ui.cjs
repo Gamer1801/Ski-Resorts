@@ -53,6 +53,9 @@ function change(dataset,value){for(const handler of handlers.change)handler({tar
  click({personnelAction:'open-preplan'});change({preplanMode:'Weltcup'},'full');click({personnelAction:'preplan-discard'});assert.match(context.renderPersonnelPreplan(),/31\/31/);
  click({personnelAction:'preplan-lunch'});assert.equal(context.tab,'Mittagsablöse');assert.match(context.renderPersonnelLunch(),/gespeicherte Personalvorplanung/);
  const livePage=context.renderPersonnelLive();assert.match(livePage,/Aktueller Personaleinsatz/);assert.match(livePage,/104 von 104 Mitarbeitern/);
+ assert.match(livePage,/op-live-person-card/);assert.doesNotMatch(livePage,/<table>/);assert.match(livePage,/Live-Stationsbesetzung/);
+ const stationsPage=context.renderStationLive();assert.match(stationsPage,/op-station-lift/);assert.match(stationsPage,/Kaisersteinbahn I \+ II/);assert.match(stationsPage,/Mittelstation/);assert.match(stationsPage,/Maschinist/);assert.match(stationsPage,/Stand laut Einsatzmodell/);context.tab='Stationsbesetzung live';assert.equal(context.isStaffLiveTab(),true);
+
  const employee=db.personnel.employees.find(e=>e.team==='zentrale');
  click({personnelLivePerson:employee.id});assert.equal(context.tab,'Personal live');assert.match(context.renderPersonnelLive(),/op-live-detail/);assert.match(context.renderPersonnelLive(),new RegExp(employee.name));
  change({liveDepartment:''},'verwaltung');assert.match(context.renderPersonnelLive(),/30 von 104 Mitarbeitern/);
@@ -61,7 +64,7 @@ function change(dataset,value){for(const handler of handlers.change)handler({tar
  click({personnelLifecycleSelect:'Kaisersteinbahn I'});assert.equal(context.tab,'Anlagenablauf');assert.match(context.renderLifecycle(),/07:25/);assert.match(context.renderLifecycle(),/Erste Personalfahrt/);assert.match(context.renderLifecycleProfiles(),/lift-profile-form/);
  // The UI uses a fresh persisted snapshot rather than the local fallback.
  vm.runInContext("staffDirtyAt=0;staffLiveRow={day:'2026-12-23',updated_at:new Date().toISOString(),snapshot:window.OperationsLifecycle.build(settings.personnel,{day:'2026-12-23',minute:480},[],null,settings,null)}",context);
- assert.match(context.renderPersonnelLive(),/Supabase · Serverstand/);
+ assert.match(context.renderPersonnelLive(),/Supabase · Serverstand/);assert.match(context.renderStationLive(),/Supabase · Serverstand/);
  const profileForm={id:'lift-profile-form',dataset:{name:'Kaisersteinbahn I'},elements:{garage:{checked:true},staffRide:{checked:true},firstRide:{value:'07:30'},rideMinutes:{value:'10'},loadMinutes:{value:'10'},clearMinutes:{value:'10'},garageMinutes:{value:'20'},shutdownMinutes:{value:'10'}}};
  for(const fn of handlers.submit)fn({target:profileForm,preventDefault(){}});await pending;
  assert.equal(db.personnel.lifecycleProfiles['Kaisersteinbahn I'].firstRide,'07:30');assert.equal(db.other,'preserve');

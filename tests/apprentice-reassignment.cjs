@@ -31,6 +31,6 @@ const morning=L.build(m,{day,minute:445},closed,null,{},null),trainee=get(mornin
 assert.ok(trainee.training);
 if(trainee.training.station==='Talstation'&&trainee.training.lift==='Kaisersteinbahn I')assert.ok(!morning.lifts.find(l=>l.name==='Kaisersteinbahn I').riders.some(x=>x.id===apprentice.id));
 const snap=L.build(m,{day,minute:600},closed,null,{},morning);
-assert.equal(snap.version,6);assert.equal(get(snap).homeTeam,'weltcup');assert.equal(get(snap).kind,'training');assert.ok(get(snap).training.supervisorName);
+assert.equal(snap.version,7);assert.equal(get(snap).homeTeam,'weltcup');assert.equal(get(snap).kind,'training');assert.ok(get(snap).training.supervisorName);
 for(const x of ['operations-staffing.js','operations-lifecycle.js'])assert.equal(fs.readFileSync('js/'+x,'utf8'),fs.readFileSync('supabase/functions/operations/'+x,'utf8'));
 console.log('Apprentices: same-area reassignment, supervisor and no station count, retained home/temporary assignment, fault transfer, lunch, illness, theory fallback, server parity');
