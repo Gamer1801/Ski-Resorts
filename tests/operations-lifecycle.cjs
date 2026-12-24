@@ -8,8 +8,8 @@ let prev=null;const at=(minute,list=items,report=null,settings={},model=m)=>{con
 assert.equal(get(at(410)).phase,'night');
 assert.equal(get(at(420)).phase,'preparation');
 assert.equal(get(at(430)).phase,'loading');
-let ride=at(440);assert.equal(get(ride).phase,'staffRide');assert.equal(get(ride).firstRide,440);assert.ok(get(ride).riders.length>=2);assert.ok(ride.rows.some(r=>r.kind==='staffRide'));assert.equal(get(ride,'Kaisersteinbahn II').firstRide,null);assert.deepEqual(ride.lifts.filter(l=>l.firstRide!==null).map(l=>l.name),['Kaisersteinbahn I','Dorfalmbahn','Spitzalmbahn']);
-assert.equal(get(at(450)).phase,'ready');
+let ride=at(445);assert.equal(get(ride).phase,'staffRide');assert.equal(get(ride).firstRide,445);assert.ok(get(ride).riders.length>=2);assert.ok(ride.rows.some(r=>r.kind==='staffRide'));assert.equal(get(ride,'Kaisersteinbahn II').firstRide,null);assert.deepEqual(ride.lifts.filter(l=>l.firstRide!==null).map(l=>l.name),['Kaisersteinbahn I','Dorfalmbahn','Spitzalmbahn']);
+assert.equal(get(at(455)).phase,'ready');
 assert.equal(get(at(500)).phase,'ready');
 assert.equal(get(at(520)).phase,'operation');
 assert.equal(get(at(990)).phase,'clearing');

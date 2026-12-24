@@ -1,3 +1,5 @@
+> **Aktueller Stand 3.2c:** Vollständiges Projektpaket. Installation und Hinweise: [START-HIER-3.2c.txt](START-HIER-3.2c.txt).
+
 # Skigebietsplattform – GitHub Pages + Supabase
 
 Starterprojekt mit drei Bereichen:

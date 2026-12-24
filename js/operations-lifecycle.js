@@ -3,26 +3,71 @@
 // Internal model only; neither starting a lift nor confirming a real machine state.
 const P=()=>g.OperationsPersonnel,S=()=>g.OperationsStaffing,R=()=>g.OperationsRules;
 const rideNames=new Set(['Kaisersteinbahn I','Dorfalmbahn','Spitzalmbahn']);
-const phaseLabels={night:'Nachtruhe',off:'Heute außer Betrieb',weather:'Wetterbereitschaft',weatherHome:'Heute wetterbedingt außer Betrieb',check:'Betriebslage prüfen',fault:'Technische Störung',preparation:'Betriebsvorbereitung',travel:'Anfahrt zur Station',loading:'Beschickung läuft',staffRide:'Personalfahrt läuft',ready:'Betriebsbereit / Kontrollen',operation:'In Betrieb',eveningReady:'Vorbereitung Abendbetrieb',evening:'Abendbetrieb',clearing:'Betriebsschluss / Auslauf',garage:'Garagierung läuft',shutdown:'Anlage wird abgestellt',garaged:'Anlage garagiert',finished:'Anlage abgestellt'};
+const coupledNames=new Set(['Kaisersteinbahn I','Kaisersteinbahn II','Jägerwaldbahn','Wettersteinbahn','Dorfalmbahn','Spitzalmbahn','Steinkopfbahn']);
+const gateways=new Set(['Kaisersteinbahn I','Dorfalmbahn']);
+const valleyNames=new Set(['Weltcup','Übungshanglift']);
+const upperStJakob=new Set(['Schartenlift','Steinkopfbahn','Hochkopflift']);
+const phaseLabels={night:'Nachtruhe',off:'Heute außer Betrieb',weather:'Wetterbereitschaft',weatherHome:'Heute wetterbedingt außer Betrieb',check:'Betriebslage prüfen',fault:'Technische Störung',preparation:'Betriebsvorbereitung',accessRide:'Mannschaft auf Personalfahrt',accessWait:'Mannschaft wartet auf Personalfahrt',travel:'Anfahrt zur Station',loading:'Beschickung läuft',staffRide:'Personalfahrt läuft',ready:'Betriebsbereit / Kontrollen',operation:'In Betrieb',eveningReady:'Vorbereitung Abendbetrieb',evening:'Abendbetrieb',clearing:'Betriebsschluss / Auslauf',garage:'Garagierung läuft',shutdown:'Anlage wird abgestellt',garaged:'Anlage garagiert',finished:'Anlage abgestellt'};
 const minute=v=>typeof v==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(v)?Number(v.slice(0,2))*60+Number(v.slice(3)):null;
 const time=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
+const minimumMinutes=name=>name==='Spitzalmbahn'?25:coupledNames.has(name)?20:1;
+function routeGateway(u){
+ if(gateways.has(u.name)||valleyNames.has(u.name))return null;
+ return u.area==='St. Jakob'?'Dorfalmbahn':'Kaisersteinbahn I';
+}
 function defaultProfile(u){
- const icon=u.item?.icon_key, fixed=['Weltcup','Kaiserfelsbahn'].includes(u.name),rail=!fixed&&(icon==='gondola'||/^Kaisersteinbahn/.test(u.name));
- const ride=rideNames.has(u.name);
- return {garage:rail,staffRide:ride,transport:'mixed',travelMinutes:15,firstRide:rail?'07:20':'07:15',rideMinutes:10,loadMinutes:10,clearMinutes:10,garageMinutes:20,shutdownMinutes:10};
+ const rail=coupledNames.has(u.name),ride=rideNames.has(u.name),min=minimumMinutes(u.name);
+ const spitz=u.name==='Spitzalmbahn';
+ return {garage:rail,staffRide:ride,transport:spitz?'ski':'mixed',travelMinutes:spitz?1:15,firstRide:gateways.has(u.name)?'07:25':spitz?'08:06':rail?'08:15':'07:15',rideMinutes:10,loadMinutes:rail?min:10,clearMinutes:10,garageMinutes:rail?min:20,shutdownMinutes:10};
 }
-function validProfile(p){
- if(typeof p.garage!=='boolean'||typeof p.staffRide!=='boolean'||!['mixed','skidoo','ski'].includes(p.transport))return false;
- const n=minute(p.firstRide);
- return n!==null&&n>=420&&n<=720&&(!p.garage||n-p.loadMinutes>=420)&&[['travelMinutes',1,60],['rideMinutes',1,60],['loadMinutes',1,60],['clearMinutes',0,60],['garageMinutes',1,90],['shutdownMinutes',1,60]].every(([k,a,b])=>Number.isInteger(p[k])&&p[k]>=a&&p[k]<=b);
+const fields=[['travelMinutes',1,60],['rideMinutes',1,60],['loadMinutes',1,60],['clearMinutes',0,60],['garageMinutes',1,90],['shutdownMinutes',1,60]];
+function basicProfile(model,u){
+ const d=defaultProfile(u),x={...d,...model?.lifecycleProfiles?.[u.name],garage:d.garage,staffRide:d.staffRide};
+ // Apply the new minima to old stored profiles without discarding unrelated custom settings.
+ for(const [k,a,b] of fields)if(!Number.isInteger(x[k])||x[k]<a||x[k]>b)x[k]=d[k];
+ if(!['mixed','skidoo','ski'].includes(x.transport))x.transport=d.transport;
+ if(u.name==='Spitzalmbahn'){x.transport='ski';x.travelMinutes=1;}
+ if(x.garage){x.loadMinutes=Math.max(x.loadMinutes,minimumMinutes(u.name));x.garageMinutes=Math.max(x.garageMinutes,minimumMinutes(u.name));}
+ if(minute(x.firstRide)===null||minute(x.firstRide)<420||minute(x.firstRide)>720)x.firstRide=d.firstRide;
+ if(x.garage)x.firstRide=time(Math.max(minute(x.firstRide),420+x.loadMinutes));
+ return x;
 }
-function profile(model,u){const d=defaultProfile(u),x={...d,...model.lifecycleProfiles?.[u.name],staffRide:d.staffRide};return validProfile(x)?x:d;}
+function accessPlan(model,u,p=basicProfile(model,u)){
+ const via=routeGateway(u);if(!via)return null;
+ const gateway=S().planningUnits().find(x=>x.name===via),gp=basicProfile(model,gateway);
+ const start=minute(gp.firstRide),end=start+gp.rideMinutes;
+ const first={kind:'staffRide',lift:via,start,end};
+ if(upperStJakob.has(u.name)){
+  // Everyone assigned to the upper area uses both feeder rides. The one-minute
+  // ski transfer is already the enforced Spitzalmbahn profile; the final
+  // approach uses the destination's configurable travel time and transport.
+  const spitz=S().planningUnits().find(x=>x.name==='Spitzalmbahn'),sp=profile(model,spitz);
+  const transferEnd=end+sp.travelMinutes,secondStart=minute(sp.firstRide),secondEnd=secondStart+sp.rideMinutes,arrival=secondEnd+p.travelMinutes;
+  return {via:via+' → Spitzalmbahn',start,end:secondEnd,arrival,transport:p.transport,legs:[first,
+   {kind:'travel',lift:'Spitzalmbahn',start:end,end:transferEnd,transport:'ski'},
+   {kind:'staffRide',lift:'Spitzalmbahn',start:secondStart,end:secondEnd},
+   {kind:'travel',lift:u.name,start:secondEnd,end:arrival,transport:p.transport}]};
+ }
+ const arrival=end+p.travelMinutes;
+ return {via,start,end,arrival,transport:p.transport,legs:[first,{kind:'travel',lift:u.name,start:end,end:arrival,transport:p.transport}]};
+}
+function profile(model,u){
+ const p=basicProfile(model,u),access=accessPlan(model,u,p);
+ // A feeder arrives first, then the team reaches the next lift and prepares it.
+ if(access&&p.garage)p.firstRide=time(Math.max(u.name==='Spitzalmbahn'&&!model?.lifecycleProfiles?.[u.name]?.firstRide?0:minute(p.firstRide),access.arrival+5+p.loadMinutes));
+ return p;
+}
 function setProfile(model,name,values,items=[]){
  const u=S().planningUnits(items).find(x=>x.name===name&&x.name!=='Förderband St. Jakob');if(!u||!model||!values)throw Error('Anlage fehlt.');
  const base=profile(model,u),next={...base};for(const k of Object.keys(base))if(Object.hasOwn(values,k))next[k]=values[k];
- next.staffRide=base.staffRide;
- if(!validProfile(next))throw Error('Ungültige Zeiten: Personalfahrt frühestens 07:00, Beschickung beginnt nicht vor 07:00.');
- const result=JSON.parse(JSON.stringify(model));result.lifecycleProfiles??={};result.lifecycleProfiles[name]=next;return result;
+ next.staffRide=base.staffRide;next.garage=base.garage;
+ if(name==='Spitzalmbahn'){next.transport='ski';next.travelMinutes=1;}
+ if(!['mixed','skidoo','ski'].includes(next.transport)||fields.some(([k,a,b])=>!Number.isInteger(next[k])||next[k]<a||next[k]>b)||minute(next.firstRide)===null||minute(next.firstRide)<420||minute(next.firstRide)>720)throw Error('Ungültige Zeiten: Dienstbeginn frühestens 07:00 Uhr. Bitte gültige Minutenwerte eintragen.');
+ // Increasing loading time must not make saving impossible. Move the completion/ride time later instead.
+ if(next.garage){next.loadMinutes=Math.max(next.loadMinutes,minimumMinutes(name));next.garageMinutes=Math.max(next.garageMinutes,minimumMinutes(name));next.firstRide=time(Math.max(minute(next.firstRide),420+next.loadMinutes));}
+ const result=JSON.parse(JSON.stringify(model));result.lifecycleProfiles??={};result.lifecycleProfiles[name]=next;
+ result.lifecycleProfiles[name]=profile(result,u);
+ return result;
 }
 function localDay(value){return Number.isFinite(Date.parse(value))?new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Vienna'}).format(new Date(value)):'';}
 function eveningWindow(name,day,report,settings,previous,current,h,items){
@@ -46,35 +91,80 @@ function eveningWindow(name,day,report,settings,previous,current,h,items){
  }
  return null;
 }
-function schedule(p,h,evening){
+function schedule(p,h,evening,access=null){
  const ride=minute(p.firstRide),loadStart=ride-p.loadMinutes,steps=[];
  const add=(id,start,end)=>{if(Number.isFinite(start)&&Number.isFinite(end)&&end>start)steps.push({id,label:phaseLabels[id],start,end});};
- const prepEnd=p.garage?loadStart:p.staffRide?ride:Math.min(h.start,Math.max(450,420+p.travelMinutes));
- add('preparation',420,Math.max(420,prepEnd));if(p.garage)add('loading',loadStart,ride);if(p.staffRide)add('staffRide',ride,ride+p.rideMinutes);
- const readyAt=p.staffRide?ride+p.rideMinutes:Math.max(420+p.travelMinutes,p.garage?ride:prepEnd);
+ const arrival=access?.arrival??420;
+ if(access){
+  add('preparation',420,access.start);
+  const legs=access.legs||[{kind:'staffRide',start:access.start,end:access.end},{kind:'travel',start:access.end,end:arrival}];
+  let prev=access.start;
+  for(const leg of legs){add('accessWait',prev,leg.start);add(leg.kind==='staffRide'?'accessRide':'travel',leg.start,leg.end);prev=leg.end;}
+ }
+ const prepEnd=p.garage?loadStart:p.staffRide?ride:Math.max(arrival+5,420+p.travelMinutes,450);
+ add('preparation',arrival,Math.max(arrival,prepEnd));if(p.garage)add('loading',loadStart,ride);if(p.staffRide)add('staffRide',ride,ride+p.rideMinutes);
+ const readyAt=p.staffRide?ride+p.rideMinutes:Math.max(arrival,p.garage?ride:prepEnd,420+p.travelMinutes);
  add('ready',readyAt,h.start);add('operation',h.start,h.end);
  if(evening){add('eveningReady',h.end,Math.min(evening.start,evening.end));if(!evening.cancelled||evening.end>evening.start)add('evening',Math.max(h.end,evening.start),evening.end);}
  const end=evening?Math.max(h.end,evening.end):h.end,clearEnd=end+p.clearMinutes,finish=clearEnd+(p.garage?p.garageMinutes:p.shutdownMinutes);
  add('clearing',end,clearEnd);add(p.garage?'garage':'shutdown',clearEnd,finish);
- return {steps,readyAt,end,finish,lateRegular:!evening&&finish>1020,conflict:readyAt>h.start||h.end<=h.start||finish>1440};
+ return {steps,readyAt,end,finish,conflict:readyAt>h.start||h.end<=h.start||finish>1440};
 }
-function riderSlots(unit,slots){
- // Only Kaisersteinbahn I, Dorfalmbahn and Spitzalmbahn have personnel rides.
- // Kaisersteinbahn II's mountain team reaches its station separately.
- return slots.filter(s=>s.person&&s.team===unit.team&&(unit.team==='kaiser'?(unit.name==='Kaisersteinbahn I'?s.station==='Mittelstation':s.station==='Bergstation'):s.station==='Bergstation')).map(s=>({id:s.person.id,name:s.person.name,station:s.station}));
+// Resolve the route from the ACTUAL assigned station, not the employee's original team.
+// Only assigned mountain personnel travel. Valley feeder staff have to remain at their work station.
+function personnelDestination(team,station,units){
+ if(team==='kaiser')return station==='Bergstation'?'Kaisersteinbahn II':'Kaisersteinbahn I';
+ return units.find(x=>x.team===team)?.name||null;
+}
+function personnelJourneys(model,live,units,profiles,accessPlans){
+ const journeys=new Map(),add=(person,team,station,training=false)=>{
+  const name=personnelDestination(team,station,units),u=units.find(x=>x.name===name);if(!u)return;
+  const p=profiles.get(name),access=accessPlans.get(name),segments=[];
+  const ride=(lift,start,end)=>segments.push({kind:'staffRide',lift,start,end});
+  if(access){
+   segments.push(...access.legs.map(leg=>({...leg})));
+   if(name==='Spitzalmbahn'&&station==='Bergstation')ride(name,minute(p.firstRide),minute(p.firstRide)+p.rideMinutes);
+  }else if(gateways.has(name)&&station!=='Talstation'){
+   ride(name,minute(p.firstRide),minute(p.firstRide)+p.rideMinutes);
+  }else if(valleyNames.has(name)&&station==='Bergstation'){
+   segments.push({kind:'travel',lift:name,start:420,end:420+p.travelMinutes,transport:p.transport});
+  }
+  if(segments.length)journeys.set(person.id,{id:person.id,name:person.name,station,team,destination:name,training,segments});
+ };
+ for(const slot of live.plan.slots)if(slot.person&&!slot.recalled)add(slot.person,slot.team,slot.station);
+ // Apprentices have no independent station slot. In the model they accompany a supervised mountain team.
+ for(const r of live.rows)if(r.person.role==='apprentice'&&r.person.status==='duty'&&!journeys.has(r.person.id)&&r.training?.kind==='station'&&!['home','weather','check'].includes(r.kind)){
+  add(r.person,r.team,r.station,true);
+ }
+ // Area reserves attached to working mountain teams can travel with them;
+ // the unassigned central reserve, valley teams and released teams stay in the valley.
+ for(const r of live.rows)if(r.kind==='reserve'&&r.team!=='zentrale'&&!journeys.has(r.person.id)&&!['weltcup','uebung'].includes(r.team)&&live.plan.slots.some(s=>s.team===r.team&&s.person)){
+  const station=['Talstation','Mittelstation','Bergstation'].includes(r.person.home)?r.person.home:'Reserve';
+  add(r.person,r.team,station);
+ }
+ return journeys;
+}
+const closingPhases=new Set(['operation','clearing','garage','shutdown']);
+function assignedLifts(lifts,slot){
+ return lifts.filter(l=>l.team===slot.team&&(slot.team!=='kaiser'||(slot.station==='Bergstation'?l.name==='Kaisersteinbahn II':l.name==='Kaisersteinbahn I')));
+}
+function regularAssignments(live,now,prior){
+ if(now.minute>=1020&&prior?.minute>=420&&Array.isArray(prior.regularCrew))return prior.regularCrew;
+ // After a restart without saved assignments, the roster supplies a planned fallback.
+ return live.plan.slots.filter(s=>s.person&&!s.recalled).map(s=>({id:s.person.id,team:s.team,station:s.station,drive:s.drive}));
 }
 // Keep qualified, duty-rostered evening staff unique across the two eligible lifts.
-function eveningStaff(model,now,lifts,live,prior){
+function eveningStaff(model,now,lifts,live,prior,regularCrew){
  const used=new Set(),A=g.OperationsAttendance,assignments=[];
  const pool=live.rows.filter(r=>r.person.status==='duty'&&P().canLiftWork(r.person)&&r.kind!=='home'&&r.kind!=='weather').map(r=>r.person);
  for(const l of lifts.filter(x=>x.evening&&now.minute>=x.hours.end&&now.minute<x.finish&&['eveningReady','evening','clearing','garage','shutdown'].includes(x.phase))){
   const need=l.team==='kaiser'?[{station:'Mittelstation',drive:true},{station:'Mittelstation',drive:false},{station:'Talstation',drive:false},{station:'Talstation',drive:false}]:[{station:'Bergstation',drive:true},{station:'Talstation',drive:false}];
   const old=prior?.eveningStaff?.filter(r=>r.lift===l.name)||[];
-  const eligible=(p,slot)=>{const assigned=live.plan.slots.find(s=>s.person?.id===p.id);const otherActive=assigned&&lifts.some(x=>x.team===assigned.team&&x.name!==l.name&&['operation','evening','clearing','garage','shutdown'].includes(x.phase)&&(x.team!==l.team||assigned.station==='Bergstation'));return !used.has(p.id)&&!otherActive&&(!slot.drive||p.role==='machinist')&&!prior?.rows?.some(r=>r.person.id===p.id&&r.kind==='home');};
+  const eligible=(p,slot)=>{const assigned=regularCrew.find(s=>s.id===p.id);const otherActive=assigned&&assignedLifts(lifts,assigned).some(x=>x.name!==l.name&&(closingPhases.has(x.phase)||x.phase==='evening'));return !used.has(p.id)&&!otherActive&&(!slot.drive||p.role==='machinist')&&!prior?.rows?.some(r=>r.person.id===p.id&&r.kind==='home');};
   for(const [i,slot] of need.entries()){
    const former=old.find(r=>r.index===i);
    const p=pool.find(p=>p.id===former?.id&&eligible(p,slot))||pool.filter(p=>eligible(p,slot)).sort((a,b)=>{
-    const rank=p=>live.plan.slots.some(s=>s.person?.id===p.id&&s.team===l.team&&s.station===slot.station)?0:p.team===l.team?1:A.area(p.team)===l.area?2:p.team==='zentrale'?3:4;
+    const rank=p=>regularCrew.some(s=>s.id===p.id&&s.team===l.team&&s.station===slot.station)?0:p.team===l.team?1:A.area(p.team)===l.area?2:p.team==='zentrale'?3:4;
     return rank(a)-rank(b)||a.id.localeCompare(b.id);
    })[0];
    if(p)used.add(p.id);
@@ -84,53 +174,88 @@ function eveningStaff(model,now,lifts,live,prior){
  return assignments;
 }
 function build(model,now,items=[],report=null,settings={},previous=null){
- const {day,minute:current}=now,prior=previous?.day===day?previous:null,live=S().livePersonnel(model,now,items,report,settings),context={...report?.weather,day,hour:Math.floor(current/60),minute:current%60};
- const chosen=S().plannedUnits(model,day),units=S().planningUnits(items).filter(u=>u.name!=='Förderband St. Jakob');
+ const {day,minute:current}=now,prior=previous?.day===day?previous:null,live=S().livePersonnel(model,now,items,report,settings,prior?.rows||[]),context={...report?.weather,day,hour:Math.floor(current/60),minute:current%60};
+ const chosen=S().plannedUnits(model,day,settings),units=S().planningUnits(items).filter(u=>u.name!=='Förderband St. Jakob');
+ const profiles=new Map(units.map(u=>[u.name,profile(model,u)])),accessPlans=new Map(units.map(u=>[u.name,accessPlan(model,u,profiles.get(u.name))]));
+ const journeys=personnelJourneys(model,live,units,profiles,accessPlans);
  const seasons=Array.isArray(settings.seasons)?settings.seasons:[],validSeasons=seasons.filter(s=>P().dayOK(s.start)&&P().dayOK(s.end)&&s.start<=s.end),notWinter=validSeasons.length>0&&!validSeasons.some(s=>s.type==='winter'&&s.start<=day&&day<=s.end);
  const lifts=units.map(u=>{
-  const old=prior?.lifts?.find(x=>x.name===u.name),p=profile(model,u),h=R().effectiveHours(u.item||{name:u.name},context,settings),ev=eveningWindow(u.name,day,report,settings,old,current,h,items),plan=schedule(p,h,ev);
+  const old=prior?.lifts?.find(x=>x.name===u.name),p=profiles.get(u.name),h=R().effectiveHours(u.item||{name:u.name},context,settings),ev=eveningWindow(u.name,day,report,settings,old,current,h,items),access=accessPlans.get(u.name),plan=schedule(p,h,ev,access);
   const item=u.item,mode=chosen[u.name]||'full',inHours=current>=h.start&&current<h.end,nightHours=!!ev&&current>=ev.start&&current<ev.end;
   const observed=(report?.observations?.[item?.id]||[]).filter(o=>localDay(o.at)===day||!o.at&&localDay(report?.evaluatedAt)===day);
   const seenOpen=!!old?.seenOpen||observed.some(x=>x.status==='open')||!!(item?.status==='open'&&(current>=h.start));
   const eveningSeen=!!old?.eveningSeen||!!(item?.status==='open'&&nightHours);
   const state=S().unitState(item,now,report,settings,{manual:['Weltcup','Kaiserfelsbahn'].includes(u.name),planned:mode});
+  const accessBlocked=!!access&&access.legs.filter(leg=>leg.kind==='staffRide').some(leg=>{
+   const feeder=units.find(v=>v.name===leg.lift),state=feeder&&S().unitState(feeder.item,now,report,settings,{planned:chosen[feeder.name]||'full'});
+   return !feeder?.item||feeder.item.technical_fault||['weather','home','released'].includes(state?.kind);
+  });
   let phase='check',reason='';
   if(current<420){phase='night';reason='Vor regulärem Dienstbeginn.';}
   else if(notWinter){phase='off';reason='Kein Winterbetrieb laut Saisonverwaltung.';}
   else if(!item){phase='check';reason='Keine eindeutige Anlage in Supabase.';}
   else if(item.technical_fault){phase='fault';reason='Technische Störung gemeldet.';}
   else if(h.end<=h.start){phase='off';reason='Kein Betriebszeitfenster.';}
-  else if(plan.conflict&&current<h.start){phase='check';reason='Zeitplan kollidiert mit Betriebszeit; Profil prüfen.';}
   else if((state.kind==='weather'||state.kind==='home')&&current<plan.end){phase=state.kind==='home'||old?.phase==='weatherHome'?'weatherHome':'weather';reason='Wetterbedingte Bereitschaft.';}
-  else if(!seenOpen&&state.kind==='released'){phase='off';reason=state.reason;}
-  else if(mode==='closed'&&!seenOpen&&item.status==='closed'){phase='off';reason='Betriebliche Schließung laut Vorplanung.';}
-  else if(current<h.start){const s=plan.steps.find(x=>x.start<=current&&current<x.end);phase=s?.id||'ready';reason='Unsere Mannschaft bereitet die Anlage vor.';}
+  else if(!seenOpen&&state.kind==='released'&&!(ev&&current>=h.end)){phase='off';reason=state.reason;}
+  else if(mode==='closed'&&!seenOpen&&item.status==='closed'&&!(ev&&current>=h.end)){phase='off';reason='Betriebliche Schließung laut Vorplanung.';}
+  else if(accessBlocked&&current<Math.max(h.start,access.arrival)){phase='check';reason='Personalzufahrt über '+access.via+' nicht bestätigt – Einsatz prüfen.';}
+  else if(current<h.start||(plan.conflict&&current<plan.readyAt)){const step=plan.steps.find(x=>x.start<=current&&current<x.end);phase=step?.id||'ready';reason=plan.conflict?'Personalweg und Vorbereitung laut Planung; Betriebszeit und Einsatz prüfen.':'Unsere Mannschaft bereitet die Anlage vor.';}
   else if(inHours){phase=item.status==='open'?'operation':'check';reason=item.status==='open'?'Öffnungsstatus laut Datenbank.':'Keine Öffnung bestätigt – keine abgeschlossene Personalfahrt ableiten.';}
   else if(ev&&current<ev.start&&current>=h.end){phase='eveningReady';reason='Abendbetrieb laut aktuellem Tagesbericht vorgesehen.';}
   else if(nightHours){phase=item.status==='open'||item.night_enabled?'evening':'check';reason=phase==='evening'?'Abendbetrieb läuft.':'Abendbetrieb noch nicht freigegeben.';}
   else if(current>=plan.end&&(seenOpen||mode==='full'&&current>=plan.finish&&state.kind!=='weather'&&state.kind!=='home'&&state.kind!=='released'&&!['Weltcup','Kaiserfelsbahn'].includes(u.name)&&!observed.some(o=>o.status!=='outside'))){const s=plan.steps.find(x=>x.start<=current&&current<x.end);phase=current>=plan.finish?(p.garage?'garaged':'finished'):s?.id||'check';reason=seenOpen?'Tagesabschluss gemäß Betriebszeiten.':'Tagesabschluss laut Dienst- und Betriebsplan (kein früherer Öffnungsverlauf vorhanden).';}
   else {phase=state.kind==='weather'||state.kind==='home'?'weatherHome':'off';reason=phase==='weatherHome'?'Heute wetterbedingt außer Betrieb.':'Heute kein Betrieb verzeichnet.';}
-  const proposedRiders=p.staffRide?riderSlots(u,live.plan.slots):[];
+  const proposedRiders=p.staffRide?[...journeys.values()].filter(j=>j.segments.some(seg=>seg.kind==='staffRide'&&seg.lift===u.name)).map(j=>({id:j.id,name:j.name,station:j.station,destination:j.destination,team:j.team})):[];
   const events=(old?.events||[]).map(e=>({...e,label:phaseLabels[e.phase]||e.label}));
-  if(events.at(-1)?.phase!==phase)events.push({phase,minute:current,label:phaseLabels[phase],initial:!events.length,...(phase==='staffRide'?{riders:proposedRiders}: {})});
+  if(events.at(-1)?.phase!==phase)events.push({phase,minute:current,label:phaseLabels[phase],initial:!events.length,...(phase==='staffRide'?{riders:proposedRiders,routingVersion:4}: {})});
   // Retain the morning's proposed passenger list; later reallocations must not rewrite it.
-  const recordedRide=events.find(e=>e.phase==='staffRide'&&Array.isArray(e.riders));
+  const recordedRide=events.find(e=>e.phase==='staffRide'&&[3,4].includes(e.routingVersion)&&Array.isArray(e.riders));
   const riders=recordedRide?.riders||proposedRiders;
   const step=plan.steps.find(x=>x.id===phase&&x.start<=current&&current<x.end);
   const next=['off','weatherHome','fault','garaged','finished'].includes(phase)?null:plan.steps.find(x=>x.start>current);
-  return {name:u.name,team:u.team,area:u.area,profile:p,hours:h,warning:plan.conflict?'Zeitkonflikt im Profil':plan.lateRegular?'Nachbereitung geplant nach 17:00 Uhr – Dienstzeit prüfen.':'',phase,label:phaseLabels[phase],reason,steps:plan.steps,firstRide:p.staffRide?minute(p.firstRide):null,finish:plan.finish,step:step||null,next:next||null,riders,seenOpen,eveningSeen,evening:ev,events:events.slice(-100)};
+  return {name:u.name,team:u.team,area:u.area,profile:p,hours:h,warning:plan.conflict?'Zeitkonflikt im Profil':'',phase,label:phaseLabels[phase],reason,steps:plan.steps,firstRide:p.staffRide?minute(p.firstRide):null,access,accessBlocked,finish:plan.finish,step:step||null,next:next||null,riders,seenOpen,eveningSeen,evening:ev,events:events.slice(-100)};
  });
  // Add planned personnel ride / loading / garage to the computed individual display.
- const eveningCrew=eveningStaff(model,now,lifts,live,prior);
+ const regularCrew=regularAssignments(live,now,prior);
+ const eveningCrew=eveningStaff(model,now,lifts,live,prior,regularCrew);
  for(const l of lifts){const crew=eveningCrew.filter(c=>c.lift===l.name);l.eveningStaff=crew;if(crew.some(c=>!c.id))l.warning='Abendbesetzung unvollständig – bitte Einsatzplanung prüfen.';}
  const rows=live.rows.map(r=>{
+  let journey=journeys.get(r.person.id);
+  if(r.person.role==='apprentice'&&current>=540&&prior?.minute>=420){
+   const former=prior.rows?.find(x=>x.person.id===r.person.id);
+   if(former){journey=null;if(former.personnelRoute)r={...r,personnelRoute:former.personnelRoute};}
+  }
+  if(journey)r={...r,personnelRoute:journey.segments};
   const evening=eveningCrew.find(c=>c.id===r.person.id);
   if(evening){const l=lifts.find(x=>x.name===evening.lift);return {...r,team:evening.team,station:evening.station,kind:'evening',label:'Abenddienst',detail:l.label+(current>=1020?' · Überstunden':''),assignmentLabel:l.name+' · '+evening.station,until:evening.until};}
-  const active=lifts.find(l=>l.phase==='staffRide'&&l.riders.some(x=>x.id===r.person.id));
-  if(active&&['preparation','station','check'].includes(r.kind))return {...r,kind:'staffRide',label:'Personalfahrt läuft',detail:'Unterwegs zur zugeteilten Station.',assignmentLabel:active.name+' · Personalfahrt',until:active.step?.end};
-  const relevant=lifts.filter(l=>l.team===r.team&&(r.team!=='kaiser'||(r.station==='Bergstation'?l.name==='Kaisersteinbahn II':l.name==='Kaisersteinbahn I')));
-  const travel=relevant.find(l=>!l.profile.staffRide&&current>=420&&current<420+l.profile.travelMinutes&&r.station==='Bergstation'&&['preparation','loading','ready'].includes(l.phase));
-  if(travel&&['preparation','station','check'].includes(r.kind))return {...r,kind:'travel',label:travel.profile.transport==='ski'?'Mit Ski unterwegs':travel.profile.transport==='skidoo'?'Mit Skidoo unterwegs':'Mit Skidoo / Ski unterwegs',detail:'Anfahrt zur Bergstation.',until:420+travel.profile.travelMinutes};
+  // The regular shift is nominally until 17:00. Active station crew stays for the
+  // actual planned closing phases, without extending everyone else's shift.
+  if(current>=1020&&r.person.status==='duty'){
+   const assigned=regularCrew.find(x=>x.id===r.person.id);
+   const activeLift=assigned&&assignedLifts(lifts,assigned).find(l=>closingPhases.has(l.phase)&&current<l.finish);
+   if(activeLift&&!activeLift.evening)return {...r,team:assigned.team,station:assigned.station,kind:activeLift.phase==='operation'?'station':activeLift.phase,label:activeLift.phase==='operation'?'Stationsdienst':activeLift.label,detail:'Nach Tagesablauf an der Anlage eingeteilt · Überstunden',assignmentLabel:activeLift.name+' · '+assigned.station,until:activeLift.step?.end||activeLift.finish};
+  }
+  const relevant=assignedLifts(lifts,r);
+  const active=journey?.segments.find(seg=>seg.start<=current&&current<seg.end);
+  const next=journey?.segments.find(seg=>seg.start>current);
+  const arrival=journey?.segments.at(-1)?.end;
+  const canTravel=['preparation','station','check','training','reserve'].includes(r.kind);
+  if(journey&&canTravel&&current>=420&&current<arrival){
+   const dest=lifts.find(l=>l.name===journey.destination),failed=dest?.accessBlocked||journey.segments.filter(seg=>seg.kind==='staffRide'&&seg.start<=current).some(seg=>{const l=lifts.find(x=>x.name===seg.lift);return !l||['weather','weatherHome','fault','off','check'].includes(l.phase);});
+   if(failed)return {...r,kind:'check',label:'Personalzufahrt prüfen',detail:'Geplanter Personalweg derzeit nicht bestätigt.',assignmentLabel:journey.destination+' · '+journey.station};
+   if(active?.kind==='staffRide'){
+    const l=lifts.find(x=>x.name===active.lift);
+    if(l?.phase==='staffRide')return {...r,kind:'staffRide',label:'Personalfahrt läuft',detail:'Weiter zur '+journey.station+' der '+journey.destination+'.',assignmentLabel:active.lift+' · Personalfahrt',until:active.end,personnelRoute:journey.segments};
+   }
+   if(active?.kind==='travel')return {...r,kind:'travel',label:active.transport==='ski'?'Mit Ski unterwegs':active.transport==='skidoo'?'Mit Skidoo unterwegs':'Mit Skidoo / Ski unterwegs',detail:active.lift===journey.destination?'Anfahrt zur '+journey.station+' der '+journey.destination+'.':'Weiterfahrt zur '+active.lift+' für die nächste Personalfahrt.',assignmentLabel:active.lift+' · Anfahrt',until:active.end,personnelRoute:journey.segments};
+   if(next?.kind==='staffRide')return {...r,kind:'preparation',label:'Wartet auf Personalfahrt',detail:'Geplante Auffahrt mit '+next.lift+' um '+time(next.start)+' Uhr.',assignmentLabel:next.lift+' · Personalzufahrt',until:next.start,personnelRoute:journey.segments};
+  }
+  if(r.kind==='training'&&r.training?.kind==='station'){
+   const trainingLift=lifts.find(l=>l.name===r.training.lift);
+   if(trainingLift&&['loading','garage','clearing','shutdown'].includes(trainingLift.phase))return {...r,detail:r.detail+' · '+trainingLift.label,until:trainingLift.step?.end};
+   if(trainingLift&&['garaged','finished'].includes(trainingLift.phase)&&current>=trainingLift.finish)return {...r,kind:'off',label:'Dienstende',detail:'Ausbildungstag beendet – Anlage in Nachtstellung.',station:'',assignmentLabel:''};
+  }
   const activity=relevant.find(l=>['loading','garage','clearing','shutdown'].includes(l.phase));
   if(activity&&['preparation','wrapup','station','check'].includes(r.kind))return {...r,kind:activity.phase,label:activity.label,detail:'Nach Tagesablauf an der Anlage eingeteilt.',assignmentLabel:activity.name+' · '+(r.station||'Stationsdienst'),until:activity.step?.end};
   if(r.station&&relevant.length&&relevant.every(l=>['garaged','finished'].includes(l.phase))&&['wrapup','station','check'].includes(r.kind)&&current>=Math.max(...relevant.map(l=>l.finish)))return {...r,kind:'off',label:'Dienstende',detail:'Anlage in Nachtstellung. Für heute Feierabend.',station:'',assignmentLabel:''};
@@ -147,7 +272,7 @@ function build(model,now,items=[],report=null,settings={},previous=null){
  logOnce('nachtstellung',current>=840&&completed&&lifts.some(l=>l.seenOpen),'Betriebsleitung','Alle Anlagen sind in Nachtstellung oder heute außer Betrieb.');
  const onDuty=rows.some(r=>!['off','free','home','sick','vacation'].includes(r.kind));
  logOnce('dienstende',current>=840&&!onDuty&&prior?.rows?.some(r=>!['off','free','home','sick','vacation'].includes(r.kind)),'Personal','Die Seilbahnmannschaft hat Dienstende. Einen schönen Feierabend!');
- return {version:2,day,minute:current,lifts,rows,eveningStaff:eveningCrew,logEvents};
+ return {version:6,day,minute:current,lifts,rows,regularCrew,eveningStaff:eveningCrew,logEvents};
 }
-g.OperationsLifecycle={phaseLabels,defaultProfile,profile,setProfile,schedule,build,time};
+g.OperationsLifecycle={phaseLabels,defaultProfile,minimumMinutes,routeGateway,accessPlan,profile,setProfile,schedule,build,time};
 })(typeof window==='undefined'?globalThis:window);

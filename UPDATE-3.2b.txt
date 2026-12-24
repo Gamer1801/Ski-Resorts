@@ -1,0 +1,31 @@
+Kaiserstein 3.2b – Vorplanung, mobile Anlagenliste, Supabase-Diagnose
+
+Installation (ab 3.1j):
+1. admin.html und die enthaltenen css/ und js/-Dateien im Repository ersetzen.
+   Es sind alle seit 3.1j geänderten Frontend-Dateien enthalten.
+2. Den vollständigen Ordner supabase/functions/operations ersetzen und die
+   Edge Function operations mit der bisherigen Konfiguration erneut deployen.
+   Beispiel in einem bereits verbundenen lokalen Supabase-Projekt:
+   supabase functions deploy operations
+   Keine Secrets, Cron-Einstellungen, RLS-Regeln oder JWT-Einstellungen ändern.
+3. Website bereitstellen und den Adminbereich neu laden.
+
+Keine neue SQL-Migration für 3.2b. Voraussetzung sind die bisherigen Datenbank-
+Updates bis einschließlich 3.1h (Funkbuch). Alle bestehenden Daten bleiben erhalten.
+
+Änderungen:
+- Anlagenname und Symbol bleiben zusammen; auf Handy eigene volle Zeile.
+- Wochenplanung mobil mit Tagesauswahl und lesbaren Anlagenzeilen.
+- Vorplanung zeigt einen konkreten Hinweis bei gemischten Modulversionen oder
+  Darstellungsfehlern statt einer leeren Seite. Ungespeicherte Entwürfe können
+  gezielt verworfen werden; gespeicherte Pläne bleiben erhalten.
+- Cache-Version 3.2b für sämtliche betroffenen Module.
+- operations protokolliert bei einem 500 den Verarbeitungsschritt und die
+  Fehlermeldung. Statuscode des Wetterdiensts wird angegeben. Auch Fehler beim
+  Freigeben der Bewertungssperre werden separat protokolliert.
+
+Prüfung: 47 lokale Node-Testskripte erfolgreich, darunter simulierte vollständige
+Edge-Function-Aufrufe für manuelle und automatische Bewertung sowie HTTP 503.
+Keine Veränderung der öffentlichen Oberfläche. Die konkrete Ursache des einzelnen
+HTTP 500 am 24.12.2026 11:07 ist ohne eigentliche Fehlermeldung nicht gesichert.
+Es wurde keine echte Supabase-Instanz aufgerufen oder verändert.

@@ -5,27 +5,97 @@ const norm=x=>String(x||'').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
 const aliases={weltcup:['weltcup','weltcuplift'],uebung:['übungshang','übungshanglift']};
 const itemFor=(items,name,type='lift',alias=[])=>{const list=items.filter(x=>x.type===type&&[norm(name),...alias].includes(norm(x.name)));return list.length===1?list[0]:null};
 const weatherRE=/wetter|wind|sturm|gewitter|sicht|vereis|schnee/i;
-const businessRE=/geringe nachfrage|betriebliche gründe|betriebliche abhängigkeit|nebensaison|kein bedarf|betriebsbedingt/i;
+const businessRE=/geringe nachfrage|betriebliche gründe|betriebliche abhängigkeit|betriebliche vorplanung|nebensaison|kein bedarf|betriebsbedingt/i;
 const localDay=t=>Number.isFinite(Date.parse(t))?new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Vienna'}).format(new Date(t)):'';
 // A dated plan is a staffing assumption only. Never copy a public nightly closure automatically.
 const planningModes={full:'Vollbetrieb (Annahme)',closed:'Betrieblich geschlossen',weather:'Wetterbereitschaft'};
 function planningUnits(items=[]){
  return P().teams.filter(t=>!t.planned&&!t.support).flatMap(t=>t.units.map(name=>({team:t.id,name,area:A().area(t.id),item:itemFor(items,name,'lift',aliases[t.id]||[])})).concat(t.id==='uebung'?[{team:t.id,name:'Förderband St. Jakob',area:A().area(t.id),item:itemFor(items,'Übungshang St. Jakob','offer',['förderbandübungshangstjakob','förderbandstjakob'])}]:[]));
 }
-function plannedUnits(model,day){
- const raw=model.staffingPreplans?.[day]||{};
- return Object.fromEntries(planningUnits().filter(u=>['closed','weather'].includes(raw[u.name])).map(u=>[u.name,raw[u.name]]));
+// A recurring season rule is the baseline; explicit dates override it.
+const seasonPatterns={daily:'Täglich',weekend:'Nur Wochenende',holiday:'Wochenende und Ferien',demand:'Bei hoher Nachfrage'};
+const dateWeekday=day=>new Date(day+'T12:00:00Z').getUTCDay();
+function seasonFor(settings,day){return (settings?.seasons||[]).find(x=>x.type==='winter'&&x.start<=day&&day<=x.end)||null;}
+function baseMode(model,day,name,settings={}){
+ const season=seasonFor(settings,day);if(!season)return settings.seasons?.some(s=>s.type==='winter')?'closed':'full';
+ const r=model.staffingSeasons?.[season.start]?.[name];if(!r)return 'full';
+ if(day<r.start||day>r.end)return 'closed';
+ const weekend=[0,6].includes(dateWeekday(day)),main=(season.periods||[]).some(p=>p.type==='main'&&p.start<=day&&day<=p.end);
+ const demand=g.OperationsDemand?.resolve({...settings,main},day)||{holiday:false,demand:settings.demand||'normal'};
+ if(r.pattern==='weekend'&&!weekend||r.pattern==='holiday'&&!weekend&&!demand.holiday||r.pattern==='demand'&&!['high','veryhigh'].includes(demand.demand))return 'closed';
+ return 'full';
 }
-function setPreplan(model,day,changes,today=day){
+function planMode(model,day,name,settings={}){
+ if(settings.seasons?.some(s=>s.type==='winter')&&!seasonFor(settings,day))return 'closed';
+ const v=model?.staffingPreplans?.[day]?.[name];
+ return Object.hasOwn(planningModes,v)?v:baseMode(model||{},day,name,settings);
+}
+function plannedUnits(model,day,settings={}){
+ return Object.fromEntries(planningUnits().map(u=>[u.name,planMode(model,day,u.name,settings)]).filter(([,v])=>v!=='full'));
+}
+function setPreplan(model,day,changes,today=day,settings={},keepFull=false){
  if(!model||!P().dayOK(day)||!P().dayOK(today)||day<today||!changes||typeof changes!=='object'||Array.isArray(changes))throw Error('Bitte gültiges aktuelles oder zukünftiges Planungsdatum auswählen.');
- const allowed=new Set(planningUnits().map(u=>u.name)),chosen=plannedUnits(model,day);
+ const allowed=new Set(planningUnits().map(u=>u.name)),chosen={...(model.staffingPreplans?.[day]||{})};
  for(const [name,mode] of Object.entries(changes)){
-  if(!allowed.has(name)||!Object.hasOwn(planningModes,mode))throw Error('Ungültige Anlage oder Planungsart.');
-  if(mode==='full')delete chosen[name];else chosen[name]=mode;
+  if(!allowed.has(name)||!(mode==='inherit'||Object.hasOwn(planningModes,mode)))throw Error('Ungültige Anlage oder Planungsart.');
+  const season=seasonFor(settings,day),hasRule=!!season&&!!model.staffingSeasons?.[season.start]?.[name];
+  if(mode==='inherit'||(mode==='full'&&!keepFull&&!hasRule&&baseMode(model,day,name,settings)==='full'))delete chosen[name];else chosen[name]=mode;
  }
  const next=JSON.parse(JSON.stringify(model));next.staffingPreplans??={};
  if(Object.keys(chosen).length)next.staffingPreplans[day]=chosen;else delete next.staffingPreplans[day];
  return next;
+}
+function setSeasonPlan(model,seasonStart,names,rule,settings){
+ const season=(settings.seasons||[]).find(s=>s.type==='winter'&&s.start===seasonStart);
+ if(!season||!Array.isArray(names)||!names.length||names.some(n=>!planningUnits().some(u=>u.name===n)))throw Error('Bitte Wintersaison und Anlagen auswählen.');
+ if(rule&&(!P().dayOK(rule.start)||!P().dayOK(rule.end)||rule.start>rule.end||rule.start<season.start||rule.end>season.end||!Object.hasOwn(seasonPatterns,rule.pattern)))throw Error('Der Betriebszeitraum muss innerhalb der ausgewählten Wintersaison liegen.');
+ const next=JSON.parse(JSON.stringify(model));next.staffingSeasons??={};next.staffingSeasons[seasonStart]??={};
+ for(const name of names){if(rule)next.staffingSeasons[seasonStart][name]={start:rule.start,end:rule.end,pattern:rule.pattern};else delete next.staffingSeasons[seasonStart][name];}
+ if(!Object.keys(next.staffingSeasons[seasonStart]).length)delete next.staffingSeasons[seasonStart];
+ return next;
+}
+// Only explicit planning closures constrain regular operation, never authorize opening.
+function operationalClosure(settings,day,name){
+ const m=settings?.personnel;if(!m?.staffingPlanIntegrated||!P().dayOK(day))return false;
+ const unit=planningUnits().find(u=>norm(u.name)===norm(name)||u.name==='Übungshanglift'&&norm(name)==='übungshang'||u.name==='Förderband St. Jakob'&&norm(name)==='übungshangstjakob');
+ return !!unit&&planMode(m,day,unit.name,settings)==='closed';
+}
+// Forecasts are advisory; do not write weather into a permanent plan or infer a future opening.
+function weatherRisk(unit,day,now,report,settings){
+ if(day===now.day&&settings.extreme===true)return 'Manuelle Extremwetterlage – Personal vorhalten, Öffnung nicht freigegeben.';
+ const w=report?.weather;if(!w||!P().dayOK(day))return null;
+ const issued=localDay(w.at||report?.evaluatedAt);
+ if(!issued||issued>now.day||Date.parse(now.day)-Date.parse(issued)>86400000||day<now.day)return null;
+ const rules=g.OperationsRules;if(!rules)return null;
+ const key=unit.name==='Übungshanglift'?'Übungshang':unit.name;
+ const known=Object.hasOwn(rules.lifts,key);
+ const hours=rules.effectiveHours(unit.item||{type:'lift',name:unit.name},{day,hour:9,minute:0},settings);
+ const series=(w.planningSeries||w.series||[]).filter(x=>typeof x.t==='string'&&x.t.startsWith(day+'T')&&[x.g,x.direction,x.code].every(Number.isFinite));
+ const slots=series.filter(x=>{const t=Number(x.t.slice(11,13))*60+Number(x.t.slice(14,16));return t>=hours.start&&t<hours.end&&(day!==now.day||t>=now.minute-60);});
+ if(day===now.day&&now.minute<hours.end&&[w.gust,w.direction,w.code].every(Number.isFinite)&&now.minute>=hours.start)slots.push({g:w.gust,direction:w.direction,code:w.code});
+ if(!slots.length)return null;
+ const bad=slots.filter(x=>x.g>=120||x.code>=95||(known&&rules.wind(key,{gust:x.g,direction:x.direction},settings).bad));
+ if(!bad.length)return null;
+ return 'Wetterprognose: '+bad.length+' kritische Prognosewerte im Betriebszeitraum (Wind / Gewitter). Personal vorhalten, laufend neu bewerten.';
+}
+// Use the SAME dependency/demand evaluation as the daily operation, with
+// weather neutral and the last known snow state. Advisory for staffing only.
+function forecastDisposition(model,day,now,items,report,settings){
+ const rules=g.OperationsRules,w=report?.weather;
+ if(!model.staffingPlanIntegrated||!rules||!w||!items.length)return new Map();
+ const issued=localDay(w.at||report?.evaluatedAt);
+ if(!issued||issued>now.day||Date.parse(now.day)-Date.parse(issued)>86400000)return new Map();
+ const season=seasonFor(settings,day);
+ if(settings.seasons?.length&&!season)return new Map();
+ const main=season?(season.periods||[]).some(p=>p.type==='main'&&p.start<=day&&day<=p.end):settings.main;
+ const demand=g.OperationsDemand?.resolve({...settings,main},day)||{demand:settings.demand,weekend:[0,6].includes(dateWeekday(day))};
+ const cfg={...settings,personnel:model,main,...demand,extreme:false,_temporaryPass:true};
+ const frame=rules.dayHours(cfg,day),at=Math.max(510,frame?.start??0);
+ if(at>=(frame?.end??990))return new Map();
+ const testItems=items.map(x=>['lift','piste','hut','offer'].includes(x.type)&&!x.technical_fault&&!cfg.locks?.[x.id]?{...x,status:'open'}:x);
+ const forecast=rules.evaluate(testItems,{...w,day,hour:Math.floor(at/60),minute:at%60,gust:0,nextGust:0,direction:0,code:0,visibility:30000,series:[]},cfg);
+ const reason=r=>r.ruleReason||r.reason;
+ return new Map(forecast.filter(r=>r.to==='closed'&&/Geringe Nachfrage|Betriebliche Abhängigkeit|Betriebliche Vorplanung|Zugang \/ Abhängigkeit/.test(reason(r))).map(r=>[r.id,'Voraussichtliche Reserve: '+reason(r)+' (Betriebsplanung und letzte bekannte Schneelage; keine Bestätigung der tatsächlichen Schließung).']));
 }
 function forecastState(mode){
  if(mode==='closed')return {kind:'released',reason:'Vorplanung: betriebliche Schließung – Personal als Reserve verfügbar'};
@@ -46,10 +116,10 @@ function unitState(item,now,report,settings,{manual=false,planned='full'}={}){
  const hours=g.OperationsRules?.effectiveHours(item,context,settings)||{start:540,end:990};
  const localMinute=t=>{const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Vienna',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(t));return Number(parts.find(p=>p.type==='hour').value)*60+Number(parts.find(p=>p.type==='minute').value);};
  const observedFromStart=obs.some(o=>localMinute(o.at)<=hours.start+15);
- let wind=false;
+ let wind=settings.extreme===true||!!(fresh&&report?.weather&&(report.weather.gust>=120||report.weather.code>=95));
  if(fresh&&report?.weather&&g.OperationsRules&&Object.hasOwn(g.OperationsRules.lifts,item.name)&&Number.isFinite(report.weather.gust)){
   const w=g.OperationsRules.wind(item.name,report.weather,settings);
-  wind=w.bad||report.weather.code>=95||settings.extreme===true;
+  wind=wind||w.bad||report.weather.code>=95||settings.extreme===true;
  }
  if(!item.technical_fault&&(weatherRE.test(reason)||wind)){
   if(now.minute>=840&&haveObservation&&observedFromStart&&!opened&&fresh&&['closed','preparing'].includes(item.status))return {kind:'home',reason:'Wetterbedingt bis 14:00 ohne Öffnung – Dienstende'};
@@ -68,10 +138,11 @@ function unitState(item,now,report,settings,{manual=false,planned='full'}={}){
 const staffed=s=>!['released','home'].includes(s.kind);
 function deployment(model,day,now,items=[],report=null,settings={},{forecast=false}={}){
  const live=!forecast&&day===now.day&&now.minute>=420&&now.minute<1020;
- const saved=plannedUnits(model,day);
+ const saved=plannedUnits(model,day,settings);
+ const planning=planningUnits(items),disposition=live?new Map():forecastDisposition(model,day,now,items,report,settings);
  const units=[],requirements=[],excluded=[],restricted=[];
  for(const t of P().teams.filter(t=>!t.planned&&!t.support)){
-  const add=(name,item,manual=false)=>{const planned=saved[name]||'full',s=live?unitState(item,now,report,settings,{manual,planned}):forecastState(planned);units.push({team:t.id,name,planned,...s});return s};
+  const add=(name,item,manual=false)=>{const planned=saved[name]||'full',risk=planned==='closed'?null:weatherRisk(planning.find(u=>u.name===name)||{name,item},day,now,report,settings);let state=live?unitState(item,now,report,settings,{manual,planned}):forecastState(planned);if(!live&&planned==='full'&&risk)state={kind:'weather',reason:risk};else if(!live&&planned==='full'&&disposition.has(item?.id)&&!['weltcup','kaiserfels'].includes(t.id))state={kind:'released',reason:disposition.get(item.id)};units.push({team:t.id,name,planned,weatherRisk:risk,...state});return state};
   const slot=(station,count,drive=false)=>{for(let i=0;i<count;i++)requirements.push({team:t.id,station,drive:drive&&i===0,ordinal:i})};
   let states=[];
   if(t.id==='kaiser'){
@@ -160,7 +231,55 @@ function slotUnits(slot,units){
  if(slot.team==='uebung')return own.filter(u=>slot.station.includes('Förderband')?u.name==='Förderband St. Jakob':u.name==='Übungshanglift');
  return own;
 }
-function livePersonnel(model,now,items=[],report=null,settings={}){
+// A trainee never fills a required station slot. Find an actual, duty-rostered
+// station supervisor (or their qualified relief), preferably in the same area.
+const trainingPriority=['kaiser','jaeger','wetter','dorf','spitz','steinkopf','kaiserfels','weltcup','steinalm','kaiserboden','mulde','hochkopf','scharten','uebung'];
+function trainingAssignments(people,plan,pauses,helpers,lunchBy,known,context,settings,now,previousRows=[]){
+ const result=new Map(),loads=new Map(),isNow=x=>Number.isInteger(x?.start)&&x.start<=now.minute&&now.minute<x.end;
+ const byId=new Map(people.map(p=>[p.id,p]));
+ const active=person=>person&&byId.get(person.id)?.status==='duty'&&P().canLiftWork(person)&&!isNow(lunchBy.get(person.id));
+ const candidates=[];
+ for(const slot of plan.slots){
+  if(!slot.person||slot.recalled)continue;
+  const meal=lunchBy.get(slot.person.id),relieving=helpers.get(slot.person.id)?.some(isNow);
+  let supervisor=slot.person;
+  if(isNow(meal)&&meal.relief)supervisor=meal.relief;
+  else if(relieving){
+   const replacement=pauses.find(p=>p.swap&&p.relief?.id===slot.person.id&&isNow(p));
+   supervisor=replacement?.swap?.relief||null;
+  }
+  if(!active(supervisor))continue;
+  if(slot.drive&&supervisor.role!=='machinist')continue;
+  const available=slotUnits(slot,plan.units).map(u=>{
+   const item=known.find(k=>k.name===u.name)?.item;
+   if(!item||item.type!=='lift'||item.technical_fault||u.planned==='closed'&&u.kind!=='open'||['weather','home','released'].includes(u.kind))return null;
+   const h=g.OperationsRules?.effectiveHours(item,context,settings)||{start:540,end:990};
+   // During normal closing retain a previously assigned trainee with their crew.
+   // Do not move a new trainee to an already closed lift.
+   if(now.minute>=h.end)return h.end>h.start&&(u.kind==='open'||/Schließungsgrund nicht eindeutig/.test(u.reason||''))?{u,closingOnly:true}:null;
+   if(u.kind==='open')return {u,closingOnly:false};
+   // Normal early-morning public closure does not preclude supervised preparation;
+   // manually operated special lifts need an actual opening/preparation indication.
+   return now.minute<h.start&&u.kind==='unknown'&&/Vor regulärem Betriebsbeginn/.test(u.reason||'')&&
+    (item.status==='preparing'||(item.status==='closed'&&!['Weltcup','Kaiserfelsbahn'].includes(u.name)))?{u,closingOnly:false}:null;
+  }).filter(Boolean);
+  for(const entry of available)candidates.push({team:slot.team,lift:entry.u.name,station:slot.station,supervisorId:supervisor.id,supervisorName:supervisor.name,role:supervisor.role,kind:'station',closingOnly:entry.closingOnly});
+ }
+ const theory=plan.reserves.filter(p=>p.team==='zentrale'&&p.role==='machinist'&&active(p)&&!helpers.get(p.id)?.some(isNow))
+  .map(p=>({team:'zentrale',lift:'Talzentrale',station:'Ausbildung',supervisorId:p.id,supervisorName:p.name,role:p.role,kind:'theory'}));
+ const previous=new Map(previousRows.filter(r=>r.training).map(r=>[r.person.id,r.training]));
+ for(const person of people.filter(p=>p.role==='apprentice'&&p.status==='duty').sort((a,b)=>a.id.localeCompare(b.id))){
+  const home=person.assignedTeam,prior=previous.get(person.id);
+  const local=candidates.filter(c=>A().area(c.team)===A().area(home)&&(loads.get(c.supervisorId)||0)<2&&(!c.closingOnly||prior?.team===c.team&&prior?.lift===c.lift));
+  const priority=c=>{const n=trainingPriority.indexOf(c.team);return n<0?99:n;};
+  const rank=c=>prior?.kind==='station'&&c.team===prior.team&&c.station===prior.station?0:prior?.kind==='station'&&c.team===prior.team?1:c.team===home?2:3;
+  const best=local.sort((a,b)=>rank(a)-rank(b)||(loads.get(a.supervisorId)||0)-(loads.get(b.supervisorId)||0)||priority(a)-priority(b)||Number(b.role==='machinist')-Number(a.role==='machinist')||a.supervisorId.localeCompare(b.supervisorId))[0]||
+   theory.filter(c=>(loads.get(c.supervisorId)||0)<2).sort((a,b)=>(loads.get(a.supervisorId)||0)-(loads.get(b.supervisorId)||0)||a.supervisorId.localeCompare(b.supervisorId))[0];
+  if(best){loads.set(best.supervisorId,(loads.get(best.supervisorId)||0)+1);result.set(person.id,{...best,reassigned:best.team!==home});}
+ }
+ return result;
+}
+function livePersonnel(model,now,items=[],report=null,settings={},previousRows=[]){
  if(!P().dayOK(now?.day)||!Number.isInteger(now.minute)||now.minute<0||now.minute>=1440)throw Error('Ungültiger Live-Zeitpunkt.');
  const {day,minute}=now,plan=deployment(model,day,now,items,report,settings),inShift=plan.live;
  const pauses=inShift?lunch(model,day,plan):[],lunchBy=new Map(pauses.map(r=>[r.person.id,r])),slotsBy=new Map(plan.slots.filter(s=>s.person).map(s=>[s.person.id,s]));
@@ -173,9 +292,12 @@ function livePersonnel(model,now,items=[],report=null,settings={}){
  const context={...report?.weather,day,hour:Math.floor(minute/60),minute:minute%60};
  const known=planningUnits(items);
  const isNow=x=>Number.isInteger(x?.start)&&x.start<=minute&&minute<x.end;
- const rows=P().rows(model,day,{getStatus:(m,e,d)=>A().status(m,e,d,now)}).map(person=>{
+ const people=P().rows(model,day,{getStatus:(m,e,d)=>A().status(m,e,d,now)});
+ const training=inShift?trainingAssignments(people,plan,pauses,helpers,lunchBy,known,context,settings,now,previousRows):new Map();
+ const rows=people.map(person=>{
   const original=person.assignedTeam||(person.role==='leader'?'leader':person.department),slot=slotsBy.get(person.id),meal=lunchBy.get(person.id),reliefs=helpers.get(person.id)||[],activeRelief=reliefs.find(isNow);
-  const base={person,homeTeam:original,team:slot?.team||original,station:slot?.station||'',detail:'',events:[],kind:'other',mealUncovered:minute<840&&!!meal?.uncovered};
+  const apprenticeTraining=training.get(person.id);
+  const base={person,homeTeam:original,team:apprenticeTraining?.team||slot?.team||original,station:apprenticeTraining?.station||slot?.station||'',detail:'',events:[],kind:'other',mealUncovered:minute<840&&!!meal?.uncovered,...(apprenticeTraining?{training:apprenticeTraining}:{})};
   const done=(kind,detail,more={})=>({...base,kind,label:liveLabels[kind],detail,...more});
   const noLocation=(kind,detail)=>done(kind,detail,{team:original,station:'',events:[],mealUncovered:false});
   const recalled=inShift&&slot?.recalled;
@@ -194,10 +316,14 @@ function livePersonnel(model,now,items=[],report=null,settings={}){
   if(isNow(meal))return done('pause',meal.away?'Geplante Pause abseits der Station':meal.station==='Reserve'||meal.nonStation?'Geplantes Pausenfenster':'Geplantes Pausenfenster an der Station',{until:meal.end,...(meal.away?{station:'',assignmentLabel:'Pause abseits Station · Ort nicht erfasst'}:{})});
   if(person.role==='leader')return done('leader','Zuständig für '+(person.units||[]).join(' · '),{team:'leader',station:''});
   if(person.role==='apprentice'){
+   if(apprenticeTraining){
+    const t=apprenticeTraining,why=t.reassigned?(t.kind==='theory'?'Heute keine geeignete Ausbildungsstation im Gebiet verfügbar. ':'Vorübergehender Ausbildungswechsel von '+teamName(original)+'. '):'';
+    return done('training',why+'Betreuung: '+t.supervisorName+' · keine selbstständige Stationsbesetzung.',{assignmentLabel:t.lift+' · '+t.station+' · '+(t.kind==='theory'?'Theorieausbildung':'Ausbildung')});
+   }
    const states=plan.units.filter(u=>u.team===original);
-   if(states.length&&states.every(u=>['released','home'].includes(u.kind)))return done('check','Ausbildungsanlage geschlossen – beaufsichtigte Neuzuteilung erforderlich.',{station:''});
-   if(states.some(u=>u.kind==='weather')&&!states.some(u=>u.kind==='open'))return done('weather','Ausbildungsteam in Wetterbereitschaft; Einsatz nur unter Aufsicht.',{station:''});
-   return done('training','Ausbildung an zugeteilter Anlage, keine selbstständige Stationsbesetzung.',{station:''});
+   if(states.length&&states.every(u=>u.kind==='home'))return noLocation('home','Wetterbedingtes Dienstende – keine betreute Alternative verfügbar.');
+   if(states.some(u=>u.kind==='weather')&&!states.some(u=>u.kind==='open'))return done('weather','Ausbildungsteam in Wetterbereitschaft – keine betreute Alternativstation verfügbar.',{station:''});
+   return done('check','Keine geeignete Station mit verfügbarer Betreuung – Ausbildungseinsatz bitte prüfen, kein Alleindienst.',{station:''});
   }
   if(slot){
    const states=slotUnits(slot,plan.units).filter(u=>!['released','home'].includes(u.kind)),weather=states.some(u=>u.kind==='weather'),opening=states.some(u=>u.kind==='open');
@@ -216,5 +342,5 @@ function livePersonnel(model,now,items=[],report=null,settings={}){
  });
  return {rows,plan,now};
 }
-g.OperationsStaffing={unitState,deployment,requestAway,setLunchRequest,lunch,planningModes,planningUnits,plannedUnits,setPreplan,livePersonnel,liveLabels};
+g.OperationsStaffing={unitState,deployment,requestAway,setLunchRequest,lunch,planningModes,planningUnits,plannedUnits,planMode,baseMode,setPreplan,seasonPatterns,setSeasonPlan,operationalClosure,weatherRisk,forecastDisposition,livePersonnel,liveLabels};
 })(globalThis);

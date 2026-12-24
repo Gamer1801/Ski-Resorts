@@ -1,0 +1,24 @@
+KAISERSTEIN – 2.6-test4 · Abendplanung
+Kleines Ergänzungsupdate auf Basis von 2.6-test3, keine Änderungen an der öffentlichen Oberfläche.
+
+INSTALLATION
+1. Bestehende Website und Edge Function sichern; das ZIP in das bestehende Repository entpacken und die gleichnamigen Dateien ersetzen. Es handelt sich bewusst nur um geänderte Dateien, nicht um eine komplette Website. js/config.js und alle Daten bleiben erhalten.
+2. Den vollständigen vorhandenen Ordner supabase/functions/operations (inklusive der zwei aktualisierten JS-Dateien) wie bisher in Supabase deployen, nicht ausschließlich index.ts.
+3. Kein neues SQL notwendig, sofern das Update supabase/update-2.6-evening.sql aus Version 2.6 bereits installiert wurde. Alte Migrationen nicht erneut ausführen.
+4. Adminseite neu laden (Cache-Busting für die geänderten Dateien ist enthalten). Zunächst in einer Testumgebung prüfen. Die bestehende Freigabe und die Einstellungen der Betriebsautomatik nicht ungeprüft verändern.
+
+HEILIGABEND, 24.12.2026
+Betriebszentrale > Planung & Einstellungen > Abendbetrieb.
+Datum 24.12.2026 auswählen (am 23.12. mit „Morgen“, am 24.12. mit „Heute“).
+Nur bei Nachtrodeln „Abgesagt – betriebliche Gründe“ oder „Abgesagt – Wetter“ wählen.
+„Sondertermin speichern“ anklicken. Die gespeicherten Sondertermine erscheinen darunter.
+Am Datum der Absage veröffentlicht die bestehende Betriebsautomatik bei der nächsten erfolgreichen Bewertung eine dringliche Meldung und entfernt den Nachtrodel-Marker.
+Dazu muss die 2.6-Edge-Function samt SQL-Migration eingerichtet und die Betriebsautomatik aktiv und serverseitig freigegeben sein. Der manuelle/deaktivierte Modus speichert nur den internen Termin. Neue Bewertungen können im Adminbereich ausgelöst werden. Nachtpause und Saisonbedingungen bleiben erhalten.
+Die öffentliche Meldung enthält keinen internen Anlass (z.B. Heiligabend), nur den ausgewählten Grund. Sie endet mit dem vorgesehenen Abendzeitfenster bei der nächsten erfolgreichen Bewertung.
+Die Absage selbst ändert keine Tagesstatusfelder. Andere Abendangebote folgen ihren eigenen Einstellungen; der nächste Tag folgt wieder den regulären Regeln, sofern kein weiterer Sondertermin hinterlegt ist.
+Zur Rücknahme das Datum erneut wählen und „Wochenplanung verwenden“ speichern. Gespeicherte Ausnahmen bleiben beim Ändern der regulären Einstellungen erhalten.
+
+PRÜFUNG
+27 bisherige Testdateien und 2 neue Testdateien (Sondertermine und Formularlogik) bestanden lokal mit Node.js.
+Die Frontend- und Edge-Logik wurden auf identisches Verhalten geprüft.
+Kein Live-Test gegen das produktive Supabase-Projekt und kein vollständiger visueller Browsertest möglich.

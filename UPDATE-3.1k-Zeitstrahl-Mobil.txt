@@ -1,0 +1,18 @@
+KAISERSTEIN – UPDATE 3.1k
+Voraussetzung: 3.1j.
+
+Fehlerbehebung: Der Tagesplan zeigte auf Bildschirmen bis 850 px nur
+Text an. Die Zeitleiste mit allen bisherigen farbigen Zeitbalken sowie
+die Bewertungsmarkierung sind nun auch dort sichtbar. Jede Zeile erhält
+eine kompakte, maximal fünfstufig beschriftete Stundenachse mit identischer
+Skalierung. Die Zeitleiste passt sich der verfügbaren Breite an.
+Die Desktop-Ansicht und Betriebsdaten bleiben unverändert.
+
+INSTALLATION
+Dateien aus der ZIP in das bestehende Projekt übernehmen, vorhandene
+Dateien ersetzen und die Seite neu laden. Keine Supabase-Änderungen.
+Die Versionsparameter für CSS und JS wurden erhöht.
+
+PRÜFUNG
+Sieben gezielte automatische Tests und JavaScript-Syntaxprüfung bestanden.
+Keine visuelle Prüfung am echten Handy oder produktiven System.

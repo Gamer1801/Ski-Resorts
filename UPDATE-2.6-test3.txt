@@ -1,0 +1,1 @@
+2.6-test3: Tagesbericht nutzt aktuelle Betriebshinweise statt historischer Snapshots. Website aktualisieren, operations-rules.js in Edge Function ersetzen und deployen. Kein SQL-Update. Live-Test offen.

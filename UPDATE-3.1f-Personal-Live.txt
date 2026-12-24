@@ -1,0 +1,50 @@
+KAISERSTEIN – UPDATE 3.1f: PERSONAL LIVE
+
+Installation:
+- Setzt Update 3.1e-Personalvorplanung voraus (bzw. 3.1d, da die
+  Vorplanungsdateien in diesem Paket enthalten sind).
+- Die Dateien in der bestehenden Ordnerstruktur übernehmen, committen,
+  Adminseite neu laden (Strg+F5).
+- Keine neue Supabase SQL-Migration, keine Edge Function, keine Neuanlage
+  von Mitarbeitern erforderlich.
+
+Betriebszentrale > Personal > Personal live
+- Übersicht aller aktiven Mitarbeiter, inklusive freier oder abwesender
+  Personen. Suche nach Name oder Personalnummer, Filter nach Abteilung,
+  Stamm-/Einsatzanlage und aktuellem Zustand.
+- Name anklicken: Qualifikation, Stammzuordnung, berechnete aktuelle
+  Tätigkeit, zugeteilte Anlage/Station, laufender oder nächster
+  Pausen- bzw. Ablöseblock mit Uhrzeit. Auch direkt per Klick auf Namen
+  in der Personalverwaltung erreichbar.
+- Status wird aus dem bestehenden Einsatz- und Abwesenheitsmodell
+  berechnet: Stationsdienst, Betriebsvorbereitung, Nachbereitung,
+  Mittagsablöse, Mittagspause (an der Station oder abseits), Reserve,
+  Wetterbereitschaft, wetterbedingtes Dienstende, Betriebsleitung,
+  Ausbildung, Urlaub, Krank, Frei und Notreserve-Vorschlag.
+- Bei einer Stationsablöse wird die ersetzte Person bzw. der Einsatzort
+  angezeigt. Nicht abgedeckte Pausenwünsche werden als offen markiert.
+- Betriebsleiter: Zuständigkeiten statt einer behaupteten Position.
+  Lehrlinge: Ausbildungsanlage und Hinweis, falls nach Schließung eine
+  betreute Neuzuteilung erforderlich ist. Noch keine automatische
+  Lehrlingsversetzung.
+- Im regulären Dienstfenster 07:00–17:00 wird die aktuelle Lage genutzt,
+  davor/danach wird der Grunddienstbeginn bzw. das Grunddienstende
+  angezeigt. Individuelle Abenddienste und genaue Beschickungs-/
+  Garagierungsphasen werden erst in späteren Schritten modelliert.
+- Admin-Ansicht aktualisiert sich im bestehenden Minutenintervall.
+  „Jetzt aktualisieren“ lädt den neuesten Personal-/Anlagenstand.
+- Kein Sensor, GPS-Tracking oder tatsächliche Arbeitszeit-/Pausenerfassung:
+  Die Anzeigen sind eine momentane Modellrechnung. Durch neue
+  Krankmeldungen und Betriebsänderungen kann sich die berechnete
+  Disposition verändern. Keine rückwirkenden Tätigkeitsnachweise.
+- Weitere Abteilungen sind in den Filtern vorbereitet. Detaillierte
+  Tätigkeiten werden dort erst mit eigener Einsatzlogik ergänzt.
+- Nur Admin-Bereich. Kein Eingriff in Mitarbeiterstamm, Monatsdienstplan,
+  öffentliche Status, Marker, Vorplanung oder Betriebsautomatik.
+
+Prüfung: 38 automatisierte Tests bestanden. Darunter alle 104 einzelnen
+Mitarbeiter, Start/Ende Grunddienst, Stationsdienst, zentrale Reserve,
+Mittagsablösungen, tatsächliche Pausenfenster als Modell, Krankmeldung,
+Wetterbereitschaft, wetterbedingtes Dienstende und UI-Suche/Detailfilter.
+Die echte Live-Adminseite/Supabase wurden in diesem Schritt nicht
+verändert oder im Browser getestet.

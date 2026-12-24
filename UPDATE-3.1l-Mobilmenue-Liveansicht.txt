@@ -1,0 +1,27 @@
+KAISERSTEIN – UPDATE 3.1l
+Voraussetzung: 3.1k.
+
+INSTALLATION
+ZIP im bestehenden Projekt entpacken und die vorhandenen Dateien ersetzen.
+Die neue Datei js/operations-view.js unbedingt mit übernehmen.
+Danach Adminbereich neu laden. Keine Supabase-Änderungen.
+
+ÄNDERUNGEN
+- Einheitliche einspaltige Untermenüs am Handy mit gleichmäßigen Tasten.
+- Hauptgruppen öffnen und schließen unabhängig vom Seitenwechsel.
+- Beim Wechsel eines Unterpunkts erscheint sofort der bisherige Datenstand;
+  benötigte aktuelle Daten werden anschließend abgerufen. Unabhängige
+  Supabase-Abfragen laufen parallel statt nacheinander.
+- Die Minutenabfrage und Supabase-Realtime bleiben aktiv. Menü und Uhr
+  werden dabei nicht neu aufgebaut; unveränderte Inhalte bleiben stehen.
+  Bei neuen Inhalten bleiben auf derselben Seite geöffnete und geschlossene
+  Detailbereiche, Tabellenpositionen und Seitenposition erhalten.
+- Aktive Formulare werden bei automatischen Aktualisierungen nicht ersetzt.
+  Änderungen und Datenabrufe bleiben gegen konkurrierende Schreibvorgänge
+  abgesichert. Ein Speichervorgang kann einen Seitenwechsel kurz verzögern.
+- Der Zeitstrahl aus 3.1k bleibt unverändert sichtbar.
+
+PRÜFUNG
+12 gezielte automatisierte Tests sowie JavaScript-Syntaxprüfung bestanden.
+Keine Live-Messung mit produktivem Supabase oder visuelle Prüfung am Handy.
+Öffentliche Seiten, Datenbankstruktur und Betriebsautomatik unverändert.

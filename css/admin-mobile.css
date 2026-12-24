@@ -1,0 +1,48 @@
+/* Admin only. Desktop screens and public pages keep the existing presentation. */
+.admin-phone-select{display:none}
+@media (max-width:850px){
+  .topbar{padding:10px 12px;gap:8px;align-items:flex-start}
+  .topbar .brand{font-size:.77rem;gap:7px;line-height:1.2}
+  .topbar .brand-logo{max-width:112px!important;max-height:35px!important}
+  .topbar .nav{width:100%;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.81rem}
+  .topbar .nav a,.topbar .nav button{min-height:44px;display:inline-flex;align-items:center;padding:7px 8px}
+  .topbar .theme-toggle{margin-left:auto;font-size:.78rem}
+  .container{width:calc(100% - 20px);margin:14px auto 30px}
+  .container>.hero{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+  .container>.hero h1{font-size:1.45rem;margin-bottom:0}
+  .container>.hero .sub{display:none}
+  .container>.hero .central-clock{margin:0;text-align:right}
+  .container>.hero .central-clock time{font-size:1.4rem}
+  body[data-admin-active="operations"] .container>.hero{display:none}
+  .admin-menu{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px;margin-bottom:10px}
+  .admin-menu .admin-tabs{display:none}
+  .admin-phone-select{display:block;margin:0;min-width:0}
+  .admin-phone-select span{display:block;margin:0 0 4px;font-weight:600;font-size:.75rem;color:var(--muted)}
+  #admin-page-select{min-height:46px;font-size:16px;font-weight:650}
+  #logout-btn{min-height:46px;align-items:center;font-size:.85rem;padding:10px 12px;white-space:nowrap}
+  .panel{padding:12px;border-radius:12px;min-width:0}
+  .panel h2{font-size:1.18rem;margin-bottom:10px}
+  .panel .hero{margin-bottom:10px;display:flex;flex-direction:column;align-items:stretch;gap:10px}
+  .form-grid,.grid{grid-template-columns:minmax(0,1fr);gap:10px}
+  .form-grid>div{min-width:0}
+  input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px;box-sizing:border-box;min-width:0;min-height:44px}
+  input[type=checkbox],input[type=radio]{width:20px;height:20px;vertical-align:middle;accent-color:var(--blue)}
+  button,.button{min-height:44px;align-items:center;white-space:normal;line-height:1.25}
+  .entry-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .entry-tabs button{min-height:44px;font-size:.85rem;padding:8px 6px}
+  #items-admin .item-row{display:grid;grid-template-columns:30px minmax(0,1fr);align-items:start;gap:6px 9px;padding:12px 0}
+  #items-admin .item-row>.actions{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:6px 0 0}
+  #items-admin select[data-quick-status]{grid-column:1/-1;grid-row:1;width:100%;max-width:none;min-height:46px;font-size:16px}
+  #items-admin .item-row b{overflow-wrap:anywhere}
+  #items-admin .actions button{font-size:.84rem;padding:8px 6px}
+  #items-admin .actions .quick-night{font-size:.83rem;white-space:normal;min-height:44px;padding:3px}
+  #notice-admin .item-row,#info-admin .item-row{display:block;overflow-wrap:anywhere}
+  #notice-admin .actions,#info-admin .actions{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}
+  #notice-admin .actions select{flex:1 1 100%;max-width:100%}
+  [data-admin-page="connections"] .item-row{display:block}
+  [data-admin-page="connections"] .quick-status{width:100%;font-size:16px}
+  #infra-admin .item-row{overflow-wrap:anywhere}
+  #login-panel input{height:48px}
+  #login-btn{width:100%}
+}
+@media(max-width:360px){.topbar .nav{gap:4px}.topbar .nav a,.topbar .nav button{padding:6px 4px;font-size:.75rem}#items-admin .item-row>.actions{grid-template-columns:minmax(0,1fr)}}

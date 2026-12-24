@@ -104,6 +104,36 @@ function change(dataset,value){for(const handler of handlers.change)handler({tar
  assert.ok(recent.indexOf('08:10')<recent.indexOf('07:50'));
  assert.match(context.renderRadioLog(),/Personalfahrt läuft/);assert.equal(allRadio.length,6);
  assert.match(context.renderPersonnelPreplan(),/op-symbol/);
+ const currentStaffing=context.window.OperationsStaffing;
+ context.window.OperationsStaffing={...currentStaffing,planMode:undefined};
+ assert.match(context.renderPersonnelPreplan(),/operations-staffing.js unvollständig/);
+ assert.match(context.renderPersonnelPreplan(),/view-reload/);
+ context.window.OperationsStaffing={...currentStaffing,planningUnits(){throw Error('Test-Fehler')}};
+ const broken=context.renderPersonnelPreplan();
+ assert.match(broken,/Test-Fehler/);assert.match(broken,/preplan-recover/);
+ context.window.OperationsStaffing={...currentStaffing,deployment(){throw Error('Tagesvorschau fehlgeschlagen')}};
+ assert.match(context.renderPersonnelPreplan(),/Personalvorschau gerade nicht verfügbar/);
+ assert.match(context.renderPersonnelPreplan(),/op-plan-mobile/);
+ click({preplanView:'season'});
+ assert.match(context.renderPersonnelPreplan(),/Voraussichtlich ab/);
+ assert.doesNotMatch(context.renderPersonnelPreplan(),/Tagesvorschau fehlgeschlagen/);
+ click({preplanView:'week'});
+ context.window.OperationsStaffing=currentStaffing;
+ assert.match(context.renderPersonnelPreplan(),/Betriebszeitraum|Vorplanung gespeichert/);
+ const currentLifecycle=context.window.OperationsLifecycle;
+ context.window.OperationsLifecycle={...currentLifecycle,accessPlan:undefined};
+ assert.match(context.renderLifecycleProfiles(),/operations-lifecycle.js unvollständig/);
+ assert.match(context.renderLifecycleProfiles(),/view-retry/);
+ context.window.OperationsLifecycle=currentLifecycle;
+ for(const name of ['Schartenlift','Steinkopfbahn','Hochkopflift']){
+   change({lifecycleSelect:''},name);
+   const html=context.renderLifecycleProfiles();
+   assert.match(html,/Dorfalmbahn → Spitzalmbahn/);
+   assert.match(html,/Personalfahrt Spitzalmbahn/);
+ }
+
+ vm.runInContext('staffLiveRow=null',context);
+ assert.match(context.renderLifecycle(),/op-lift-name/);assert.match(context.renderLifecycle(),/<span>Kaisersteinbahn I<\/span>/);
 
  const sql=fs.readFileSync(path.join(__dirname,'../supabase/update-3.1h-funkbuch.sql'),'utf8');
  assert.match(sql,/ENABLE ROW LEVEL SECURITY/);assert.match(sql,/WITH CHECK \(public.is_resort_admin\(\) AND created_by=auth.uid\(\)\)/);

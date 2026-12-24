@@ -1,0 +1,40 @@
+KAISERSTEIN – UPDATE 3.1o
+Voraussetzung: 3.1n.
+
+INSTALLATION
+Dateien aus der ZIP im bestehenden Projekt ersetzen. Die vorhandene
+Supabase Edge Function operations mit den beiden aktualisierten Modulen
+operations-staffing.js und operations-lifecycle.js neu deployen.
+Im verknüpften CLI-Projekt: supabase functions deploy operations
+Adminbereich neu laden, nächsten Minutenlauf abwarten.
+Kein SQL, keine neuen Secrets und kein neuer Cron erforderlich.
+
+AUSBILDUNG
+- Bei geschlossener Stammanlage werden diensthabende Lehrlinge an eine
+  betreute andere Anlage im gleichen Gebiet zugeteilt.
+- Möglichst kuppelbare Anlagen, im Gebiet Kaiserstein insbesondere
+  Kaisersteinbahn und Jägerwaldbahn. Die aktuell zugeteilte, verfügbare
+  betreuende Fachkraft wird namentlich im Personal-Live-Detail angezeigt.
+- Die Zuteilung berücksichtigt Dienststatus und Mittagspausen der
+  Fachkräfte bzw. deren eingeteilte Ablöse. Maximal zwei Lehrlinge pro
+  verfügbarer Fachkraft als Modellannahme, vorzugsweise verteilt.
+- Ist keine geeignete Ausbildungsstation verfügbar, betreute Theorie-
+  ausbildung in der Talzentrale bei einer verfügbaren Fachkraft. Wenn
+  auch das nicht möglich ist, erscheint ein begründeter Prüfhinweis.
+- Die Tageszuordnung bleibt möglichst stabil, solange die Zielanlage
+  geeignet ist. Die reguläre Ausbildungsrotation und der Dienstplan
+  bleiben unverändert. Kein Lehrling belegt eine erforderliche
+  eigenständige Stationsstelle.
+- Erkrankte, freie und beurlaubte Lehrlinge werden nicht disponiert.
+  Bei morgendlicher Neuzuteilung wird die geplante Personalzufahrt
+  der Zielstation berücksichtigt.
+- Normale Nachbereitung mit bestehendem Ausbildungsteam bleibt möglich.
+  Keine Änderungen an öffentlichen Status, Personaldaten oder
+  Betriebsentscheidungen. Die Koordination ist ein internes Planungsmodell.
+- Private Server-Live-Snapshot-Version 5.
+
+PRÜFUNG
+14 gezielte automatisierte Tests einschließlich geschlossenem Weltcup,
+Fachkraft, Mittagspause, Krankheit, Störung, Fallback und Serverparität
+sowie JavaScript-Syntaxprüfung bestanden. Kein Test am produktiven
+Supabase-System oder im echten Handy-Browser.

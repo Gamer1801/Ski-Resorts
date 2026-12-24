@@ -7,3 +7,8 @@ assert.match(R.notice([{...bob,operation_notice:null}],rec,weather,settings),/Ka
 assert.equal(R.notice([{...bob,operation_notice:{public:false}}],rec,weather,settings),'');
 assert.match(R.notice([{...bob,operation_notice:{public:false,expiry:'2026-12-16T11:00'}}],rec,weather,settings),/KaiserBob/);
 assert.match(R.notice([{...bob,technical_fault:true,technical_public:true}],rec,weather,settings),/technischen Störung/);
+const report={weather,recs:rec,operationNotices:[{item_id:'bob',name:'KaiserBob',message:'Alter Hinweis',public:true}]};
+assert.doesNotMatch(R.text([bob],report,settings,w.day),/KaiserBob/);
+assert.match(R.text([{...bob,operation_notice:{message:'Nur im Sommer',public:true}}],report,settings,w.day),/Betriebshinweis: KaiserBob – Nur im Sommer/);
+assert.doesNotMatch(R.text([{...bob,operation_notice:null}],report,settings,w.day),/Alter Hinweis/);
+assert.match(R.text([{...bob,technical_fault:true}],report,settings,w.day),/Technische Störung: KaiserBob/);

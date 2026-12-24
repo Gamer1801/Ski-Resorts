@@ -37,7 +37,7 @@ function evaluate(items,w,s){
  w=snowWeather(w,s);
  if(w.snowBlocked){
  const result=evaluateBase(items,{...w,snow:w.snow??0,valleySnow:w.valleySnow??0},s);
- const safe=result.filter(r=>r.to!=='open'&&((r.ruleReason||r.reason)==='Wind / Wetter'||s.extreme||w.gust>=120||w.code>=95));
+ const safe=result.filter(r=>r.to!=='open'&&(['Wind / Wetter','Betriebliche Vorplanung'].includes(r.ruleReason||r.reason)||s.extreme||w.gust>=120||w.code>=95));
  safe.connections=[null,null];return safe;
  }
 
@@ -53,7 +53,8 @@ function evaluate(items,w,s){
 }
 function evaluateBase(items,w,s){
  const m=new Map(), reasons=new Map(), by=new Map(), dependencyChecks=new Map(), ambiguous=new Set();
- const set=(k,v,r)=>{if(by.has(k)&&!by.get(k).technical_fault&&!s.locks?.[by.get(k).id]&&!noticeConstraint(by.get(k),w)){m.set(k,v);reasons.set(k,r)}};
+ const plannedCache=new Map();const plannedClosed=k=>{if(!plannedCache.has(k))plannedCache.set(k,!!((Object.hasOwn(lifts,k)||k==='Übungshang St. Jakob')&&g.OperationsStaffing?.operationalClosure(s,evaluationDay(w),k)));return plannedCache.get(k);};
+ const set=(k,v,r)=>{if(by.has(k)&&!by.get(k).technical_fault&&!s.locks?.[by.get(k).id]&&!noticeConstraint(by.get(k),w)){if(plannedClosed(k)&&v!=='closed'){v='closed';if(r!=='Wind / Wetter')r='Betriebliche Vorplanung';}m.set(k,v);reasons.set(k,r)}};
  const open=k=>m.get(k)==='open';
  for(const x of items){let k=x.type==='piste'?pisteKey(x):Object.keys(lifts).find(n=>norm(n)===norm(x.name)||norm(n)===norm(x.map_key?.split(':').pop())||(n==='Übungshang'&&norm(x.name)==='übungshanglift'))||x.name;if(!k)continue;if(ambiguous.has(k))continue;if(by.has(k)){ambiguous.add(k);by.delete(k);m.delete(k);continue;}by.set(k,x);m.set(k,x.status);}
  const locked=new Set();
@@ -106,6 +107,7 @@ function evaluateBase(items,w,s){
  const next=opening?'Die Betriebsaufnahme wird nach Prüfung der tatsächlichen Voraussetzungen empfohlen.':to==='preparing'?'Eine spätere Freigabe erscheint nach der Bewertung möglich. Der Zeitpunkt ist noch nicht bestätigt; die Voraussetzungen werden erneut geprüft.':'Eine Freigabe wird derzeit nicht empfohlen. Bei veränderten Voraussetzungen ist eine erneute Bewertung erforderlich.';
  const alternatives={"Kaisersteinbahn I":[['Jägerwaldbahn'],['Kaiserbodenlift','6']],"Steinkopfbahn":[['Hochkopflift','19','14','Schartenlift'],['Hochkopflift','16','16a','13a','Spitzalmbahn']],"Kaisersteinbahn II":[['Kaiserbodenlift','6']],"Wettersteinbahn":[['Kaiserbodenlift','5'],['Kaiserbodenlift','10','9','5']]};
  const routes=(alternatives[k]||[]).filter(route=>route.every(open));if(routes.length)impact+=' Im vorgeschlagenen Betriebszustand verfügbare Teilrouten: '+routes.map(route=>route.map(n=>Object.hasOwn(snow,n)?'Piste '+n:n).join(' → ')).join('; ')+'.';
+ if(reason==='Betriebliche Vorplanung')explanation='Für diese Anlage ist nach der gemeinsamen Saison- und Tagesplanung an diesem Datum kein regulärer Betrieb vorgesehen. Die Anlage wird nicht zur Öffnung empfohlen; abhängige Pisten, Angebote und Verbindungen werden nach den vorhandenen Betriebsregeln bewertet.';
  const forecast=Object.hasOwn(lifts,k)?futureHours.filter(x=>slotMinute(x)<effectiveHours(by.get(k),w,s).end).map(x=>{const v=wind(k,{...w,gust:x.g,direction:x.direction??w.direction},s);return {time:x.t.slice(11,16),gust:Math.round(v.gust*10)/10,limit:v.limit};}):[];
  return {forecast,explanation:explanation||reason,impact:impact||'Die Auswirkungen auf abhängige Angebote werden in der Gesamtbewertung berücksichtigt.',next};};
  const mainReason=(k,x)=>{const r=reasons.get(k),opening=m.get(k)==='open';

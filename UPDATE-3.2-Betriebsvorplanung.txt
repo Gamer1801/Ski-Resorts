@@ -1,0 +1,60 @@
+KAISERSTEIN – UPDATE 3.2
+Gemeinsame Betriebsvorplanung (auf Basis 3.1o)
+
+INSTALLATION
+1. Dateien aus diesem ZIP mit den entsprechenden Dateien des bestehenden Projekts
+   überschreiben (Ordnerstruktur beibehalten, keine übrigen Dateien löschen).
+2. Commit / Upload wie gewohnt.
+3. Supabase Edge Function "operations" einmal vollständig neu bereitstellen.
+   Wichtig: index.ts, operations-rules.js, operations-staffing.js und
+   operations-lifecycle.js bilden zusammen mit den bisherigen Modulen die Funktion.
+   Es ist kein SQL-Update erforderlich.
+4. Adminseite neu laden. Betriebszentrale > Seilbahnen > Betriebsvorplanung.
+   Bestehende Daten bleiben in operations_state.settings.personnel erhalten.
+   Die automatische Verknüpfung der Planung mit Betriebsempfehlungen wird
+   mit dem ersten Speichern in der neuen Vorplanung aktiviert.
+
+BEDIENUNG
+- Woche: einzelne Anlagen/Tage per Auswahlfeld bearbeiten; Woche wechseln;
+  am Handy Tagesauswahl, darunter die zwei Gebiete. Letzte Tage sind gesperrt.
+- Unter Schnellbearbeitung einen Tag, Werktage, Wochenende oder die verbleibende
+  Woche selektieren. Für alle Anlagen, ein Gebiet oder eine Anlage anwenden.
+  Vorwoche übernimmt nur deren Tagesausnahmen, nicht eine eingefrorene Prognose.
+- Saison: Wintersaison aus der vorhandenen Saisonverwaltung wählen. Ein Zeitraum
+  pro Anlage/Saison, täglich / Wochenende / Wochenende + Ferien / hohe Nachfrage.
+  Änderungen für mehrere Anlagen gleichzeitig möglich. Außerhalb des Zeitraums ist
+  die Anlage nicht zur Öffnung vorgesehen. Ohne eigene Regel reguläre Saison.
+- Tagesausnahmen überschreiben die wiederkehrende Regel. "Automatik" löscht die
+  Tagesausnahme, "Betrieb" kann sie ausdrücklich auf vorgesehen setzen.
+- Sondertage: bestehende Tagesbetriebszeiten und Abendplanung direkt öffnen.
+  Keine doppelte Speicherung. Tagesplanung und Abendbetrieb bleiben getrennt.
+- Alle Entwürfe werden erst mit "Vorplanung speichern" bestätigt. Beim
+  Speichern werden die neuesten Supabase-Einstellungen gelesen.
+
+VERKNÜPFUNG
+- Planung ist eine voraussichtliche Grundlage, keine Wetter- oder Öffnungsfreigabe.
+- Automatisch geführte Anlagen erhalten bei vorgesehenem Nichtbetrieb nach der
+  ersten Speicherung entsprechende Betriebsempfehlungen. Bei aktivierter und
+  freigegebener Betriebsautomatik werden diese über den bestehenden Ablauf
+  umgesetzt; Abhängigkeiten, Statussperren, Wetter und Störungen bleiben maßgeblich.
+- Weltcup und Kaiserfelsbahn bleiben wie bisher manuell geführt. Sie sind in der
+  gemeinsamen Saison-/Einsatzplanung enthalten; keine automatische Öffnung.
+- Tagesbetrieb und Abendveranstaltungen sind getrennt. Bestehende Markerlogik und
+  öffentliche Seiten bleiben unverändert.
+- Stundenprognose aus der ohnehin vorhandenen Wetterabfrage (bis zu fünf Tage).
+  Kritische Wind-/Gewitterwerte innerhalb der Betriebszeit führen in der Vorschau
+  zu Wetterbereitschaft. Die Vorhersage wird nicht als dauerhafte Ausnahme gespeichert.
+  Ohne belastbare Daten keine automatische Wetterannahme. Automatische Vorplanung
+  von Nachfrage/Abhängigkeiten verwendet dieselben Betriebsregeln und den zuletzt
+  bekannten Schneestand und ist als vorläufig gekennzeichnet.
+- Live: bestätigter tatsächlicher Anlagenstatus hat Vorrang. Personaldisposition,
+  Mittagsablösen und Anlagenablauf greifen auf die gemeinsame Planung zu.
+  Monatsdienstplan, Stammpersonal, Urlaub und Krankmeldungen bleiben unverändert.
+- Nachtruhe bleibt bestehen. Neue Planung wirkt auf den Server beim nächsten
+  regulären Bewertungslauf. Keine nächtliche zusätzliche Wetterabfrage.
+
+PRÜFUNG
+46 Node-Testdateien, einschließlich Saison-/Wochenregeln, Wetterkorrektur,
+Abhängigkeiten, Statussperren, bestehender Personalabläufe, UI-Speicherlogik
+und Mobilstruktur. Browser-/Edge-Module identisch. Keine Live-Installation
+oder Prüfung gegen die produktive Supabase-Datenbank durchgeführt.

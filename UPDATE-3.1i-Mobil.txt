@@ -1,0 +1,35 @@
+KAISERSTEIN – UPDATE 3.1i: HANDY-OPTIMIERUNG
+Voraussetzung: 3.1h.
+
+INSTALLATION
+Nur die enthaltenen Webdateien in der bestehenden Ordnerstruktur
+übernehmen, committen und veröffentlichen. Auf dem Handy die Seite
+neu laden, ggf. den Browser-Cache aktualisieren.
+
+Keine SQL-Migration, kein Edge-Function-Deployment, keine Änderung
+der Betriebsautomatik, Personalplanung, Live-Berechnung oder Funkbuchdaten.
+
+ÄNDERUNGEN (Adminbereich, bis 850 px)
+- Kompakte Auswahl der Adminbereiche anstelle der langen Tab-Leiste.
+- Aufklappbares, am oberen Rand erreichbares Haupt-/Untermenü der
+  Betriebszentrale; nach einer Auswahl klappt das Menü automatisch zu.
+- Anlagen-, Personal- und andere einfache Tabellen werden lesbare Karten.
+- Monatsdienstplan behält das Raster mit fixiertem Namensfeld und
+  horizontalem Wischen; komplexe Tabellen bleiben scrollbar.
+- Tagesplanung auf schmalen Bildschirmen als Zeitliste ohne breite
+  Grafik; alle vorhandenen Zeitangaben bleiben erhalten.
+- Größere Touchflächen, Formulare mit mindestens 16 px Eingabeschrift,
+  flexiblere Statusverwaltung, Hinweise, Skiverbindungen, Wetter und
+  Funkbuch. Keine geänderten Speichern-/Veröffentlichen-Aktionen.
+- Bei fokussierten Handy-Eingaben wird automatisches Neuzeichnen der
+  Live-Ansichten zurückgestellt; nach Beenden der Eingabe aktualisiert
+  die Seite wieder. Supabase läuft unverändert weiter.
+- Die Betriebszentrale zeigt die Ortszeit sekundengenau, ohne doppelte
+  Überschrift im Handy-Layout.
+- Desktopansicht bleibt weitgehend erhalten; öffentliche Seiten unverändert.
+
+PRÜFUNG
+5 gezielte automatisierte Tests bestanden (mobile Navigation,
+Tabellen-Umbau/Monatsraster, Personal-UI, Routing, Tages-/Abendformulare).
+Die Ansicht auf einem echten Smartphone bzw. im Browser konnte hier
+nicht geprüft werden.

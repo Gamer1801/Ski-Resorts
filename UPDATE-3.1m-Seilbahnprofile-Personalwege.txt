@@ -1,0 +1,53 @@
+KAISERSTEIN – UPDATE 3.1m
+Voraussetzung: 3.1l.
+
+INSTALLATION
+1. Dateien aus der ZIP an derselben Stelle in das Projekt übernehmen.
+2. WICHTIG: vorhandene Supabase Edge Function operations mit der geänderten
+   Datei supabase/functions/operations/operations-lifecycle.js erneut deployen.
+   Im verknüpften CLI-Projekt: supabase functions deploy operations
+   Den bestehenden Cron, die Secrets und Einstellungen unverändert lassen.
+3. Adminseite neu laden. Nach dem nächsten Minutenlauf erscheint der neue
+   private Serverstand (Snapshot-Version 3).
+Keine SQL-Migration und kein neuer Cron nötig.
+
+PROFILE
+Kaisersteinbahn I + II, Jägerwaldbahn, Wettersteinbahn, Spitzalmbahn,
+Dorfalmbahn und Steinkopfbahn sind feste kuppelbare Anlagen. Mindestzeiten
+für Beschickung und Garagierung jeweils 20 Minuten, Spitzalmbahn jeweils
+25 Minuten. Alte gespeicherte zu niedrige Werte werden automatisch auf die
+Mindestzeit angehoben; längere individuelle Zeiten bleiben erhalten.
+Die neue Vorgabe wirkt im Frontend und im Server ohne Einzel-Speicherung.
+Eine manuelle Änderung wird wie bisher im privaten Personalstamm gespeichert.
+Der Speicherfehler durch eine zu frühe Endzeit wird durch automatische
+Verschiebung gelöst; eine während einer Hintergrundabfrage abgegebene
+Profil-Speicherung wird anschließend ausgeführt.
+
+PERSONALWEGE (PLANUNG, KEINE ECHTEN FAHR- ODER MASCHINENDATEN)
+Kaiserstein: über Kaisersteinbahn I; St. Jakob: über Dorfalmbahn.
+Danach ggf. Skidoo/Ski zur zugeteilten Anlage/Station.
+Spitzalmbahn: erst Zugang über Dorfalmbahn, danach die eigene Personalfahrt
+für ihre Bergmannschaft. Weltcup und Übungshanglift beginnen direkt im Tal.
+Die Talstationsmannschaften der beiden ersten Zubringer bleiben dort;
+unzugeteilte Talzentralenreserve/Betriebsleitung fährt nicht ohne konkreten
+Zielauftrag mit. Zugewiesene Stationskräfte, Lehrlinge und gebietsgebundene
+Reserve werden nach den geplanten Einsatzorten berücksichtigt.
+Anderen St.-Jakober Berganlagen ist vorläufig die Zufahrt über Dorfalmbahn
+mit anschließender Skidoo-/Skifahrt zugeordnet; keine zusätzliche
+Spitzalmbahn-Personalfahrt angenommen, solange keine genauere Route vorliegt.
+Bei fehlender oder gesperrter Personalzufahrt erscheint ein Prüfhinweis;
+öffentlicher Status bleibt unverändert.
+
+BEISPIEL STANDARDZEITEN (individuelle gespeicherte Zeiten können abweichen)
+07:25–07:35 Kaisersteinbahn I / Dorfalmbahn Personalfahrt.
+07:35–07:50 Weiterfahrt zur Anlage (15 Minuten).
+07:55–08:20 Beschickung Spitzalmbahn, 08:20–08:30 eigene Personalfahrt.
+Spitzalmbahn: standardmäßig 5 Minuten Auslauf, danach 25 Minuten
+Garagierung; bei 16:30 Betriebsschluss fertig um 17:00.
+Bestehende längere Auslaufzeiten werden beibehalten, ggf. Zeitwarnung.
+Diese zusätzlichen Zeitwerte sind anpassbare Modellannahmen.
+
+PRÜFUNG
+13 gezielte automatisierte Tests sowie JS-Syntaxprüfung bestanden.
+Frontend und Edge-Modul sind identisch. Keine Ausführung oder
+Geschwindigkeits-/Sichtprüfung am produktiven Supabase/Handy.

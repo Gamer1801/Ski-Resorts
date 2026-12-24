@@ -1,0 +1,53 @@
+KAISERSTEIN – UPDATE 3.1e: PERSONALVORPLANUNG
+
+Installation:
+- Setzt Update 3.1d-Personalorganisation voraus.
+- Dateien unter Beibehaltung der Ordnerstruktur übernehmen, committen,
+  Adminseite neu laden (Strg+F5).
+- Keine neue Supabase SQL-Migration und keine Edge Function erforderlich.
+
+Betriebszentrale > Seilbahnen > Personalvorplanung
+1. Datum wählen (standardmäßig morgen, auch heute oder spätere Tage).
+2. Je Anlage eine Annahme auswählen:
+   - Vollbetrieb (Annahme): Standard, keine gespeicherte Abweichung.
+   - Betrieblich geschlossen: Stationsbedarf entfällt, verfügbares
+     Stammpersonal wird in der Tagesplanung zur Reserve.
+   - Wetterbereitschaft: Personal bleibt an der Anlage gebunden.
+3. Die Bestands- und Ablösezahlen werden als Vorschau berechnet.
+4. Vorplanung speichern. Erst dann gilt sie für dieses Datum in der
+   Einsatzplanung und Mittagsablöse. Änderungen verwerfen ist möglich.
+   Bereits gespeicherte Abweichung auf Vollbetrieb zurücksetzen und
+   speichern, um sie für das jeweilige Datum zu löschen.
+5. Über die Schaltflächen Einsatzplanung / Mittagsablösen ansehen direkt
+   zum ausgewählten Tag wechseln.
+
+Beispiel: Weltcup und Kaiserfelsbahn am 24.12. betrieblich geschlossen.
+Der Vollbetriebsbedarf sinkt von 35 auf 31 Stationsstellen, sofern alle
+anderen Anlagen als geöffnet geplant sind. Die tatsächlich verfügbare
+Reserve hängt von 4:2-Rhythmus, Urlaub und Krankmeldungen ab.
+
+Der angezeigte aktuelle Anlagenstatus wird NICHT automatisch auf morgen
+übertragen (eine nächtliche Schließung ist keine Aussage über morgen).
+Vorplanungen gelten nur am jeweiligen Datum. Ab 07:00 berücksichtigt die
+Live-Disposition eine planmäßig betrieblich geschlossene und tatsächlich
+geschlossene Anlage auch schon vor regulärem Öffnungsbeginn. Wenn eine
+Anlage tatsächlich öffnet, in Vorbereitung ist, eine technische Störung
+oder nachweisbare Wetterbereitschaft hat, hat die aktuelle Information
+Vorrang. Wetterbedingtes Dienstende nach 14 Uhr weiterhin nur bei den
+bereits bestehenden Beobachtungsbedingungen, nicht allein durch den
+Vorplanungseintrag. Unbekannte oder nicht eindeutige Anlagen bleiben
+im Live-Modell vorsorglich besetzt.
+
+Nur interne Disposition. Kein Eingriff in öffentliche Anlagenstatus,
+Marker, Tagesbetriebszeiten, Abendplanung, Empfehlungen oder Monatsplan.
+Zukünftige spontane Krankmeldungen können nicht vorab erkannt werden.
+Die Planung der versetzten Lehrlinge bleibt ein Folgeschritt.
+Vorplanung gespeichert im vorhandenen privaten Personalobjekt;
+keine neue Datenbanktabelle.
+
+37 automatisierte Node-Tests bestanden. Geprüft: datumsbezogene
+Persistenz, Entwurf/Vorschau/Speichern/Verwerfen, 35→31 bei zwei
+Schließungen, echtes Öffnen überstimmt Vorplanung, Wetterbereitschaft,
+Rücksetzen, unveränderte Monatsdruckausgabe und vorhandene Funktionen.
+Die Live-Adminseite und Supabase-Installation wurden nicht verändert
+oder im Browser getestet; Paket zum selbstständigen Einspielen.

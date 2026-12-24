@@ -1,0 +1,30 @@
+KAISERSTEIN – UPDATE 3.1n
+Voraussetzung: 3.1m.
+
+INSTALLATION
+Dateien aus der ZIP im bestehenden Projekt ersetzen. Anschließend die
+vorhandene Supabase Edge Function operations mit dem aktualisierten
+operations-lifecycle.js neu deployen (supabase functions deploy operations).
+Adminbereich neu laden, anschließend nächsten Minutenlauf abwarten.
+Keine SQL-Migration, kein neuer Cron oder Secrets nötig.
+
+NEU
+- Zufahrt zur Spitzalmbahn ab Dorfalmbahn: fest 1 Minute mit Ski
+  (auch bei alten gespeicherten Werten).
+  Standardbeispiel: Dorfalmbahn 07:25–07:35, Ski bis 07:36,
+  Vorbereitung bis 07:41, Beschickung bis 08:06, eigene Personalfahrt
+  08:06–08:16. Individuell gespeicherte spätere Fahrtzeiten bleiben gültig.
+- Reguläre Dienstzeit hat keinen erzwungenen Abschluss um 17:00.
+  Personal, das noch einer laufenden Anlage oder Nachbereitung zugeordnet
+  ist, bleibt im Live-Modell bis zum Ende der jeweiligen Phase im Dienst.
+  Die dafür nötigen Überstunden werden angezeigt.
+- Spitzalmbahn standardmäßig wieder 10 Minuten Auslauf und 25 Minuten
+  Garagierung, beispielhaft 16:30–17:05. Manuell gespeicherte Auslaufzeiten
+  bleiben erhalten. Die Mindestdauer von 25 Minuten bleibt unverändert.
+- Abgeschlossene Anlagen: Dienstende, keine pauschale Verlängerung des
+  Personals anderer Anlagen. Öffentliche Status und Betriebszeiten unverändert.
+- Private Server-Live-Snapshot-Version 4.
+
+PRÜFUNG
+13 gezielte automatisierte Tests sowie JS-Syntaxprüfungen erfolgreich.
+Kein Test mit der produktiven Supabase-Instanz oder im echten Handy-Browser.

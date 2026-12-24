@@ -1,0 +1,63 @@
+KAISERSTEIN – UPDATE 3.2c – VOLLSTÄNDIGER PROJEKTSTAND
+24. Dezember 2026
+
+Dies ist KEIN Differenz-Update. Alle Quelldateien des ursprünglichen
+Ski-Resorts-Projekts, sämtliche bisherigen Aktualisierungen bis 3.2c,
+die Assets, der komplette Supabase-Ordner und die Tests sind enthalten.
+Frühere ZIPs müssen nicht einzeln installiert werden.
+
+INSTALLATION
+1. Bestehendes Repository sichern (Git-Commit).
+2. ZIP entpacken und den gesamten Inhalt in das bestehende Repository übernehmen.
+   Eine eventuell aktuellere eigene js/config.js vorher sichern und beibehalten;
+   individuelle lokale Änderungen vor dem Überschreiben vergleichen.
+3. Committen und die Website wie bisher veröffentlichen.
+4. Den vollständigen Ordner supabase/functions/operations aus diesem Paket
+   verwenden und die bestehende Edge Function operations neu deployen.
+   Im bereits verknüpften CLI-Projekt: supabase functions deploy operations
+   Bestehende Secrets, JWT- und Cron-Konfiguration nicht verändern.
+5. Adminbereich neu laden (Desktop Strg+F5, Handy Seite neu laden).
+   Sämtliche Betriebszentrale-Module tragen den Cache-Stand 3.2c.
+   Der nächste Minutenlauf übernimmt das neue Liveformat (Version 6).
+
+SUPABASE
+- Seit 3.1j/3.2a/3.2b gibt es für dieses Update keine neue SQL-Migration.
+- Voraussetzung: bisherige Datenbank-Migrationen, insbesondere 3.1c
+  (neue Bahnen), 3.1g (Live-Personal) und 3.1h (Funkbuch), sind installiert.
+  Nur tatsächlich noch fehlende Migrationen in der historischen Reihenfolge
+  ausführen; NICHT schema.sql oder alle SQL-Dateien erneut ausführen.
+- Personalstamm, Saisonplanung, Anlagenprofile, Meldungen und Status
+  bleiben in Supabase gespeichert. Das ZIP ersetzt keine Datenbankdaten.
+- Bei einem HTTP 500 die Zeile "[OPERATIONS] Fehler:" im Edge-Function-Log
+  suchen. Der Verarbeitungsschritt und die Fehlermeldung werden ausgegeben.
+
+NEU
+- Anlagenprofile und Vorplanung: Fehler bleiben auf die jeweilige Ansicht
+  begrenzt; Rückkehr, erneutes Laden und Wechsel der Planungsansicht sind
+  weiterhin möglich. Fehlende Module werden konkret benannt.
+- Saisonplanung unabhängig von Wetter-/Tagespersonaleinsatz berechnen.
+  Auch bei fehlerhafter Personalvorschau kann die Wochenplanung geöffnet
+  und bearbeitet werden; nicht geprüfte Wetterdaten werden gekennzeichnet.
+- Die drei Mannschaften von Schartenlift, Steinkopfbahn und Hochkopflift
+  nutzen sowohl die Dorfalmbahn als auch die Spitzalmbahn:
+  Dorfalmbahn-Personalfahrt -> 1 Minute Ski -> Warten auf Spitzalmbahn-
+  Personalfahrt -> Spitzalmbahn-Personalfahrt -> Weiterfahrt zur Anlage.
+  Die letzte Strecke nutzt das bestehende konfigurierbare Anlagenprofil
+  (standardmäßig 15 Minuten, Skidoo/Ski).
+  Beide Personalfahrten übernehmen die betreffenden Mitarbeiter in die
+  geplanten Fahrgastlisten. Bei wetter-/störungsbedingtem Ausfall einer
+  Zubringerbahn wird die Personalzufahrt als zu prüfen gekennzeichnet.
+  Die Beschickung der Steinkopfbahn erfolgt erst nach Ankunft der Mannschaft.
+  Falls Vorbereitung und Anreise mit der regulären Betriebszeit kollidieren,
+  erscheint ein Zeitkonflikt; öffentliche Betriebszeiten werden nicht geändert.
+  Historisch gespeicherte Personalfahrtmeldungen werden nicht umgeschrieben.
+
+PRÜFUNG
+- 47 automatisierte Node-Testskripte bestanden.
+- Geprüft: beide Zubringer, Weiterfahrt, Wartephase, Fahrgastlisten,
+  Störung am zweiten Zubringer, Verschiebung der ersten Fahrt,
+  Profile/Saisonplanung bei fehlenden Modulen bzw. fehlerhafter Tagesvorschau,
+  Server-/Client-Gleichstand sowie simulierte Edge Function.
+- Alle lokalen Admin-Script- und Stylesheetreferenzen sind vorhanden.
+- Kein Test gegen deine produktive Supabase-Instanz; keine Änderung
+  an deren Daten. Ein echter Browser- und Handytest war hier nicht möglich.

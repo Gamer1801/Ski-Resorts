@@ -382,3 +382,27 @@
 }
 #operations .op-phone-menu .op-phone-current{display:flex}
 #operations h2.op-page-title .op-symbol{width:22px;height:22px;flex-basis:22px}
+
+/* 3.2b – names occupy one readable column; only line breaks between words. */
+#operations .op-lifecycle-table table{min-width:510px;table-layout:auto}
+#operations .op-lifecycle-table th:first-child{min-width:205px;width:205px;white-space:normal;word-break:normal;overflow-wrap:normal}
+#operations .op-lifecycle-table th:first-child button.op-lift-name{display:inline-flex;align-items:center;justify-content:flex-start;gap:8px;max-width:none;white-space:normal;word-break:normal;overflow-wrap:normal;padding:5px 0}
+#operations .op-lift-name>span{display:block;white-space:nowrap;word-break:normal;overflow-wrap:normal;min-width:max-content}
+#operations .op-lift-name>.op-symbol{flex:0 0 15px;margin-right:0}
+@media(max-width:850px){
+ #operations .op-lifecycle-table table.op-phone-card-table{min-width:0!important}
+ #operations .op-lifecycle-table .op-phone-card-table tbody th:first-child{grid-column:1/-1;width:auto!important;min-width:0!important}
+ #operations .op-lifecycle-table .op-phone-card-table tbody th:first-child button.op-lift-name{width:100%;max-width:100%;gap:7px;padding:3px 0}
+ #operations .op-lift-name>span{white-space:normal;min-width:0;word-break:normal;overflow-wrap:normal}
+ #operations .op-plan-week{display:none!important}
+ #operations .op-plan-mobile{display:block}
+ #operations .op-plan-daystrip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin:8px 0}
+ #operations .op-plan-daystrip button{font-size:.8rem;min-height:44px}
+ #operations .op-plan-mobile-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid #476378}
+ #operations .op-plan-mobile-row strong{font-size:.86rem;word-break:normal;overflow-wrap:normal}
+ #operations .op-plan-mobile-row .op-plan-select{min-width:0;width:100%;min-height:44px}
+}
+@media(max-width:480px){
+ #operations .op-plan-mobile-row{grid-template-columns:1fr;gap:5px;padding:8px 0}
+ #operations .op-plan-mobile-row .op-plan-select{width:100%}
+}
