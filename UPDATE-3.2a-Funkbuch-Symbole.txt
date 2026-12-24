@@ -1,0 +1,21 @@
+KAISERSTEIN – UPDATE 3.2a (auf Basis 3.2)
+Funkbuch und Symbole
+
+Installation: ZIP entpacken und enthaltene Dateien im bestehenden Projekt ersetzen.
+Neue Datei js/operations-symbols.js mit hochladen; Ordnerstruktur beibehalten.
+Kein Supabase- oder SQL-Update gegenüber 3.2 nötig.
+
+- Startseite zeigt dieselben fünf neuesten Funkmeldungen wie das vollständige
+  Funkbuch, neueste Meldung oben. Keine Ausfilterung von Beschickung,
+  Betriebsvorbereitung, Betriebsaufnahme oder anderen Betriebsphasen.
+- Einheitliche kleine Symbole in Menü, Seitenüberschriften, Übersicht,
+  Betriebsvorplanung, Bewertungsinformationen, Funkbuch, Live-Anlagen- und
+  Personalstatus. Texte und bestehende Statusfarben bleiben erhalten.
+- Lokale Vektorsymbole, keine externen Schriftarten oder Netzwerkanfragen.
+- Nur Adminbereich: öffentliche Seiten, Datenbank und Betriebslogik unverändert.
+- Mobile Layouts erhalten kleine Symbole mit festen Abständen und Textumbruch.
+
+Prüfung: 46 automatisierte Testdateien erfolgreich, einschließlich eines
+Funkbuch-Regressionstests mit Beschickung/Betriebsaufnahme und weiterhin
+vollständigem Funkbuch. Browser-Vorschau konnte in dieser Umgebung nicht
+gestartet werden; visuelle Live-Prüfung auf dem Handy steht noch aus.

@@ -58,15 +58,53 @@ function change(dataset,value){for(const handler of handlers.change)handler({tar
  change({liveDepartment:''},'verwaltung');assert.match(context.renderPersonnelLive(),/30 von 104 Mitarbeitern/);
  click({personnelAction:'live-close'});assert.doesNotMatch(context.renderPersonnelLive(),/id="op-live-detail"/);
  assert.match(context.renderPersonnelLive(),/Lokale Vorschau/);assert.match(context.renderLifecycle(),/Betriebsstatus/);assert.doesNotMatch(context.renderLifecycle(),/lift-profile-form/);
- click({personnelLifecycleSelect:'Kaisersteinbahn I'});assert.equal(context.tab,'Anlagenablauf');assert.match(context.renderLifecycle(),/07:20/);assert.match(context.renderLifecycle(),/Erste Personalfahrt/);assert.match(context.renderLifecycleProfiles(),/lift-profile-form/);
+ click({personnelLifecycleSelect:'Kaisersteinbahn I'});assert.equal(context.tab,'Anlagenablauf');assert.match(context.renderLifecycle(),/07:25/);assert.match(context.renderLifecycle(),/Erste Personalfahrt/);assert.match(context.renderLifecycleProfiles(),/lift-profile-form/);
  // The UI uses a fresh persisted snapshot rather than the local fallback.
  vm.runInContext("staffDirtyAt=0;staffLiveRow={day:'2026-12-23',updated_at:new Date().toISOString(),snapshot:window.OperationsLifecycle.build(settings.personnel,{day:'2026-12-23',minute:480},[],null,settings,null)}",context);
  assert.match(context.renderPersonnelLive(),/Supabase · Serverstand/);
  const profileForm={id:'lift-profile-form',dataset:{name:'Kaisersteinbahn I'},elements:{garage:{checked:true},staffRide:{checked:true},firstRide:{value:'07:30'},rideMinutes:{value:'10'},loadMinutes:{value:'10'},clearMinutes:{value:'10'},garageMinutes:{value:'20'},shutdownMinutes:{value:'10'}}};
  for(const fn of handlers.submit)fn({target:profileForm,preventDefault(){}});await pending;
  assert.equal(db.personnel.lifecycleProfiles['Kaisersteinbahn I'].firstRide,'07:30');assert.equal(db.other,'preserve');
+ assert.equal(db.personnel.lifecycleProfiles['Kaisersteinbahn I'].loadMinutes,20);
+ // A submit during a read is retained and uses a fresh personnel record after the read.
+ context.busy=true;context.run.readBusy=true;
+ profileForm.elements.loadMinutes.value='35';profileForm.elements.firstRide.value='07:20';
+ for(const fn of handlers.submit)fn({target:profileForm,preventDefault(){}});
+ assert.equal(context.run.pendingProfileSave.name,'Kaisersteinbahn I');
+ assert.equal(db.personnel.lifecycleProfiles['Kaisersteinbahn I'].loadMinutes,20);
+ context.busy=false;context.run.readBusy=false;
+ const queued=context.run.pendingProfileSave;context.run.pendingProfileSave=null;context.saveLifecycleProfile(queued);await pending;
+ assert.equal(db.personnel.lifecycleProfiles['Kaisersteinbahn I'].firstRide,'07:35');
+ assert.equal(db.personnel.lifecycleProfiles['Kaisersteinbahn I'].loadMinutes,35);
+
+ // Shared planner: bulk week edits, season rule, manual override and one write.
+ click({personnelAction:'open-preplan'});click({preplanView:'season'});
+ assert.match(context.renderPersonnelPreplan(),/Voraussichtlich ab/);
+ change({preplanSeasonField:'target'},'unit:Weltcup');change({preplanSeasonField:'start'},'2026-12-26');change({preplanSeasonField:'end'},'2027-03-01');change({preplanSeasonField:'pattern'},'weekend');
+ click({personnelAction:'preplan-season-apply'});assert.match(context.renderPersonnelPreplan(),/Ungespeicherte Änderungen/);
+ click({preplanView:'week'});change({preplanBulk:'target'},'unit:Kaiserfelsbahn');change({preplanBulk:'days'},'weekend');change({preplanBulk:'mode'},'closed');click({personnelAction:'preplan-bulk'});
+ click({personnelAction:'preplan-save'});await pending;
+ assert.equal(db.personnel.staffingPlanIntegrated,true);assert.equal(db.personnel.staffingSeasons['2026-12-01'].Weltcup.pattern,'weekend');
+ assert.equal(db.personnel.staffingPreplans['2026-12-26'].Kaiserfelsbahn,'closed');assert.equal(db.personnel.staffingPreplans['2026-12-27'].Kaiserfelsbahn,'closed');assert.equal(db.other,'preserve');
+ click({preplanView:'week'});assert.match(context.renderPersonnelPreplan(),/op-plan-mobile/);assert.match(context.renderPersonnelPreplan(),/Vorwoche übernehmen/);
  assert.match(context.renderOverview(),/Betriebsfunkbuch/);assert.match(context.renderOverview(),/Letzte Bewertung/);assert.match(context.renderOverview(),/Kaiserstein macht Nachtpause/);assert.match(context.renderOverview(),/Interner Tagesbericht/);
  assert.match(context.renderRadioLog(),/Interne Funkmeldung/);
+ // Overview uses the same newest entries as the full radio book, including preparation and loading.
+ context.OperationsSymbols=require('../js/operations-symbols.js');
+ vm.runInContext(`staffLiveRow={day:date(),updated_at:'2000-01-01T00:00:00Z',snapshot:{lifts:[{name:'Testanlage',events:[
+ {minute:430,phase:'staffRide'},{minute:440,phase:'preparation'},{minute:445,phase:'loading'},
+ {minute:450,phase:'ready'},{minute:470,phase:'operation'},{minute:490,phase:'weather'}
+ ]}]}}`,context);
+ const allRadio=context.radioEntries(vm.runInContext('staffLiveRow.snapshot',context),'2026-12-23');
+ const dashboard=context.renderOverview(),section=dashboard.slice(dashboard.indexOf('Betriebsfunkbuch'),dashboard.indexOf('Betriebsfunkbuch')+10000);
+ const recent=section.slice(0,section.indexOf('</article>'));
+ assert.equal((recent.match(/class="op-radio-row"/g)||[]).length,5);
+ assert.match(recent,/Beschickung läuft/);assert.match(recent,/Betriebsvorbereitung/);assert.match(recent,/In Betrieb/);
+ assert.doesNotMatch(recent,/Personalfahrt läuft/);assert.match(recent,/op-symbol/);
+ assert.ok(recent.indexOf('08:10')<recent.indexOf('07:50'));
+ assert.match(context.renderRadioLog(),/Personalfahrt läuft/);assert.equal(allRadio.length,6);
+ assert.match(context.renderPersonnelPreplan(),/op-symbol/);
+
  const sql=fs.readFileSync(path.join(__dirname,'../supabase/update-3.1h-funkbuch.sql'),'utf8');
  assert.match(sql,/ENABLE ROW LEVEL SECURITY/);assert.match(sql,/WITH CHECK \(public.is_resort_admin\(\) AND created_by=auth.uid\(\)\)/);
  assert.match(source,/data-tab="Anlagenprofile"/);assert.match(source,/op-menu-main/);
