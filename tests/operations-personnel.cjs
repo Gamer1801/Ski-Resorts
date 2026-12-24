@@ -3,11 +3,11 @@ require('../js/operations-personnel.js');const h=globalThis.OperationsPersonnel;
 const s={type:'winter',name:'Winter 2026/27',start:'2026-12-01',end:'2027-04-30'};
 const m=h.initialize(s,'2026-12-23');
 const future={type:'winter',name:'Winter 2027/28',start:'2027-12-01',end:'2028-04-30'};
-assert.equal(m.employees.length,104);
-assert.equal(new Set(m.employees.map(p=>p.name)).size,104);
-assert.equal(new Set(m.employees.map(p=>p.id)).size,104);
+assert.equal(m.employees.length,98);
+assert.equal(new Set(m.employees.map(p=>p.name)).size,98);
+assert.equal(new Set(m.employees.map(p=>p.id)).size,98);
 const groups=h.teams;
-assert.equal(groups.filter(t=>!t.planned).reduce((n,t)=>n+t.minimum,0),35);
+assert.equal(groups.filter(t=>!t.planned&&!t.support).reduce((n,t)=>n+t.minimum,0),35);
 assert.equal(h.teamById('weltcup').name,'Weltcup');assert.equal(h.teamById('kaiserfels').planned,false);
 const leaders=m.employees.filter(e=>e.role==='leader');
 assert.equal(leaders.length,7);
@@ -17,7 +17,7 @@ assert.equal(new Set(leaders.flatMap(x=>x.units)).size,15);
 assert.equal(m.employees.filter(e=>e.role==='apprentice').length,8);
 assert.equal(m.employees.filter(e=>e.team==='kaiser').length,9);
 assert.ok(m.employees.filter(e=>e.role==='machinist'||e.role==='leader').every(p=>p.employment==='permanent'));
-assert.ok(m.employees.filter(e=>e.role==='station').every(p=>p.employment==='seasonal'&&p.end===s.end));
+assert.ok(m.employees.filter(e=>e.role==='station'&&!e.responsible).every(p=>p.employment==='seasonal'&&p.end===s.end));
 for(const p of m.employees){
  const cycle=Array.from({length:6},(_,i)=>h.duty(m,p,h.nextDay('2026-12-23',i)));
  assert.equal(cycle.filter(x=>x==='duty').length,4,p.name);
@@ -26,15 +26,18 @@ for(const p of m.employees){
 }
 for(let i=0;i<12;i++){
  const d=h.nextDay('2026-12-23',i),x=h.summarize(m,d);
- assert.equal(x.regular,89);assert.equal(x.stationRegular,59);assert.equal(x.centralDuty,20);assert.equal(x.planned,0);assert.equal(x.minimum,35);
+ assert.equal(x.regular,83);assert.equal(x.stationRegular,59);assert.equal(x.centralDuty,0);assert.equal(x.patrolDuty,16);assert.equal(x.planned,0);assert.equal(x.minimum,35);
  assert.ok(x.duty>=39, 'staggered extra personnel: '+d+' '+x.duty);
- for(const a of x.byTeam){assert.ok(a.duty>=a.team.minimum,a.team.name+' '+d);assert.ok(a.machinists>=1,a.team.name+' qualified availability');}
+ for(const a of x.byTeam){assert.ok(a.duty>=a.team.minimum,a.team.name+' '+d);if(!h.dragTeams.has(a.team.id)&&!a.team.support)assert.ok(a.machinists>=1,a.team.name+' qualified availability');}
  const k=h.rows(m,d).filter(p=>p.team==='kaiser'&&p.status==='duty');
  for(const home of ['Talstation','Mittelstation','Bergstation'])assert.equal(k.filter(p=>p.home===home).length,2);
  for(const home of ['Mittelstation','Bergstation'])assert.ok(k.some(p=>p.home===home&&p.role==='machinist'));
 }
-assert.equal(h.ensureCentral(m,'2026-12-23').employees.length,104);
-const old=structuredClone(m);old.employees=old.employees.filter(e=>e.team!=='zentrale');const expanded=h.ensureCentral(old,'2026-12-23');assert.deepEqual(expanded.employees.slice(0,74),old.employees);
+assert.equal(m.employees.filter(e=>e.employment==='permanent').length,49);
+assert.equal(m.employees.filter(e=>e.employment==='seasonal').length,41);
+assert.equal(m.employees.filter(e=>e.leadLift).length,9);
+assert.equal(m.employees.filter(e=>e.responsible).length,6);
+assert.equal(m.employees.filter(e=>h.isPatrol(e)).length,24);
 const apprentices=m.employees.filter(e=>e.role==='apprentice');
 assert.ok(apprentices.every(e=>h.assignedTeam(m,e,'2026-12-23')!==h.assignedTeam(m,e,'2027-02-23')));
 assert.ok(apprentices.every(e=>!h.teamById(h.assignedTeam(m,e,'2027-02-23')).planned));
@@ -43,7 +46,7 @@ assert.throws(()=>h.hireSeason(m,{...s,end:'2027-05-01'}),/bereits Saisonkräfte
 const next=h.hireSeason(m,future);
 assert.equal(m.hirings.length,1);assert.equal(next.hirings.length,2);
 assert.equal(h.summarize(m,'2027-05-01').seasonal,0);
-assert.equal(h.summarize(next,'2027-12-23').regular,89);
+assert.equal(h.summarize(next,'2027-12-23').regular,83);
 assert.equal(h.rows(next,'2027-12-23').filter(e=>e.employment==='seasonal').every(e=>e.start===future.start),true);
 assert.equal(new Set(next.employees.map(p=>p.name)).size,next.employees.length);
 assert.deepEqual(next.employees.filter(e=>e.employment!=='seasonal'),m.employees.filter(e=>e.employment!=='seasonal'));

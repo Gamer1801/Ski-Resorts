@@ -9,9 +9,9 @@ items.push({id:'belt',type:'offer',name:'Übungshang St. Jakob',status:'open',op
 const both=['Weltcup','Kaiserfelsbahn'];
 const closed=items.map(x=>both.includes(x.name)?{...x,status:'closed'}:x);
 const view=(minute,list=items,rep=null,model=m)=>S.livePersonnel(model,{day,minute},list,rep);
-const ready=view(600);assert.equal(ready.rows.length,104);assert.equal(new Set(ready.rows.map(r=>r.person.id)).size,104);
+const ready=view(600);assert.equal(ready.rows.length,98);assert.equal(new Set(ready.rows.map(r=>r.person.id)).size,98);
 assert.equal(ready.rows.filter(r=>r.kind==='station').length,35);
-assert.ok(ready.rows.some(r=>r.kind==='leader'));assert.ok(ready.rows.some(r=>r.kind==='training'));assert.ok(ready.rows.some(r=>r.kind==='reserve'&&r.person.team==='zentrale'));assert.ok(ready.rows.some(r=>r.kind==='free'));
+assert.ok(ready.rows.some(r=>r.kind==='leader'));assert.ok(ready.rows.some(r=>r.kind==='training'));assert.ok(ready.rows.some(r=>r.kind==='patrol'&&P.isPatrol(r.person)));assert.ok(ready.rows.some(r=>r.kind==='free'));
 assert.ok(view(480).rows.some(r=>r.kind==='preparation'));assert.equal(view(419).rows.filter(r=>r.kind==='station').length,0);
 assert.ok(view(1010).rows.some(r=>r.kind==='wrapup'));assert.ok(view(1320).rows.every(r=>['free','sick','vacation','off'].includes(r.kind)));
 const normal=view(600,closed);assert.equal(normal.rows.filter(r=>r.kind==='station').length,31);
@@ -27,4 +27,4 @@ const report={evaluatedAt:'2026-12-23T13:03:00Z',observations:Object.fromEntries
 assert.ok(view(600,weather,report).rows.some(r=>r.kind==='weather'&&both.includes(P.teamById(r.team)?.name)));
 assert.equal(view(843,weather,report).rows.filter(r=>r.kind==='home').length,4);
 const before=JSON.stringify(m);view(700,closed);assert.equal(JSON.stringify(m),before);
-console.log('Live personnel: 104 distinct people, shifts, station/central/leader/training, reserve, lunch coverage, sick, weather standby, home and no mutation passed');
+console.log('Live personnel: 98 distinct people, shifts, station/patrol/leader/training, reserve, lunch coverage, sick, weather standby, home and no mutation passed');

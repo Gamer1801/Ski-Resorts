@@ -1,0 +1,58 @@
+KAISERSTEIN – UPDATE 3.3 – KOMPLETTVERSION
+24. Dezember 2026
+
+Auf Basis von 3.2e. Enthält sämtliche bisherigen Dateien und die neue
+Personalorganisation für Seilbahnen sowie Pisten- und Rettungsdienst.
+
+PERSONAL
+- 98 aktive Beschäftigte im Winter: 49 Festangestellte, 41 Saisonkräfte
+  und 8 Lehrlinge. 74 im Seilbahnbereich einschließlich 7 Betriebsleiter,
+  24 im gemeinsamen Pisten- und Rettungsdienst (15 Kaiserstein, 9 St. Jakob).
+- 4 Tage Dienst, 2 Tage frei. Urlaub, Krankheit und Ferienregeln bleiben.
+- Seilbahntechniker sowie Betriebsleiter qualifiziert für beide Anlagentypen;
+  Maschinisten mit Qualifikation fix oder kuppelbar (inkl. fix).
+  Neun Hauptmaschinisten, ein fester Verantwortlicher je Schlepplift.
+  Keine Maschinistenpflicht am Schlepplift. Gegenstationen regulär mit
+  Saisonpersonal; Lehrlinge unter 18 zusätzlich, ab 18 bei Einweisung
+  eigenständig, aber Antrieb nur bei entsprechender Qualifikation.
+- 30 bisherige Tal-Maschinisten entfallen aus der aktiven Planung.
+  Bestehende Namen/IDs werden soweit möglich übernommen. Die alte
+  Personalstruktur bleibt archiviert; Dienste können neu zugeordnet werden.
+- Stationsvertretung und Mittagsablöse durch qualifizierten Pisten- und
+  Rettungsdienst. Betriebsleiter als Ausnahme bei krankheitsbedingtem
+  Ausfall. Fehlende Ablösen werden angezeigt, nicht fiktiv besetzt.
+- Pisten & Schnee > Pisten- und Rettungsdienst: Live-Aufgaben, Kontrollfahrt,
+  Absperrkontrollen, Rettung/Erste Hilfe und Unterstützungsaufträge.
+  Manuelle Aufträge können angelegt und als erledigt markiert werden.
+  Aufgaben sind interne Disposition, keine GPS- oder Rettungsleitstelle.
+
+ANLAGEN UND ABENDDIENST
+- Kaisersteinbahn I: Personalfahrt mit vier Kabinen aus der Talstation
+  vor der Beschickung in der Mittelstation. Andere Personalfahrten unverändert.
+- Monatsdienstplan mit farblich markierten Nachtskidiensten und Namensliste
+  (Kaisersteinbahn I und Jägerwaldbahn). Auch im Druck/PDF; Mittagsablösen
+  bleiben dort wie bisher ausgeblendet. Vergangene und zukünftige Einträge
+  sind berechnete Planungen, keine bestätigten Arbeitszeitnachweise.
+- Nachtrodeln unabhängig von der Kaisersteinbahn I.
+- Keine Änderungen der öffentlichen Ansichten oder Pistenmarker.
+
+INSTALLATION
+1. Bestehendes Repository und den bisherigen Inhalt der JSON-Spalte
+   settings von operations_state in Supabase sichern (Personalstruktur
+   wird beim ersten Admin-Zugriff automatisch umgestellt).
+2. ZIP vollständig entpacken und Inhalt übernehmen. Eigene aktuellere
+   js/config.js und individuelle lokale Änderungen sichern/beibehalten.
+3. Vollständigen Ordner supabase/functions/operations ersetzen und
+   Edge Function neu deployen: supabase functions deploy operations
+   Bestehende Secrets, JWT- und Cron-Einstellungen unverändert lassen.
+4. Committen, Website wie bisher veröffentlichen, Admin neu laden.
+   Beim ersten Öffnen wird vorhandenes Personal automatisch migriert.
+   Danach die Mannschaftsübersicht und die nächste Live-Aktualisierung prüfen.
+
+SQL: Keine neue Migration seit 3.2e. Falls ältere Migrationen fehlen,
+Hinweise aus START-HIER-3.2d.txt beachten. Nicht alle SQL-Dateien oder
+schema.sql erneut ausführen.
+
+Automatisierte Tests; produktive Supabase-Installation und echter
+Desktop-/Mobilbrowser nicht getestet. Weitere Personalbereiche sowie
+Beschneiung und Pistenpräparierung folgen in späteren Updates.

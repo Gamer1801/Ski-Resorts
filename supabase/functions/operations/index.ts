@@ -25,7 +25,7 @@ const safeError=(e:unknown)=>String(e instanceof Error?e.message:e)
 // Runs independently of the weather/night-pause decisions, inside the existing
 // authenticated cron lease. A live snapshot failure must not stop weather processing.
 async function publishStaffLive(s:any,now:Date,day:string,hour:number,report?:any,items?:any[]){
- if(!s?.personnel)return;
+ if(!s?.personnel||s.personnel.structureVersion!==(globalThis as any).OperationsPersonnel.STRUCTURE_VERSION)return;
  try{
   const prev=await q(db.from('operations_staff_live').select('snapshot,updated_at').eq('day',day).maybeSingle());
   if(!report)report=(await q(db.from('operations_reports').select('report').eq('day',day).maybeSingle()))?.report||null;

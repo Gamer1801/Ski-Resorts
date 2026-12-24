@@ -44,4 +44,25 @@ assert.equal(S.weatherRisk(S.planningUnits(items).find(x=>x.name==='Wettersteinb
 let live=S.deployment(m,tomorrow,{day:tomorrow,minute:650},items,clear,settings);
 assert.equal(live.units.find(x=>x.name==='Spitzalmbahn').kind,'open','actual opening overrides internal forecast');
 assert.equal(S.setPreplan(m,tomorrow,{'Spitzalmbahn':'inherit'},day,scope,true).staffingPreplans[tomorrow]?.Spitzalmbahn,undefined);
+// Existing open/weather overrides must never reopen days before a postponed start or after a shortened end.
+let delayed=S.setPreplan(original,day,{'Wettersteinbahn':'full'},day,scope,true);
+delayed=S.setPreplan(delayed,tomorrow,{'Wettersteinbahn':'weather'},day,scope,true);
+delayed=S.setPreplan(delayed,sat,{'Wettersteinbahn':'full'},day,scope,true);
+delayed=S.setPreplan(delayed,'2027-03-02',{'Wettersteinbahn':'full'},day,scope,true);
+delayed=S.setSeasonPlan(delayed,season.start,['Wettersteinbahn'],{start:sat,end:'2027-03-01',pattern:'weekend'},scope);
+assert.equal(S.planMode(delayed,day,'Wettersteinbahn',scope),'closed');
+assert.equal(S.planMode(delayed,tomorrow,'Wettersteinbahn',scope),'closed');
+assert.equal(S.planMode(delayed,sat,'Wettersteinbahn',scope),'full');
+assert.equal(S.planMode(delayed,'2027-03-02','Wettersteinbahn',scope),'closed');
+assert.equal(S.seasonLimit(delayed,day,'Wettersteinbahn',scope).kind,'before');
+assert.equal(S.seasonLimit(delayed,'2027-03-02','Wettersteinbahn',scope).kind,'after');
+assert.equal(S.plannedUnits(delayed,tomorrow,scope).Wettersteinbahn,'closed');
+assert.equal(S.setPreplan(delayed,'2027-03-03',{'Wettersteinbahn':'full'},day,scope,true).staffingPreplans['2027-03-03'],undefined);
+delayed.staffingPlanIntegrated=true;
+const delayedSettings={...settings,personnel:delayed};
+assert.equal(S.operationalClosure(delayedSettings,tomorrow,'Wettersteinbahn'),true);
+assert.equal(S.deployment(delayed,tomorrow,now,items,report,delayedSettings,{forecast:true}).units.find(x=>x.name==='Wettersteinbahn').kind,'released');
+assert.equal(R.evaluate(items,w,delayedSettings).find(x=>x.name==='Wettersteinbahn').to,'closed');
+assert.equal(delayed.staffingPreplans[day].Wettersteinbahn,'full','historical daily overrides are retained');
+assert.equal(S.planMode(S.setSeasonPlan(delayed,season.start,['Wettersteinbahn'],null,scope),day,'Wettersteinbahn',scope),'full');
 console.log('Integrated plan: season/holiday/date priority, dependency rules, manual locks, weather forecast correction, actual operating priority, no personnel roster mutation');

@@ -4,6 +4,8 @@
 const roles={machinist:'Maschinist/in',station:'Stationsdienst',leader:'Betriebsleiter/in',apprentice:'Lehrling'};
 const employment={permanent:'Festangestellt',seasonal:'Saisonkraft',training:'Ausbildung'};
 const M='machinist',S='station';
+const dragTeams=new Set(['kaiserboden','mulde','steinalm','hochkopf','scharten','uebung']);
+const fixedTeams=new Set(['weltcup','kaiserfels']);
 const trio=[M,M,S];
 function pool(station,list,phases=[0,2,4,1]){return list.map((role,i)=>({role,home:station,phase:phases[i]}));}
 function two(id,name,drive,extra=false,planned=false){
@@ -24,22 +26,53 @@ const teams=[
  {id:'uebung','name':'Übungshanglift / Förderband',units:['Übungshanglift'],minimum:3,drive:'Talstation',stations:[['Talstation / Förderband',2],['Bergstation',1]],slots:[...pool('Talstation',trio),...pool('Bergstation',[S,S],[0,3])]},
  two('weltcup','Weltcup','Bergstation'),
  two('kaiserfels','Kaiserfelsbahn','Bergstation'),
- {id:'zentrale',name:'Zentrale · Ablösereserve',units:[],minimum:0,drive:'Talzentrale',stations:[],slots:[],support:true,planned:false}
+ {id:'patrol-kaiser',name:'Pisten- und Rettungsdienst Kaiserstein',units:[],minimum:0,drive:'',stations:[],slots:[],support:true,department:'pistendienst'},
+ {id:'patrol-jakob',name:'Pisten- und Rettungsdienst St. Jakob',units:[],minimum:0,drive:'',stations:[],slots:[],support:true,department:'pistendienst'}
 ];
+// Keep 59 lift positions; only one permanent, instructed attendant per drag lift.
+for(const t of teams.filter(t=>dragTeams.has(t.id))){
+ t.slots=t.slots.map((x,i)=>({...x,role:S,permanent:i===0,qualification:'station',responsible:i===0}));
+}
+for(const t of teams.filter(t=>!t.support&&!dragTeams.has(t.id))){
+ const qualified=t.slots.filter(x=>x.role===M);
+ qualified.forEach((s,i)=>{s.qualification=fixedTeams.has(t.id)?'fixed':'coupled';});
+ if(t.id==='kaiser'){
+  for(const [station,lift] of [['Mittelstation','Kaisersteinbahn I'],['Bergstation','Kaisersteinbahn II']]){
+   const head=qualified.find(s=>s.home===station);head.qualification='technician';head.leadLift=lift;
+  }
+ }else{
+  const head=qualified.find(s=>s.home===t.drive)||qualified[0];head.leadLift=t.units[0];
+  if(['dorf','spitz','jaeger'].includes(t.id))head.qualification='technician';
+ }
+}
+for(const [id,count,permanent] of [['patrol-kaiser',15,8],['patrol-jakob',9,4]]){
+ const t=teams.find(t=>t.id===id);
+ t.slots=Array.from({length:count},(_,i)=>({role:i<permanent?M:S,qualification:i<permanent?(i<permanent*0.75?'coupled':'fixed'):'station',home:'Pisten- und Rettungsdienst',phase:[0,1,2,3,4,5,0,2,4,0,1,2,3,4,5][i],firstAid:true}));
+}
 // Stagger the optional extra permanent machinists across the six-day cycle.
 let reservePhase=0;
-for(const t of teams){const extra=t.slots.find(a=>a.role===M&&a.phase===1);if(extra)extra.phase=reservePhase++%6;}
+for(const t of teams.filter(t=>!t.support)){const extra=t.slots.find(a=>a.role===M&&a.phase===1);if(extra)extra.phase=reservePhase++%6;}
 const departments=[
  {id:'seilbahnen',name:'Seilbahnen'}, {id:'verwaltung',name:'Verwaltung / Zentrale'},
- {id:'pistendienst',name:'Pistendienst'},{id:'beschneiung',name:'Beschneiung'},
+ {id:'pistendienst',name:'Pisten- und Rettungsdienst'},{id:'beschneiung',name:'Beschneiung'},
  {id:'praeparierung',name:'Pistenpräparierung'},{id:'rettung',name:'Rettung'},
  {id:'werkstatt',name:'Werkstatt'},{id:'marketing',name:'Marketing'},{id:'kassa',name:'Kassa'}
 ];
-const CENTRAL_TARGET=30;
-function departmentOf(p){return p.department||(p.team==='zentrale'?'verwaltung':'seilbahnen');}
+const STRUCTURE_VERSION=3;
+function departmentOf(p){return p.department||(p.team?.startsWith('patrol-')?'pistendienst':p.team==='zentrale'?'verwaltung':'seilbahnen');}
 function departmentName(id){return departments.find(d=>d.id===id)?.name||id||'Nicht zugeordnet';}
-function canLiftWork(p){return ['machinist','station'].includes(p.role)&&(departmentOf(p)==='seilbahnen'||p.team==='zentrale'&&p.role==='machinist'||p.liftReliefQualified===true&&p.liftReliefAvailable===true);}
-function roleLabel(p){return roles[p.role]||p.qualification||p.role||'–';}
+const isPatrol=p=>p?.team?.startsWith('patrol-')===true;
+function age(p,day){if(!dayOK(p?.birthDate)||!dayOK(day))return null;let n=Number(day.slice(0,4))-Number(p.birthDate.slice(0,4));if(day.slice(5)<p.birthDate.slice(5))n--;return n;}
+function qualification(p){return p?.qualification||(p?.role==='machinist'?'coupled':p?.role==='leader'?'technician':'station');}
+function canLiftWork(p,day){if(!p)return false;if(p.role==='apprentice')return age(p,day)>=18&&p.stationTrained===true;return ['machinist','station','leader'].includes(p.role)&&p.team!=='zentrale'&&(departmentOf(p)==='seilbahnen'||isPatrol(p)||p.role==='leader');}
+function canDrive(p,team,day){if(!canLiftWork(p,day)||dragTeams.has(team))return false;const q=qualification(p);return q==='technician'||q==='coupled'||q==='fixed'&&fixedTeams.has(team);}
+function eligible(p,slot,day){return canLiftWork(p,day)&&(!slot.drive||canDrive(p,slot.team,day));}
+function roleLabel(p){
+ if(p.role==='leader')return 'Betriebsleitung · Seilbahntechniker/in';
+ if(p.role==='apprentice')return 'Lehrling'+(p.birthDate?' · geb. '+p.birthDate.split('-').reverse().join('.'):'');
+ const q=qualification(p),label=q==='technician'?'Seilbahntechniker/in':q==='coupled'?'Maschinist/in · kuppelbar + fix':q==='fixed'?'Maschinist/in · fixgeklemmt':isPatrol(p)?'Pisten- und Rettungsdienst':'Stationsdienst';
+ return (p.leadLift?'Hauptmaschinist/in · ':p.responsible?'Schleppliftverantwortung · ':'')+label;
+}
 const leadership=[
  ['Kaisersteinbahn I','Kaisersteinbahn II'],
  ['Jägerwaldbahn','Kaiserfelsbahn'],
@@ -69,37 +102,57 @@ function addPerson(model,props){
   if(used.has(name)&&seq>female.length*surnames.length*2)name+=' '+seq;
   seq++;
  }while(used.has(name));
- const p={id:'MA-'+String(seq-1).padStart(3,'0'),name,gender:female.includes(name.split(' ')[0])?'female':'male',department:props.team==='zentrale'?'verwaltung':'seilbahnen',...props};
+ const p={id:'MA-'+String(seq-1).padStart(3,'0'),name,gender:female.includes(name.split(' ')[0])?'female':'male',department:props.team?.startsWith('patrol-')?'pistendienst':'seilbahnen',...props};
  model.nextId=seq;model.employees.push(p);return p;
 }
-function ensureCentral(model,day,target=CENTRAL_TARGET){
- if(!model||!dayOK(day)||!Number.isInteger(target)||target<0||target>240)throw Error('Ungültiger Personalstamm oder Reservebedarf.');
- const next=JSON.parse(JSON.stringify(model));
- for(const p of next.employees)p.department??=departmentOf(p);
- const central=next.employees.filter(e=>e.team==='zentrale'&&e.role===M&&e.employment==='permanent');
- const phaseCounts=Array(6).fill(0);
- for(const p of central)phaseCounts[mod(p.phase,6)]++;
- for(let i=central.length;i<target;i++){
-  const phase=phaseCounts.indexOf(Math.min(...phaseCounts));phaseCounts[phase]++;
-  addPerson(next,{role:M,home:'Talzentrale / Verwaltung',team:'zentrale',department:'verwaltung',employment:'permanent',phase,start:day});
- }
- return next;
-}
-function contractProps(s){return {season:s.name||'Winter '+s.start.slice(0,4),start:s.start,end:s.end};}
+function contractProps(s){return {season:s.name||s.season||'Winter '+s.start.slice(0,4),start:s.start,end:s.end};}
+const isPermanentSlot=s=>s.role===M||s.permanent===true;
 function seasonal(model,s){
  if(!seasonOK(s))throw Error('Bitte eine gültige Wintersaison aus der Saisonverwaltung wählen.');
  if(model.hirings.some(h=>s.start<=h.end&&s.end>=h.start))throw Error('Für diesen Zeitraum sind bereits Saisonkräfte eingestellt. Bestehende Verträge bleiben unverändert.');
- for(const t of teams)for(const slot of t.slots.filter(a=>a.role===S))addPerson(model,{...slot,team:t.id,employment:'seasonal',...contractProps(s)});
- model.hirings.push({...contractProps(s),count:teams.reduce((n,t)=>n+t.slots.filter(a=>a.role===S).length,0)});
+ let count=0;
+ for(const t of teams)for(const slot of t.slots.filter(a=>!isPermanentSlot(a))){addPerson(model,{...slot,team:t.id,employment:'seasonal',...contractProps(s)});count++;}
+ model.hirings.push({...contractProps(s),count});
  return model;
 }
 function initialize(s,day){
  if(!seasonOK(s)||!dayOK(day))throw Error('Wintersaison oder Datum ungültig.');
- const model={version:1,nextId:1,anchor:s.start,trainingRotationMonths:2,employees:[],hirings:[],rules:{shiftStart:'07:00',regularEnd:'17:00',lunchStart:'11:30',lunchEnd:'14:00',lunchMinutes:60,weatherStandbyUntil:'14:00',eveningOvertime:true}};
- for(const t of teams)for(const slot of t.slots.filter(a=>a.role===M))addPerson(model,{...slot,team:t.id,employment:'permanent',start:s.start});
- for(const [i,units] of leadership.entries())addPerson(model,{role:'leader',employment:'permanent',phase:mod(i*2,6),home:'Betriebsleitung',start:s.start,units:[...units]});
- for(let i=0;i<8;i++)addPerson(model,{role:'apprentice',employment:'training',phase:mod(i*2,6),trainingIndex:i,trainingStart:s.start,home:'Ausbildung'});
- return ensureCentral(seasonal(model,s),day<s.start?s.start:day);
+ const model={version:1,structureVersion:STRUCTURE_VERSION,nextId:1,anchor:s.start,trainingRotationMonths:2,employees:[],hirings:[],rules:{shiftStart:'07:00',regularEnd:'17:00',lunchStart:'11:30',lunchEnd:'14:00',lunchMinutes:60,weatherStandbyUntil:'14:00',eveningOvertime:true}};
+ for(const t of teams)for(const slot of t.slots.filter(isPermanentSlot))addPerson(model,{...slot,team:t.id,employment:'permanent',start:s.start});
+ for(const [i,units] of leadership.entries())addPerson(model,{role:'leader',qualification:'technician',employment:'permanent',phase:mod(i*2,6),home:'Betriebsleitung',start:s.start,units:[...units]});
+ for(let i=0;i<8;i++){const year=Number(s.start.slice(0,4))-(16+i%5);addPerson(model,{role:'apprentice',qualification:'station',stationTrained:true,birthDate:year+'-'+['02','04','06','08','10','12','03','09'][i]+'-15',employment:'training',phase:mod(i*2,6),trainingIndex:i,trainingStart:s.start,home:'Ausbildung'});}
+ return seasonal(model,s);
+}
+// Upgrade in place conceptually, preserving names/IDs where the new structure
+// permits it. Former records are archived separately, never counted in staffing.
+function restructure(model,settings,day){
+ if(!model||model.structureVersion===STRUCTURE_VERSION)return model;
+ const seasons=(settings?.seasons||[]).filter(seasonOK);
+ const oldH=(model.hirings||[]).map(h=>({...h,type:'winter',name:h.season}));
+ const season=seasons.find(s=>s.start<=day&&day<=s.end)||oldH.find(s=>s.start<=day&&day<=s.end)||seasons.find(s=>s.end>=day)||oldH.at(-1);
+ if(!season)throw Error('Wintersaison für die Personalumstellung fehlt.');
+ const template=initialize(season,day),out=JSON.parse(JSON.stringify(model));
+ out.structureVersion=STRUCTURE_VERSION;out.employees=[];out.hirings=template.hirings;out.nextId=Math.max(Number(model.nextId)||1,...model.employees.map(e=>Number(String(e.id).replace('MA-',''))+1||1));
+ const used=new Set(),existing=model.employees;
+ const pick=(target,when,strictSeason=false)=>{
+  const candidates=existing.filter(e=>!used.has(e.id)&&(target.role==='leader'?e.role==='leader':target.role==='apprentice'?e.role==='apprentice':e.team===target.team&&e.role!=='leader'&&e.role!=='apprentice')&&(!strictSeason||e.employment==='seasonal'&&e.start===when)&&(!when||target.employment!=='seasonal'||e.employment!=='seasonal'||e.start<=when&&when<=e.end));
+  return candidates.sort((a,b)=>{const rank=e=>Number(e.employment!==target.employment)*10+Number(e.role!==target.role)*5+Number(e.home!==target.home)*2+Number(e.phase!==target.phase);return rank(a)-rank(b)||a.id.localeCompare(b.id);})[0];
+ };
+ const add=(target,when,strict=false)=>{
+  const e=pick(target,when,strict),{id,name,gender,...props}=target;
+  if(e){used.add(e.id);const person={...e,...props,id:e.id,name:e.name,gender:e.gender||gender};if(props.employment==='permanent'){person.start=e.employment==='permanent'?e.start:season.start;delete person.end;delete person.season;}if(e.birthDate&&props.role==='apprentice')person.birthDate=e.birthDate;out.employees.push(person);}
+  else addPerson(out,props);
+ };
+ // Prematch all current positions before other contracts.
+ for(const target of template.employees)add(target,season.start);
+ for(const h of oldH.filter(h=>h.start>season.end).sort((a,b)=>a.start.localeCompare(b.start))){
+  const fresh={employees:[],hirings:[],nextId:1};seasonal(fresh,h);for(const t of fresh.employees)add(t,h.start,true);out.hirings.push(fresh.hirings[0]);
+ }
+ // Expired contracts and former central employees remain available in the archive.
+ out.structureArchive={date:day,formerEmployees:existing.filter(e=>!used.has(e.id)),previousEmployees:existing.map(e=>({...e})),previousHirings:model.hirings||[]};
+ // Avoid accidental collisions of generated and retained names.
+ const names=new Set();for(const e of out.employees){if(names.has(e.name)){e.name+=' ('+e.id+')';}names.add(e.name);}
+ return out;
 }
 function hireSeason(model,s){
  if(!model||model.version!==1)throw Error('Personalstamm zuerst anlegen.');
@@ -120,12 +173,12 @@ function rows(model,day,{historical=false,getStatus=duty}={}){
  return model.employees.filter(p=>historical||active(p,day)).map(p=>({...p,department:departmentOf(p),...(p.units?{units:p.units.map(n=>n==='Weltcup-Lift'?'Weltcup':n)}:{}),assignedTeam:assignedTeam(model,p,day),status:getStatus(model,p,day),planned:!!teamById(p.team)?.planned}));
 }
 function summarize(model,day,getStatus=duty){
- const people=rows(model,day,{getStatus}),regular=people.filter(p=>canLiftWork(p)&&!p.planned),planned=people.filter(p=>p.planned);
+ const people=rows(model,day,{getStatus}),regular=people.filter(p=>!['leader','apprentice'].includes(p.role)),patrol=regular.filter(isPatrol),station=regular.filter(p=>!isPatrol(p));
  const byTeam=teams.map(t=>{
-  const roster=people.filter(p=>p.assignedTeam===t.id),staff=roster.filter(p=>p.role!== 'apprentice'),working=staff.filter(p=>p.status==='duty');
+  const roster=people.filter(p=>p.assignedTeam===t.id),staff=roster.filter(p=>p.role!=='apprentice'),working=staff.filter(p=>p.status==='duty');
   return {team:t,staff:staff.length,duty:working.length,machinists:working.filter(p=>p.role===M).length,free:staff.filter(p=>p.status==='free').length,absent:staff.filter(p=>['vacation','sick'].includes(p.status)).length,apprentices:roster.filter(p=>p.role==='apprentice'&&p.status==='duty').length};
  });
- return {regular:regular.length,stationRegular:regular.filter(p=>p.team!=='zentrale').length,central:regular.filter(p=>p.team==='zentrale').length,centralDuty:regular.filter(p=>p.team==='zentrale'&&p.status==='duty').length,duty:regular.filter(p=>p.status==='duty').length,free:regular.filter(p=>p.status==='free').length,vacation:regular.filter(p=>p.status==='vacation').length,sick:regular.filter(p=>p.status==='sick').length,permanent:regular.filter(p=>p.employment==='permanent').length,seasonal:regular.filter(p=>p.employment==='seasonal').length,leaders:people.filter(p=>p.role==='leader').length,leadersDuty:people.filter(p=>p.role==='leader'&&p.status==='duty').length,apprentices:people.filter(p=>p.role==='apprentice').length,apprenticesDuty:people.filter(p=>p.role==='apprentice'&&p.status==='duty').length,planned:planned.length,minimum:teams.filter(t=>!t.planned).reduce((n,t)=>n+t.minimum,0),byTeam};
+ return {regular:regular.length,stationRegular:station.length,patrol:patrol.length,patrolDuty:patrol.filter(p=>p.status==='duty').length,central:0,centralDuty:0,duty:regular.filter(p=>p.status==='duty').length,free:regular.filter(p=>p.status==='free').length,vacation:regular.filter(p=>p.status==='vacation').length,sick:regular.filter(p=>p.status==='sick').length,permanent:people.filter(p=>p.employment==='permanent').length,seasonal:people.filter(p=>p.employment==='seasonal').length,leaders:people.filter(p=>p.role==='leader').length,leadersDuty:people.filter(p=>p.role==='leader'&&p.status==='duty').length,apprentices:people.filter(p=>p.role==='apprentice').length,apprenticesDuty:people.filter(p=>p.role==='apprentice'&&p.status==='duty').length,planned:0,minimum:teams.filter(t=>!t.support&&!t.planned).reduce((n,t)=>n+t.minimum,0),byTeam};
 }
-g.OperationsPersonnel={roles,employment,teams,leadership,dayOK,nextDay,seasonOK,teamById,initialize,hireSeason,active,duty,firstFree,assignedTeam,rows,summarize,female,male,departments,departmentOf,departmentName,canLiftWork,roleLabel,ensureCentral,CENTRAL_TARGET};
+g.OperationsPersonnel={roles,employment,teams,leadership,dayOK,nextDay,seasonOK,teamById,initialize,hireSeason,restructure,active,duty,firstFree,assignedTeam,rows,summarize,female,male,departments,departmentOf,departmentName,canLiftWork,canDrive,eligible,qualification,roleLabel,age,isPatrol,dragTeams,fixedTeams,STRUCTURE_VERSION};
 })(typeof window==='undefined'?globalThis:window);

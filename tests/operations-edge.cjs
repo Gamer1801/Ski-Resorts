@@ -24,7 +24,7 @@ settings={seasons:[season],mode:'manual',override:{snow:100,valleySnow:70},deman
 settings.personnel=S.setPreplan(settings.personnel,day,{'Wettersteinbahn':'closed'},day,settings,true);
 const post=()=>handler(new Request('https://example.invalid/functions/v1/operations',{method:'POST',headers:{'x-operations-secret':'test-secret'}}));
 (async()=>{
- let r=await post();let body=await r.json();assert.equal(r.status,200,JSON.stringify(body));assert.ok(saved.weather.planningSeries.length);assert.equal(staffLive.snapshot.version,7);assert.ok(staffLive.snapshot.stationGroups.length);assert.equal(releases,1);
+ let r=await post();let body=await r.json();assert.equal(r.status,200,JSON.stringify(body));assert.ok(saved.weather.planningSeries.length);assert.equal(staffLive.snapshot.version,8);assert.ok(staffLive.snapshot.stationGroups.length);assert.equal(releases,1);
  old={report:{...saved,evaluatedAt:'2026-12-24T09:00:00Z'}};settings.mode='auto';settings.serverVerified=true;
  r=await post();body=await r.json();assert.equal(r.status,200,JSON.stringify(body));assert.equal(body.automaticWrites,true);assert.equal(releases,2);
  settings.mode='manual';failWeather=true;r=await post();body=await r.json();assert.equal(r.status,500);assert.equal(body.stage,'Wetterabruf');assert.match(body.error,/HTTP 503/);assert.match(logs.join('\n'),/Wetterabruf.*HTTP 503/);assert.equal(releases,3);

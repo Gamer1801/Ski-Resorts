@@ -4,6 +4,7 @@ const P=OperationsPersonnel,A=OperationsAttendance,S=OperationsStaffing,L=Operat
 const day='2026-12-24',season={type:'winter',start:'2026-12-01',end:'2027-04-30'},m=A.upgrade(P.initialize(season,day),day,'training-test');
 m.attendance.since='2027-01-01';
 const apprentice=m.employees.find(p=>p.role==='apprentice'&&P.assignedTeam(m,p,day)==='weltcup');
+apprentice.birthDate='2010-01-15';
 while(P.duty(m,apprentice,day)!=='duty')apprentice.phase=(apprentice.phase+1)%6;
 const items=P.teams.flatMap(t=>t.units.map(name=>({id:name,name,type:'lift',status:'open',operating_hours:'08:30–16:30'})));
 items.push({id:'belt',name:'Übungshang St. Jakob',type:'offer',status:'open'});
@@ -16,7 +17,7 @@ assert.equal(r.kind,'training');assert.equal(r.homeTeam,'weltcup');assert.equal(
 assert.ok(['kaiser','jaeger','wetter','kaiserboden','kaiserfels','mulde'].includes(r.team));
 assert.equal(r.training.reassigned,true);assert.match(r.detail,/Betreuung:/);
 assert.ok(reassigned.plan.slots.some(s=>s.person?.id===r.training.supervisorId&&s.team===r.team&&s.station===r.station));
-assert.ok(reassigned.plan.slots.every(s=>s.person?.role!=='apprentice'));
+assert.ok(reassigned.plan.slots.every(s=>s.person?.role!=='apprentice'||P.age(s.person,day)>=18));
 assert.equal(P.assignedTeam(m,apprentice,day),'weltcup');
 const reopened=view(601,items,m,reassigned.rows);
 assert.equal(get(reopened).team,r.team,'temporary assignment stays with available training team when home lift reopens');
@@ -26,11 +27,11 @@ assert.equal(moved.kind,'training');assert.notEqual(moved.training.lift,r.traini
 const c=view(720,closed,m,reassigned.rows),paused=get(c);assert.equal(paused.kind,'pause');assert.ok(paused.training);
 const sick=A.addSick(m,apprentice.id,day,day,600,day);assert.equal(get(view(600,closed,sick)).kind,'sick');assert.equal(get(view(600,closed,sick)).training,undefined);
 const allClosed=items.map(x=>({...x,status:'closed'})),backup=get(view(600,allClosed));
-assert.equal(backup.kind,'training');assert.equal(backup.training.kind,'theory');assert.equal(backup.team,'zentrale');
+assert.equal(backup.kind,'training');assert.equal(backup.training.kind,'theory');assert.ok(backup.training.supervisorId);assert.notEqual(backup.team,'zentrale');
 const morning=L.build(m,{day,minute:445},closed,null,{},null),trainee=get(morning);
 assert.ok(trainee.training);
 if(trainee.training.station==='Talstation'&&trainee.training.lift==='Kaisersteinbahn I')assert.ok(!morning.lifts.find(l=>l.name==='Kaisersteinbahn I').riders.some(x=>x.id===apprentice.id));
 const snap=L.build(m,{day,minute:600},closed,null,{},morning);
-assert.equal(snap.version,7);assert.equal(get(snap).homeTeam,'weltcup');assert.equal(get(snap).kind,'training');assert.ok(get(snap).training.supervisorName);
+assert.equal(snap.version,8);assert.equal(get(snap).homeTeam,'weltcup');assert.equal(get(snap).kind,'training');assert.ok(get(snap).training.supervisorName);
 for(const x of ['operations-staffing.js','operations-lifecycle.js'])assert.equal(fs.readFileSync('js/'+x,'utf8'),fs.readFileSync('supabase/functions/operations/'+x,'utf8'));
 console.log('Apprentices: same-area reassignment, supervisor and no station count, retained home/temporary assignment, fault transfer, lunch, illness, theory fallback, server parity');

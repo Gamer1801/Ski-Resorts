@@ -12,21 +12,29 @@ const planningModes={full:'Vollbetrieb (Annahme)',closed:'Betrieblich geschlosse
 function planningUnits(items=[]){
  return P().teams.filter(t=>!t.planned&&!t.support).flatMap(t=>t.units.map(name=>({team:t.id,name,area:A().area(t.id),item:itemFor(items,name,'lift',aliases[t.id]||[])})).concat(t.id==='uebung'?[{team:t.id,name:'Förderband St. Jakob',area:A().area(t.id),item:itemFor(items,'Übungshang St. Jakob','offer',['förderbandübungshangstjakob','förderbandstjakob'])}]:[]));
 }
-// A recurring season rule is the baseline; explicit dates override it.
+// Individual season bounds are binding; explicit dates override recurring patterns only within them.
 const seasonPatterns={daily:'Täglich',weekend:'Nur Wochenende',holiday:'Wochenende und Ferien',demand:'Bei hoher Nachfrage'};
 const dateWeekday=day=>new Date(day+'T12:00:00Z').getUTCDay();
 function seasonFor(settings,day){return (settings?.seasons||[]).find(x=>x.type==='winter'&&x.start<=day&&day<=x.end)||null;}
+function seasonLimit(model,day,name,settings={}){
+ const season=seasonFor(settings,day);
+ if(!season)return settings.seasons?.some(s=>s.type==='winter')?{kind:'season'}:null;
+ const rule=model?.staffingSeasons?.[season.start]?.[name];
+ if(rule&&P().dayOK(rule.start)&&day<rule.start)return {kind:'before',start:rule.start};
+ if(rule&&P().dayOK(rule.end)&&day>rule.end)return {kind:'after',end:rule.end};
+ return null;
+}
 function baseMode(model,day,name,settings={}){
  const season=seasonFor(settings,day);if(!season)return settings.seasons?.some(s=>s.type==='winter')?'closed':'full';
  const r=model.staffingSeasons?.[season.start]?.[name];if(!r)return 'full';
- if(day<r.start||day>r.end)return 'closed';
+ if(seasonLimit(model,day,name,settings))return 'closed';
  const weekend=[0,6].includes(dateWeekday(day)),main=(season.periods||[]).some(p=>p.type==='main'&&p.start<=day&&day<=p.end);
  const demand=g.OperationsDemand?.resolve({...settings,main},day)||{holiday:false,demand:settings.demand||'normal'};
  if(r.pattern==='weekend'&&!weekend||r.pattern==='holiday'&&!weekend&&!demand.holiday||r.pattern==='demand'&&!['high','veryhigh'].includes(demand.demand))return 'closed';
  return 'full';
 }
 function planMode(model,day,name,settings={}){
- if(settings.seasons?.some(s=>s.type==='winter')&&!seasonFor(settings,day))return 'closed';
+ if(seasonLimit(model,day,name,settings))return 'closed';
  const v=model?.staffingPreplans?.[day]?.[name];
  return Object.hasOwn(planningModes,v)?v:baseMode(model||{},day,name,settings);
 }
@@ -38,6 +46,7 @@ function setPreplan(model,day,changes,today=day,settings={},keepFull=false){
  const allowed=new Set(planningUnits().map(u=>u.name)),chosen={...(model.staffingPreplans?.[day]||{})};
  for(const [name,mode] of Object.entries(changes)){
   if(!allowed.has(name)||!(mode==='inherit'||Object.hasOwn(planningModes,mode)))throw Error('Ungültige Anlage oder Planungsart.');
+  if(mode!=='inherit'&&seasonLimit(model,day,name,settings))continue;
   const season=seasonFor(settings,day),hasRule=!!season&&!!model.staffingSeasons?.[season.start]?.[name];
   if(mode==='inherit'||(mode==='full'&&!keepFull&&!hasRule&&baseMode(model,day,name,settings)==='full'))delete chosen[name];else chosen[name]=mode;
  }
@@ -143,7 +152,7 @@ function deployment(model,day,now,items=[],report=null,settings={},{forecast=fal
  const units=[],requirements=[],excluded=[],restricted=[];
  for(const t of P().teams.filter(t=>!t.planned&&!t.support)){
   const add=(name,item,manual=false)=>{const planned=saved[name]||'full',risk=planned==='closed'?null:weatherRisk(planning.find(u=>u.name===name)||{name,item},day,now,report,settings);let state=live?unitState(item,now,report,settings,{manual,planned}):forecastState(planned);if(!live&&planned==='full'&&risk)state={kind:'weather',reason:risk};else if(!live&&planned==='full'&&disposition.has(item?.id)&&!['weltcup','kaiserfels'].includes(t.id))state={kind:'released',reason:disposition.get(item.id)};units.push({team:t.id,name,planned,weatherRisk:risk,...state});return state};
-  const slot=(station,count,drive=false)=>{for(let i=0;i<count;i++)requirements.push({team:t.id,station,drive:drive&&i===0,ordinal:i})};
+  const slot=(station,count,drive=false)=>{for(let i=0;i<count;i++)requirements.push({team:t.id,station,drive:!P().dragTeams.has(t.id)&&drive&&i===0,ordinal:i})};
   let states=[];
   if(t.id==='kaiser'){
    const i=add('Kaisersteinbahn I',itemFor(items,'Kaisersteinbahn I')),ii=add('Kaisersteinbahn II',itemFor(items,'Kaisersteinbahn II'));states=[i,ii];
@@ -174,13 +183,13 @@ function setLunchRequest(model,day,id,away){
 const times=[690,720,750,780],overlap=(a,b)=>a<b+60&&b<a+60;
 function lunch(model,day,plan){
  const bookings=new Map(),lunches=new Map(),rows=[],startLoads=new Map();
- const slots=plan.slots.filter(s=>s.person),reserves=plan.reserves;
+ const slots=plan.slots.filter(s=>s.person&&!s.recalled),reserves=plan.reserves;
   const isFree=(id,t)=>!(bookings.get(id)||[]).some(b=>overlap(b,t))&&(!lunches.has(id)||!overlap(lunches.get(id),t));
  const canRelieve=(p,t)=>isFree(p.id,t)&&(lunches.has(p.id)||times.some(a=>!overlap(a,t)&&isFree(p.id,a)));
  const book=(id,t)=>bookings.set(id,[...(bookings.get(id)||[]),t]);
  const rank=(p,s)=>p.team===s.team?0:A().area(p.team)===A().area(s.team)?1:p.team==='zentrale'?2:3;
  const allowed=(p,s)=>!plan.restricted?.includes(p.team)||p.team===s.team;
- const reserve=(s,t)=>reserves.filter(p=>allowed(p,s)&&(!s.drive||p.role==='machinist')&&canRelieve(p,t)).sort((a,b)=>rank(a,s)-rank(b,s)||a.id.localeCompare(b.id))[0];
+ const reserve=(s,t)=>reserves.filter(p=>P().isPatrol(p)&&A().area(p.team)===A().area(s.team)&&allowed(p,s)&&P().eligible(p,s,day)&&canRelieve(p,t)&&!(bookings.get(p.id)||[]).some(b=>Math.abs(t-b)<75)).sort((a,b)=>rank(a,s)-rank(b,s)||a.id.localeCompare(b.id))[0];
  const requests=slots.map(s=>({slot:s,away:requestAway(model,day,s.person)})).sort((a,b)=>Number(b.slot.drive)-Number(a.slot.drive)||a.slot.person.id.localeCompare(b.slot.person.id));
  for(const r of requests.filter(r=>r.away)){
   const s=r.slot,id=s.person.id;let found=false;
@@ -191,7 +200,7 @@ function lunch(model,day,plan){
    if(s.drive){
     // A qualified colleague on the other station may travel up only if their own
     // station is simultaneously covered by another qualified available employee.
-    const options=slots.filter(x=>x.team===s.team&&x.station!==s.station&&!x.drive&&x.person.role==='machinist'&&canRelieve(x.person,t));
+    const options=slots.filter(x=>x.team===s.team&&x.station!==s.station&&!x.drive&&P().eligible(x.person,s,day)&&canRelieve(x.person,t));
     for(const other of options){
      const replacement=reserve(other,t);if(!replacement)continue;
      book(other.person.id,t);book(replacement.id,t);lunches.set(id,t);startLoads.set(t,(startLoads.get(t)||0)+1);
@@ -211,16 +220,16 @@ function lunch(model,day,plan){
  }
  for(const p of reserves){
   const t=times.find(t=>isFree(p.id,t));
-  if(t===undefined){rows.push({person:p,team:p.team,station:'Reserve',away:false,uncovered:true});continue;}
-  lunches.set(p.id,t);rows.push({person:p,team:p.team,station:'Reserve',start:t,end:t+60,away:false});
+  if(t===undefined){rows.push({person:p,team:P().assignedTeam(model,p,day)||'apprentice',station:'Reserve',away:false,uncovered:true});continue;}
+  lunches.set(p.id,t);rows.push({person:p,team:P().assignedTeam(model,p,day)||'apprentice',station:'Reserve',start:t,end:t+60,away:false});
  }
- for(const p of model.employees.filter(e=>['leader','apprentice'].includes(e.role)&&A().status(model,e,day,plan.now||{day,minute:1439})==='duty')){
+ for(const p of model.employees.filter(e=>['leader','apprentice'].includes(e.role)&&!slots.some(s=>s.person.id===e.id)&&!reserves.some(p=>p.id===e.id)&&A().status(model,e,day,plan.now||{day,minute:1439})==='duty')){
   rows.push({person:p,team:p.role==='leader'?'leader':P().assignedTeam(model,p,day),station:p.role==='leader'?'Betriebsleitung':'Ausbildung',start:720,end:780,away:false,nonStation:true});
  }
- return rows.sort((a,b)=>(a.start??10000)-(b.start??10000)||a.team.localeCompare(b.team)||a.person.id.localeCompare(b.person.id));
+ return rows.sort((a,b)=>(a.start??10000)-(b.start??10000)||String(a.team||'').localeCompare(String(b.team||''))||a.person.id.localeCompare(b.person.id));
 }
 // Employee activity is a snapshot of the current planning model, not attendance telemetry.
-const liveLabels={awaiting:'Wartet / spätere Ankunft',evening:'Abenddienst',travel:'Anfahrt zur Station',staffRide:'Personalfahrt läuft',loading:'Beschickung läuft',garage:'Garagierung läuft',clearing:'Betriebsende / Auslauf',shutdown:'Abstellen / Nachbereitung',station:'Stationsdienst',preparation:'Betriebsvorbereitung',wrapup:'Nachbereitung',relief:'Mittagsablöse',pause:'Mittagspause',weather:'Wetterbereitschaft',reserve:'Ablösereserve',leader:'Betriebsleitung',training:'Ausbildung',check:'Einsatz prüfen',recall:'Notreserve vorgeschlagen',home:'Wetter-Dienstende',off:'Dienstende / noch nicht im Dienst',free:'Dienstfrei',vacation:'Urlaub',sick:'Krank',other:'Dienst'};
+const liveLabels={patrol:'Pisten- und Rettungsdienst',awaiting:'Wartet / spätere Ankunft',evening:'Abenddienst',travel:'Anfahrt zur Station',staffRide:'Personalfahrt läuft',loading:'Beschickung läuft',garage:'Garagierung läuft',clearing:'Betriebsende / Auslauf',shutdown:'Abstellen / Nachbereitung',station:'Stationsdienst',preparation:'Betriebsvorbereitung',wrapup:'Nachbereitung',relief:'Mittagsablöse',pause:'Mittagspause',weather:'Wetterbereitschaft',reserve:'Ablösereserve',leader:'Betriebsleitung',training:'Ausbildung',check:'Einsatz prüfen',recall:'Notreserve vorgeschlagen',home:'Wetter-Dienstende',off:'Dienstende / noch nicht im Dienst',free:'Dienstfrei',vacation:'Urlaub',sick:'Krank',other:'Dienst'};
 const teamName=id=>P().teamById(id)?.name||(id==='leader'?'Betriebsleitung':P().departmentName(id));
 function slotUnits(slot,units){
  const own=units.filter(u=>u.team===slot.team);
@@ -237,7 +246,7 @@ const trainingPriority=['kaiser','jaeger','wetter','dorf','spitz','steinkopf','k
 function trainingAssignments(people,plan,pauses,helpers,lunchBy,known,context,settings,now,previousRows=[]){
  const result=new Map(),loads=new Map(),isNow=x=>Number.isInteger(x?.start)&&x.start<=now.minute&&now.minute<x.end;
  const byId=new Map(people.map(p=>[p.id,p]));
- const active=person=>person&&byId.get(person.id)?.status==='duty'&&P().canLiftWork(person)&&!isNow(lunchBy.get(person.id));
+ const active=person=>person&&byId.get(person.id)?.status==='duty'&&P().canLiftWork(person,now.day)&&person.role!=='apprentice'&&!isNow(lunchBy.get(person.id));
  const candidates=[];
  for(const slot of plan.slots){
   if(!slot.person||slot.recalled)continue;
@@ -249,7 +258,7 @@ function trainingAssignments(people,plan,pauses,helpers,lunchBy,known,context,se
    supervisor=replacement?.swap?.relief||null;
   }
   if(!active(supervisor))continue;
-  if(slot.drive&&supervisor.role!=='machinist')continue;
+  if(!P().eligible(supervisor,slot,now.day))continue;
   const available=slotUnits(slot,plan.units).map(u=>{
    const item=known.find(k=>k.name===u.name)?.item;
    if(!item||item.type!=='lift'||item.technical_fault||u.planned==='closed'&&u.kind!=='open'||['weather','home','released'].includes(u.kind))return null;
@@ -265,10 +274,9 @@ function trainingAssignments(people,plan,pauses,helpers,lunchBy,known,context,se
   }).filter(Boolean);
   for(const entry of available)candidates.push({team:slot.team,lift:entry.u.name,station:slot.station,supervisorId:supervisor.id,supervisorName:supervisor.name,role:supervisor.role,kind:'station',closingOnly:entry.closingOnly});
  }
- const theory=plan.reserves.filter(p=>p.team==='zentrale'&&p.role==='machinist'&&active(p)&&!helpers.get(p.id)?.some(isNow))
-  .map(p=>({team:'zentrale',lift:'Talzentrale',station:'Ausbildung',supervisorId:p.id,supervisorName:p.name,role:p.role,kind:'theory'}));
+ const theory=plan.reserves.filter(p=>!P().isPatrol(p)&&p.role==='machinist'&&active(p)&&!helpers.get(p.id)?.some(isNow)).map(p=>({team:p.team,lift:teamName(p.team),station:'Ausbildung',supervisorId:p.id,supervisorName:p.name,role:p.role,kind:'theory'}));
  const previous=new Map(previousRows.filter(r=>r.training).map(r=>[r.person.id,r.training]));
- for(const person of people.filter(p=>p.role==='apprentice'&&p.status==='duty').sort((a,b)=>a.id.localeCompare(b.id))){
+ for(const person of people.filter(p=>p.role==='apprentice'&&p.status==='duty'&&!plan.slots.some(s=>s.person?.id===p.id)).sort((a,b)=>a.id.localeCompare(b.id))){
   const home=person.assignedTeam,prior=previous.get(person.id);
   const local=candidates.filter(c=>A().area(c.team)===A().area(home)&&(loads.get(c.supervisorId)||0)<2&&(!c.closingOnly||prior?.team===c.team&&prior?.lift===c.lift));
   const priority=c=>{const n=trainingPriority.indexOf(c.team);return n<0?99:n;};
@@ -278,6 +286,15 @@ function trainingAssignments(people,plan,pauses,helpers,lunchBy,known,context,se
   if(best){loads.set(best.supervisorId,(loads.get(best.supervisorId)||0)+1);result.set(person.id,{...best,reassigned:best.team!==home});}
  }
  return result;
+}
+function closureChecks(items,now,report){
+ if(now.minute<420||now.minute>=1020)return [];
+ return items.filter(x=>x.type==='piste'&&x.status==='closed').map(x=>{
+  const k=String(x.map_key||'').toLowerCase(),area=k.startsWith('stjakob:')||k.startsWith('st-jakob:')?'St. Jakob':k.startsWith('kaiserstein:')||g.OperationsRules?.pisteKey(x)?'Kaiserstein':null;
+  const observed=(report?.observations?.[x.id]||[]).some(o=>o.status==='open'&&(!o.at||localDay(o.at)===now.day));
+  if(!area||!(now.minute>=540||observed||x.operation_notice))return null;
+  return {id:x.id,area,name:x.name};
+ }).filter(Boolean);
 }
 function livePersonnel(model,now,items=[],report=null,settings={},previousRows=[]){
  if(!P().dayOK(now?.day)||!Number.isInteger(now.minute)||now.minute<0||now.minute>=1440)throw Error('Ungültiger Live-Zeitpunkt.');
@@ -293,6 +310,8 @@ function livePersonnel(model,now,items=[],report=null,settings={},previousRows=[
  const known=planningUnits(items);
  const isNow=x=>Number.isInteger(x?.start)&&x.start<=minute&&minute<x.end;
  const people=P().rows(model,day,{getStatus:(m,e,d)=>A().status(m,e,d,now)});
+ const patrolWork=A().patrolJobs(model,day,now,[...slotsBy.keys(),...people.filter(p=>isNow(lunchBy.get(p.id))||helpers.get(p.id)?.some(isNow)).map(p=>p.id)]),closures=closureChecks(items,now,report);
+ const assignedChecks=new Set();
  const training=inShift?trainingAssignments(people,plan,pauses,helpers,lunchBy,known,context,settings,now,previousRows):new Map();
  const rows=people.map(person=>{
   const original=person.assignedTeam||(person.role==='leader'?'leader':person.department),slot=slotsBy.get(person.id),meal=lunchBy.get(person.id),reliefs=helpers.get(person.id)||[],activeRelief=reliefs.find(isNow);
@@ -314,8 +333,8 @@ function livePersonnel(model,now,items=[],report=null,settings={},previousRows=[
   if(recalled)return done('recall','Einsatz am ersten freien Tag nur vorgeschlagen; noch nicht als Dienst bestätigt.');
   if(activeRelief)return done('relief','Löst '+activeRelief.forPerson+' ab.',{team:activeRelief.team,station:activeRelief.station,until:activeRelief.end});
   if(isNow(meal))return done('pause',meal.away?'Geplante Pause abseits der Station':meal.station==='Reserve'||meal.nonStation?'Geplantes Pausenfenster':'Geplantes Pausenfenster an der Station',{until:meal.end,...(meal.away||meal.nonStation||meal.station==='Reserve'?{station:'',assignmentLabel:meal.away?'Pause abseits Station · Ort nicht erfasst':'Pause · Ort nicht erfasst'}:{})});
-  if(person.role==='leader')return done('leader','Zuständig für '+(person.units||[]).join(' · '),{team:'leader',station:''});
-  if(person.role==='apprentice'){
+  if(person.role==='leader'&&!slot)return done('leader','Zuständig für '+(person.units||[]).join(' · '),{team:'leader',station:''});
+  if(person.role==='apprentice'&&!slot){
    if(apprenticeTraining){
     const t=apprenticeTraining,why=t.reassigned?(t.kind==='theory'?'Heute keine geeignete Ausbildungsstation im Gebiet verfügbar. ':'Vorübergehender Ausbildungswechsel von '+teamName(original)+'. '):'';
     return done('training',why+'Betreuung: '+t.supervisorName+' · keine selbstständige Stationsbesetzung.',{assignmentLabel:t.lift+' · '+t.station+' · '+(t.kind==='theory'?'Theorieausbildung':'Ausbildung')});
@@ -332,7 +351,14 @@ function livePersonnel(model,now,items=[],report=null,settings={},previousRows=[
    if(hours.length&&minute<Math.min(...hours.map(h=>h.start))&&states.every(u=>u.kind==='open'||/Vor regulärem Betriebsbeginn/.test(u.reason||'')))return done('preparation','Vor der geplanten Öffnungszeit.');
    if(hours.length&&minute>=Math.max(...hours.map(h=>h.end))&&states.every(u=>u.kind==='open'||/Schließungsgrund nicht eindeutig/.test(u.reason||'')))return done('wrapup','Nachbereitung nach Betriebsschluss.');
    if(!opening)return done('check',states.map(u=>u.reason).filter(Boolean).join(' · ')||'Stationsbesetzung vorgesehen, Betriebslage nicht eindeutig.');
-   return done('station',slot.drive?'Antriebsstation · Maschinist erforderlich':'Zugewiesener Stationsdienst');
+   return done('station',(person.role==='leader'?'Krankheitsvertretung · ':person.role==='apprentice'?'Selbstständiger Stationsdienst · ':P().isPatrol(person)?'Personalvertretung · ':'')+(slot.drive?'Antriebsstation · qualifiziert':'Zugewiesener Stationsdienst'));
+  }
+  if(P().isPatrol(person)){
+   const job=patrolWork.find(j=>j.person===person.id),area=A().area(person.team);
+   if(job)return done('patrol',({rescue:'Rettungseinsatz / Erste Hilfe',secure:'Absperrungen und Sicherung',control:'Kontrollfahrt',support:'Unterstützung'})[job.type]+' · '+job.location,{assignmentLabel:area+' · '+job.location,patrolTask:job});
+   const check=closures.find(c=>c.area===area&&!assignedChecks.has(c.id));if(check){assignedChecks.add(check.id);return done('patrol','Absperrung und Gesperrt-Schild kontrollieren · '+check.name,{assignmentLabel:area+' · '+check.name,closureCheck:check.id});}
+   const shift=minute<540?'Morgendliche Kontrollfahrt · Markierungen, Netze und Schilder prüfen':minute>=960?'Pistenabschlusskontrolle · Absperrungen prüfen':minute>=690&&minute<840?'Für Ablösen und Pistenaufträge verfügbar':'Kontrollfahrten, Schneeräumung und Unterstützung nach Bedarf';
+   return done('patrol',shift,{assignmentLabel:area+' · Pisten- und Rettungsdienst'});
   }
   if(reserves.has(person.id)){
    if(plan.restricted.includes(person.team))return done('weather','Gebundene Bereitschaft an der eigenen Anlage.',{station:''});
@@ -340,7 +366,7 @@ function livePersonnel(model,now,items=[],report=null,settings={},previousRows=[
   }
   return done('other','Regulärer Dienst.',{station:''});
  });
- return {rows,plan,now};
+ return {rows,plan,now,patrolWork,closures};
 }
-g.OperationsStaffing={unitState,deployment,requestAway,setLunchRequest,lunch,planningModes,planningUnits,plannedUnits,planMode,baseMode,setPreplan,seasonPatterns,setSeasonPlan,operationalClosure,weatherRisk,forecastDisposition,livePersonnel,liveLabels};
+g.OperationsStaffing={unitState,deployment,requestAway,setLunchRequest,lunch,planningModes,planningUnits,plannedUnits,planMode,baseMode,seasonLimit,setPreplan,seasonPatterns,setSeasonPlan,operationalClosure,weatherRisk,forecastDisposition,closureChecks,livePersonnel,liveLabels};
 })(globalThis);

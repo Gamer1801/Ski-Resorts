@@ -56,39 +56,68 @@ function status(m,p,d,now,simulate=true){
  return current(m,'leaves',p,d)?'vacation':'duty';
 }
 const stJakob=new Set(['steinalm','dorf','spitz','steinkopf','hochkopf','scharten','uebung']);
-const area=t=>t==='zentrale'?'Talzentrale':stJakob.has(t)?'St. Jakob':'Kaiserstein';
+const area=t=>t==='zentrale'?'Talzentrale':stJakob.has(t)||t==='patrol-jakob'?'St. Jakob':'Kaiserstein';
 function slotsFor(t){
  const slots=[];
  for(const [station,count] of t.stations){
   let drive=t.id==='kaiser'?['Mittelstation','Bergstation'].includes(station):t.drive===station||(t.id==='uebung'&&station.startsWith('Talstation'));
-  for(let i=0;i<count;i++)slots.push({team:t.id,station,drive:drive&&i===0,ordinal:i});
+  for(let i=0;i<count;i++)slots.push({team:t.id,station,drive:!P().dragTeams.has(t.id)&&drive&&i===0,ordinal:i});
  }
  return slots;
 }
 // First staff all drive stations with machinists, then all other stations.
 // Keep home assignments first; transfers use available reserves only.
 function plan(m,day,now={day,minute:1439},{simulate=true,released=[],requirements=null,excluded=[],restricted=[],firstFreeReserve=false}={}){
- const employees=m.employees.filter(p=>P().canLiftWork(p)&&!P().teamById(p.team)?.planned&&status(m,p,day,now,simulate)==='duty'&&!excluded.includes(p.team));
- const slots=requirements?requirements.map(s=>({...s})):P().teams.filter(t=>!t.planned&&!released.includes(t.id)).flatMap(slotsFor);
+ const all=m.employees.filter(p=>P().canLiftWork(p,day)&&!P().teamById(p.team)?.planned&&status(m,p,day,now,simulate)==='duty'&&!excluded.includes(p.team));
+ const assignedJobs=new Set(patrolJobs(m,day,now).filter(j=>j.priority<=1).map(j=>j.person));
+ const available=p=>!P().isPatrol(p)||!assignedJobs.has(p.id);
+ const employees=all.filter(p=>p.role!=='leader'&&available(p));
+ const regular=employees.filter(p=>!P().isPatrol(p)),patrol=employees.filter(P().isPatrol);
+ const slots=(requirements?requirements.map(s=>({...s})):P().teams.filter(t=>!t.support&&!t.planned&&!released.includes(t.id)).flatMap(slotsFor)).map(s=>({...s,drive:s.drive&&!P().dragTeams.has(s.team)}));
  const used=new Set(),recalled=[];
- const pick=(slot,scope,pool=employees)=>{
-  const choices=pool.filter(p=>!used.has(p.id)&&(!slot.drive||p.role==='machinist')&&(scope==='home'?p.team===slot.team:true)&&(!slot.ownOnly||p.team===slot.team)&&(!restricted.includes(p.team)||p.team===slot.team));
-  const score=p=>(p.team===slot.team?0:area(p.team)===area(slot.team)?100:p.team==='zentrale'?150:200)+(p.home===slot.station||p.home==='Talstation'&&slot.station.startsWith('Talstation')?0:p.home==='Wechselbesetzung'?3:7)+(!slot.drive&&p.role==='machinist'?10:0);
+ const homeTeam=p=>P().assignedTeam(m,p,day);
+ const pick=(slot,scope,pool)=>{
+  const choices=pool.filter(p=>!used.has(p.id)&&P().eligible(p,slot,day)&&(scope==='home'?homeTeam(p)===slot.team:true)&&(!slot.ownOnly||homeTeam(p)===slot.team)&&(!restricted.includes(p.team)||p.team===slot.team));
+  const score=p=>(homeTeam(p)===slot.team?0:area(homeTeam(p))===area(slot.team)?100:200)+(p.home===slot.station||p.home==='Talstation'&&slot.station.startsWith('Talstation')?0:p.home==='Wechselbesetzung'?3:7)+(!slot.drive&&p.role==='machinist'?10:0)+(p.role==='apprentice'?1:0)+(slot.drive&&p.leadLift&&(p.home===slot.station||p.home==='Wechselbesetzung')&&homeTeam(p)===slot.team?-10:0);
   choices.sort((a,b)=>score(a)-score(b)||a.id.localeCompare(b.id));
   const p=choices[0];if(p){slot.person=p;used.add(p.id);}
  };
  for(const drive of [true,false]){
   const list=slots.filter(s=>s.drive===drive);
-  for(const s of list)pick(s,'home');
-  for(const s of list)if(!s.person)pick(s,'all');
+  for(const s of list)pick(s,'home',regular);
+  for(const s of list)if(!s.person)pick(s,'all',regular);
  }
- // Optional recall is a proposal only, and only for still-vacant stations.
+ // Patrol is secondary cover; retain one unassigned patrol worker per region
+ // when possible. A rescue/urgent task takes precedence over routine transfers.
+ for(const s of slots.filter(s=>!s.person)){
+  const pool=patrol.filter(p=>patrol.filter(x=>area(x.team)===area(p.team)&&!used.has(x.id)).length>1);
+  pick(s,'all',pool);
+ }
+ const sick=m.employees.some(p=>!P().isPatrol(p)&&p.role!=='leader'&&status(m,p,day,now,simulate)==='sick');
+ if(sick)for(const s of slots.filter(s=>!s.person)){
+  const leaders=all.filter(p=>p.role==='leader'&&all.filter(x=>x.role==='leader'&&!used.has(x.id)).length>1);
+  pick(s,'all',leaders);
+ }
+ // Optional recall remains a proposal, never a confirmed assignment.
  if(firstFreeReserve){
-  const pool=m.employees.filter(p=>P().canLiftWork(p)&&!P().teamById(p.team)?.planned&&P().firstFree(m,p,day)&&!excluded.includes(p.team)&&!current(m,'leaves',p,day)&&!illness(m,p,day,now));
+  const pool=m.employees.filter(p=>P().canLiftWork(p,day)&&p.role!=='leader'&&!P().isPatrol(p)&&P().firstFree(m,p,day)&&!excluded.includes(p.team)&&!current(m,'leaves',p,day)&&!illness(m,p,day,now));
   for(const s of slots.filter(s=>!s.person).sort((a,b)=>Number(b.drive)-Number(a.drive))){pick(s,'all',pool);if(s.person){s.recalled=true;recalled.push(s);}}
  }
- return {slots,recalled,missing:slots.filter(s=>!s.person),transfers:slots.filter(s=>s.person&&s.person.team!==s.team),reserves:employees.filter(p=>!used.has(p.id)),required:slots.length,covered:used.size};
+ return {slots,recalled,missing:slots.filter(s=>!s.person),transfers:slots.filter(s=>s.person&&homeTeam(s.person)!==s.team),reserves:employees.filter(p=>!used.has(p.id)),required:slots.length,covered:used.size};
 }
+// Explicit operational tasks are persisted in the private personnel model.
+function patrolJobs(m,day,now,busyIds=[]){
+ const jobs=(m.patrolJobs||[]).filter(j=>j.day===day&&!j.done&&j.start<=now.minute).sort((a,b)=>a.priority-b.priority||a.start-b.start||a.id.localeCompare(b.id));
+ const pool=now.minute>=420&&now.minute<1020?m.employees.filter(p=>P().isPatrol(p)&&status(m,p,day,now)==='duty'):[],busy=new Set(busyIds);
+ const used=new Set();
+ return jobs.map(j=>{const p=pool.find(p=>area(p.team)===j.area&&!used.has(p.id)&&(j.priority<=1||!busy.has(p.id)));if(p)used.add(p.id);return {...j,person:p?.id||null,name:p?.name||'Noch nicht besetzt'};});
+}
+function addPatrolJob(m,day,minute,areaName,type,location){
+ if(!P().dayOK(day)||!Number.isInteger(minute)||minute<0||minute>=1440||!['Kaiserstein','St. Jakob'].includes(areaName)||!['rescue','secure','control','support'].includes(type)||!String(location||'').trim())throw Error('Bitte Einsatzart, Gebiet und Ort angeben.');
+ const n=copy(m);n.patrolJobs??=[];n.patrolSequence=(n.patrolSequence||0)+1;
+ n.patrolJobs.push({id:'PD-'+n.patrolSequence,day,start:minute,area:areaName,type,location:String(location).trim().slice(0,120),priority:{rescue:0,secure:1,control:2,support:3}[type],done:false});return n;
+}
+function finishPatrolJob(m,id){const n=copy(m),j=n.patrolJobs?.find(j=>j.id===id&&!j.done);if(!j)throw Error('Auftrag nicht gefunden.');j.done=true;return n;}
 function requireModel(m){if(!m?.attendance)throw Error('Personalaktualisierung zuerst durchführen.');}
 function employee(m,id){const p=m.employees.find(x=>x.id===id);if(!p)throw Error('Mitarbeiter nicht vorhanden.');if(P().teamById(p.team)?.planned)throw Error('Geplante Erweiterungen sind nicht im aktiven Personalplan.');return p;}
 function interval(p,a,b){
@@ -103,9 +132,6 @@ function checkCalendar(settings,a,b,m){
 }
 function nextEntry(m,key,e){const a={id:'A-'+m.attendance.next++,...e};m.attendance[key].push(a);return a;}
 function canCover(m,d){
- const central=m.employees.filter(p=>p.team==='zentrale'&&P().active(p,d));
- const centralDuty=central.filter(p=>status(m,p,d,undefined,false)==='duty').length;
- if(central.length>=P().CENTRAL_TARGET&&centralDuty<12)return false;
  return !plan(m,d,{day:d,minute:0},{simulate:false}).missing.length&&m.employees.filter(p=>p.role==='leader'&&status(m,p,d,undefined,false)==='duty').length>=3;
 }
 const annualBudget=m=>Number.isInteger(m.attendance?.annualLeave)&&m.attendance.annualLeave>=0&&m.attendance.annualLeave<=60?m.attendance.annualLeave:24;
@@ -178,6 +204,6 @@ function autoLeave(m,s,season,today){
  return n;
 }
 function pendingVacation(m,season){return !season?0:m.employees.filter(p=>!P().teamById(p.team)?.planned&&P().active(p,season.end)&&!entries(m,'leaves').some(e=>!e.cancelled&&e.person===p.id&&overlap(e.start,e.end,season.start,season.end))).length;}
-function conflicts(m,s,today){try{return entries(m,'leaves').filter(e=>!e.cancelled&&e.end>=today&&ranges(s).some(r=>overlap(e.start,e.end,r.start,r.end)))}catch{return []}}
-g.OperationsAttendance={upgrade,holidayState,illness,status,plan,addLeave,addSick,cancel,autoLeave,conflicts,leaveAccount,annualBudget,setAnnualBudget,slotsFor,area,pendingVacation};
+function conflicts(m,s,today){try{return entries(m,'leaves').filter(e=>!e.cancelled&&m.employees.some(p=>p.id===e.person)&&e.end>=today&&ranges(s).some(r=>overlap(e.start,e.end,r.start,r.end)))}catch{return []}}
+g.OperationsAttendance={upgrade,holidayState,illness,status,plan,addLeave,addSick,cancel,autoLeave,conflicts,leaveAccount,annualBudget,setAnnualBudget,slotsFor,area,pendingVacation,patrolJobs,addPatrolJob,finishPatrolJob};
 })(globalThis);

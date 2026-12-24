@@ -38,7 +38,7 @@ assert.match(src,/if\(!sameTab\|\|!preserve\|\|renderedContent!==content\)/);
 assert.match(src,/OperationsView\.restore\(target,viewState\)/);
 assert.match(src,/phoneEditing\(\).*root\.contains\(el\)/);
 assert.match(css,/\.op-menu-sub\{display:grid;grid-template-columns:minmax\(0,1fr\);gap:3px/);
-assert.match(admin,/operations-view\.js\?v=3\.2d.*operations\.js\?v=3\.2d/);
+assert.match(admin,/operations-view\.js\?v=3\.3.*operations\.js\?v=3\.3/);
 
 // All independent queries start together rather than waiting one by one.
 (async()=>{

@@ -452,3 +452,14 @@
  #operations .op-station-lift>summary{padding:10px}
  #operations .op-station-member .op-staff-name,#operations .op-live-person-card .op-staff-name{min-height:36px}
 }
+
+/* A season closure is not an editable daily override. */
+#operations .op-plan-season-closed{display:flex;flex-direction:column;justify-content:center;gap:3px;min-height:36px;padding:5px 6px;border:1px solid #a87b7b;border-radius:6px;background:#69383e;color:#fff;font-size:.8rem;line-height:1.2;overflow-wrap:normal;box-sizing:border-box}
+#operations .op-plan-season-closed span{font-size:.68rem;color:#f3d9d9;font-weight:400}
+@media(max-width:760px){#operations .op-plan-season-closed{min-height:44px;font-size:.85rem}}
+
+#operations .op-roster-evening{display:grid;gap:6px;padding:10px 0;border-bottom:1px solid #476378}
+#operations .op-roster-evening small{display:block;color:#cadde8}
+#operations .op-roster-evening ul{margin:0;padding-left:1.2rem}
+#operations .op-personnel-month .op-month-evening{box-shadow:inset 0 0 0 1px #342279}
+#operations .op-live-person-card p{overflow-wrap:anywhere}

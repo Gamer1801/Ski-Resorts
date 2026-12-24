@@ -1,0 +1,41 @@
+KAISERSTEIN – UPDATE 3.2e – KOMPLETTVERSION
+24. Dezember 2026
+
+Vollständiger Projektstand einschließlich 3.2d und sämtlicher Vorgängerupdates.
+
+SAISONVORPLANUNG
+- Der individuelle Saisonzeitraum hat Vorrang vor gespeicherten
+  Tagesausnahmen. Verschiebt sich z.B. der Betriebsstart auf den 29.12.,
+  sind alle vorhergehenden Tage in der Wochenplanung geschlossen.
+- Auch nach einem vorgezogenen Saisonende ist kein Betrieb geplant.
+- Vorhandene Tagesausnahmen werden nicht gelöscht; sie sind außerhalb
+  des neuen Zeitraums unwirksam und gelten nur innerhalb des Zeitraums.
+- Wochenplanung (Desktop und Handy) zeigt geschlossene Saison-Tage
+  ausdrücklich mit Datum; Schnellbearbeitung und Vorwochenkopie
+  können außerhalb der Saison keine Öffnung eintragen.
+- Direkter Speicherknopf "Zeitraum speichern" unter Saison; alternativ
+  "Nur Vorschau" und anschließend "Vorplanung speichern".
+- Beim Auswählen einer einzelnen Anlage werden deren vorhandene
+  Saisonregeln in das Formular geladen.
+- Dieselbe Planungslogik gilt für Personal, Wetterbereitschaft und
+  bestehende Betriebsautomatik. Keine Öffnungsfreigabe. Weltcup und
+  Kaiserfelsbahn bleiben manuell geführt. Öffentliche Ansichten und
+  bestehende Statussperren bleiben unverändert.
+
+INSTALLATION
+1. Bestehendes Repository sichern (Git-Commit).
+2. ZIP vollständig entpacken und Inhalt übernehmen. Eigene aktuellere
+   js/config.js und individuelle lokale Änderungen sichern/beibehalten.
+3. Committen, Website wie bisher veröffentlichen und neu laden.
+4. Vollständigen Ordner supabase/functions/operations ersetzen und
+   Edge Function neu deployen: supabase functions deploy operations
+   Bestehende Secrets, JWT- und Cron-Einstellungen unverändert lassen.
+
+SQL: Keine neue Migration seit 3.2d.
+Falls ältere Migrationen fehlen, Hinweise aus START-HIER-3.2d.txt beachten.
+Nicht alle SQL-Dateien oder schema.sql erneut ausführen.
+
+TEST: Automatisierte Tests einschließlich alter Vollbetriebs- und
+Wetterausnahmen, neuer Saisonzeiten, Personalplanung, Regeln und
+simuliertem Speichern in der Administrationsoberfläche.
+Produktive Supabase-Installation und echter Mobilbrowser nicht getestet.

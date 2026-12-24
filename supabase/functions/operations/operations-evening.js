@@ -3,16 +3,20 @@ const groups={kaiserstein:{lift:'Kaisersteinbahn I',pistes:['3','3a'],days:[3,6]
 const minute=t=>typeof t==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(t)?Number(t.slice(0,2))*60+Number(t.slice(3)):NaN;
 const norm=v=>String(v||'').toLowerCase().replace(/^\s*[23468]er[ -]+/,'').replace(/[^\p{L}\p{N}]/gu,'');
 const key=x=>x.type==='piste'?g.OperationsRules.pisteKey(x):norm(x.name);
+// Calendar only: usable for future staff planning without inventing weather or public opening status.
+function calendar(id,day,settings={},dayOfWeek=null){
+ const d=groups[id];if(!d)return null;
+ const c=settings.evening?.[id]||{},start=c.start??d.start,end=c.end??d.end,a=minute(start),b=minute(end);
+ const dateOverride=typeof c.dates?.[day]==='boolean'?c.dates[day]:null;
+ const weekday=dayOfWeek??new Date(day+'T12:00:00Z').getUTCDay(),scheduled=(c.days??d.days).includes(weekday);
+ return {id,start,end,a,b,dateOverride,planned:dateOverride??(c.mode==='off'?false:c.mode==='on'?true:scheduled),valid:Number.isFinite(a)&&Number.isFinite(b)&&a<b};
+}
 function evaluate({now,items,settings={},weather}){
  const rules=g.OperationsRules, by=new Map(), result=[];
  for(const x of items){const k=key(x);if(k==null)continue;if(!by.has(k))by.set(k,x);else by.set(k,null);}
  const match=k=>by.get(norm(k));
  for(const [id,d] of Object.entries(groups)){
- const c=settings.evening?.[id]||{}, start=c.start??d.start,end=c.end??d.end, a=minute(start),b=minute(end),t=now.hour*60+now.minute;
- // A saved calendar-date exception takes precedence over the recurring mode.
- const dateOverride=typeof c.dates?.[now.day]==='boolean'?c.dates[now.day]:null;
- const scheduled=(c.days??d.days).includes(now.weekday);
- const planned=dateOverride??(c.mode==='off'?false:c.mode==='on'?true:scheduled);
+ const c=settings.evening?.[id]||{}, {start,end,a,b,dateOverride,planned,valid}=calendar(id,now.day,settings,now.weekday),t=now.hour*60+now.minute;
  const cancellationReason=dateOverride===false?(c.dateReasons?.[now.day]==='witterungsbedingt'?'witterungsbedingt':'betrieblich'):null;
  const context={...weather,...now};
  function check(k){const x=match(k);if(!x||x.technical_fault||settings.locks?.[x.id]||rules.noticeConstraint(x,context))return 'betrieblich';
@@ -22,7 +26,7 @@ function evaluate({now,items,settings={},weather}){
  const pistes=(d.pistes||[]).filter(k=>c.pistes?.[k]!==false);const members=[...(d.lift?[d.lift]:[]),...pistes,...(d.offer?[d.offer]:[])];
  const checks=members.map(k=>({key:k,id:match(k)?.id,reason:check(k)}));
  if(d.lift){const lift=checks[0];for(const p of checks.slice(1))if(lift.reason)p.reason=lift.reason;const p3=checks.find(x=>x.key==='3');if(p3&&!checks.some(x=>x.key==='3a'&&!x.reason))p3.reason=p3.reason||'betrieblich';if(!checks.slice(1).some(x=>!x.reason))lift.reason=lift.reason||checks.slice(1).find(x=>x.reason)?.reason||'betrieblich';}
- const valid=Number.isFinite(a)&&Number.isFinite(b)&&a<b;const eligible=planned&&valid&&checks.some(x=>!x.reason);const state=!planned?'not_planned':!valid?'invalid':t>=b?'ended':!eligible?'blocked':t<a?'planned':'eligible';
+ const eligible=planned&&valid&&checks.some(x=>!x.reason);const state=!planned?'not_planned':!valid?'invalid':t>=b?'ended':!eligible?'blocked':t<a?'planned':'eligible';
  result.push({id,start,end,planned,eligible,state,dateOverride,cancellationReason,members:checks.map(x=>({...x,eligible:eligible&&!x.reason,active:eligible&&!x.reason&&t>=a&&t<b}))});
  }return result;
 }
@@ -39,5 +43,5 @@ function notice(evening,previous=[]){
  if(available(evening.find(x=>x.id==='jaegerwald'))&&!available(evening.find(x=>x.id==='kaiserstein')))parts.push('Der heutige Nachtskilauf findet an der Jägerwaldbahn auf Piste 1 statt. Unser Skibus bringt euch bequem zum Nachtskilauf.');
  return parts.join(' ');
 }
-g.OperationsEvening={evaluate,cutoff,markers,notice};
+g.OperationsEvening={calendar,evaluate,cutoff,markers,notice};
 })(typeof window==='undefined'?globalThis:window);

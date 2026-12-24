@@ -24,7 +24,7 @@ BEDIENUNG
   pro Anlage/Saison, täglich / Wochenende / Wochenende + Ferien / hohe Nachfrage.
   Änderungen für mehrere Anlagen gleichzeitig möglich. Außerhalb des Zeitraums ist
   die Anlage nicht zur Öffnung vorgesehen. Ohne eigene Regel reguläre Saison.
-- Tagesausnahmen überschreiben die wiederkehrende Regel. "Automatik" löscht die
+- Tagesausnahmen überschreiben die wiederkehrende Regel (seit 3.2e nur innerhalb des Saisonzeitraums). "Automatik" löscht die
   Tagesausnahme, "Betrieb" kann sie ausdrücklich auf vorgesehen setzen.
 - Sondertage: bestehende Tagesbetriebszeiten und Abendplanung direkt öffnen.
   Keine doppelte Speicherung. Tagesplanung und Abendbetrieb bleiben getrennt.

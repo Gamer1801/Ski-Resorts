@@ -9,7 +9,7 @@ const snap=(minute,settings={},list=items,prev=null)=>L.build(m,{day,minute},lis
 const lift=(s,name)=>s.lifts.find(l=>l.name===name),group=(s,team)=>s.stationGroups.find(g=>g.team===team);
 const allMembers=s=>s.stationGroups.flatMap(g=>g.stations.flatMap(st=>st.staff));
 let early=snap(450);
-assert.equal(early.version,7);
+assert.equal(early.version,8);
 assert.equal(lift(early,'Weltcup').arrival,495);assert.equal(lift(early,'Weltcup').phase,'waiting');
 assert.equal(group(early,'weltcup').occupied,0);
 assert.ok(group(early,'weltcup').stations.flatMap(s=>s.pending).length===2);
@@ -44,7 +44,7 @@ for(const t of [700,730,760,790,830]){
  assert.equal(byId.size,members.length,'Nobody can be present at two stations simultaneously');
  for(const g of s.stationGroups)for(const st of g.stations){
   assert.equal(st.occupied,st.staff.filter(x=>!x.additional).length);
-  assert.equal(st.driveCovered,st.staff.some(x=>x.role==='machinist'));
+  assert.equal(st.driveCovered,st.staff.some(x=>x.driveQualified&&!x.additional));
   for(const a of st.away){sawAway=true;assert.ok(!byId.has(a.id));}
  }
  for(const r of s.rows){
