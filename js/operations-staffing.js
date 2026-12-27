@@ -6,7 +6,9 @@ const aliases={weltcup:['weltcup','weltcuplift'],uebung:['übungshang','übungsh
 const itemFor=(items,name,type='lift',alias=[])=>{const list=items.filter(x=>x.type===type&&[norm(name),...alias].includes(norm(x.name)));return list.length===1?list[0]:null};
 const weatherRE=/wetter|wind|sturm|gewitter|sicht|vereis|schnee/i;
 const businessRE=/geringe nachfrage|betriebliche gründe|betriebliche abhängigkeit|betriebliche vorplanung|nebensaison|kein bedarf|betriebsbedingt/i;
-const localDay=t=>Number.isFinite(Date.parse(t))?new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Vienna'}).format(new Date(t)):'';
+const localTimeFormatter=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Vienna',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+const localDayFormatter=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Vienna'});
+const localDay=t=>Number.isFinite(Date.parse(t))?localDayFormatter.format(new Date(t)):'';
 // A dated plan is a staffing assumption only. Never copy a public nightly closure automatically.
 const planningModes={full:'Vollbetrieb (Annahme)',closed:'Betrieblich geschlossen',weather:'Wetterbereitschaft'};
 function planningUnits(items=[]){
@@ -128,7 +130,7 @@ function unitState(item,now,report,settings,{manual=false,planned='full'}={}){
  const rec=fresh?(report.recs||[]).find(r=>r.id===item.id&&r.to===item.status&&r.decision!=='Ignoriert'):null;
  const reason=[notice?.kind,rec?.ruleReason,rec?.reason].filter(Boolean).join(' · ');
  const hours=g.OperationsRules?.effectiveHours(item,context,settings)||{start:540,end:990};
- const localMinute=t=>{const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Vienna',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(t));return Number(parts.find(p=>p.type==='hour').value)*60+Number(parts.find(p=>p.type==='minute').value);};
+ const localMinute=t=>{const parts=localTimeFormatter.formatToParts(new Date(t));return Number(parts.find(p=>p.type==='hour').value)*60+Number(parts.find(p=>p.type==='minute').value);};
  const observedFromStart=obs.some(o=>localMinute(o.at)<=hours.start+15);
  let wind=settings.extreme===true||!!(fresh&&report?.weather&&(report.weather.gust>=120||report.weather.code>=95));
  if(fresh&&report?.weather&&g.OperationsRules&&Object.hasOwn(g.OperationsRules.lifts,item.name)&&Number.isFinite(report.weather.gust)){
@@ -192,15 +194,18 @@ function lunch(model,day,plan){
  // Bounded multi-start assignment: compare complete feasible plans rather than
  // committing to the first greedy result. The currently running meals are pinned.
  const variants=plan.allowLateLunch?12:6;
+ const slots=plan.slots.filter(s=>s.person&&!s.recalled),eligible=new Map();
+ for(const slot of slots)eligible.set(slot,plan.reserves.filter(p=>P().isPatrol(p)&&A().area(p.team)===A().area(slot.team)&&P().eligible(p,slot,day)));
+ const away=new Map(slots.map(s=>[s.person.id,requestAway(model,day,s.person)]));
  let best=null,bestScore=Infinity;
  for(let variant=0;variant<variants;variant++){
-  const result=lunchCandidate(model,day,plan,variant);
+  const result=lunchCandidate(model,day,plan,variant,eligible,away);
   const score=result.reduce((sum,r)=>sum+(r.uncovered?(r.away?1000000:100000):0)+(r.start>=810?(r.start-780)*10:0)+(r.swap?3:0),0);
   if(score<bestScore){best=result;bestScore=score;}
  }
  return best||[];
 }
-function lunchCandidate(model,day,plan,variant){
+function lunchCandidate(model,day,plan,variant,eligible,away){
  const times=plan.allowLateLunch?[...normalTimes,810,840,870,900]:normalTimes;const bookings=new Map(),lunches=new Map(),rows=[],startLoads=new Map();
  const slots=plan.slots.filter(s=>s.person&&!s.recalled),reserves=plan.reserves;
   const isFree=(id,t)=>!(bookings.get(id)||[]).some(b=>overlap(b,t))&&(!lunches.has(id)||!overlap(lunches.get(id),t));
@@ -208,7 +213,7 @@ function lunchCandidate(model,day,plan,variant){
  const book=(id,t)=>bookings.set(id,[...(bookings.get(id)||[]),t]);
  const rank=(p,s)=>p.team===s.team?0:A().area(p.team)===A().area(s.team)?1:p.team==='zentrale'?2:3;
  const allowed=(p,s)=>!plan.restricted?.includes(p.team)||p.team===s.team;
- const reserve=(s,t)=>reserves.filter(p=>P().isPatrol(p)&&A().area(p.team)===A().area(s.team)&&allowed(p,s)&&P().eligible(p,s,day)&&canRelieve(p,t)&&!(bookings.get(p.id)||[]).some(b=>Math.abs(t-b)<75)).sort((a,b)=>rank(a,s)-rank(b,s)||((variant%3===1)?(bookings.get(a.id)||[]).length-(bookings.get(b.id)||[]).length:0)||((variant%3===2)?b.id.localeCompare(a.id):a.id.localeCompare(b.id)))[0];
+ const reserve=(s,t)=>(eligible.get(s)||[]).filter(p=>allowed(p,s)&&canRelieve(p,t)&&!(bookings.get(p.id)||[]).some(b=>Math.abs(t-b)<75)).sort((a,b)=>rank(a,s)-rank(b,s)||((variant%3===1)?(bookings.get(a.id)||[]).length-(bookings.get(b.id)||[]).length:0)||((variant%3===2)?b.id.localeCompare(a.id):a.id.localeCompare(b.id)))[0];
  const old=plan.previousLunch||[],priorMinute=plan.previousMinute??-1;
  const people=new Map([...slots.map(s=>s.person),...reserves].map(p=>[p.id,p]));
  // Preserve completed meals, and in-progress meals only when every required
@@ -221,7 +226,7 @@ function lunchCandidate(model,day,plan,variant){
   lunches.set(person.id,r.start);if(r.relief&&people.has(r.relief.id))book(r.relief.id,r.start);if(r.swap&&people.has(r.swap.relief.id))book(r.swap.relief.id,r.start);
   rows.push({...r,person});
  }
- const requests=slots.filter(s=>!lunches.has(s.person.id)).map(s=>({slot:s,away:requestAway(model,day,s.person)})).sort((a,b)=>(variant>=6?reserves.filter(p=>P().isPatrol(p)&&P().eligible(p,a.slot,day)&&A().area(p.team)===A().area(a.slot.team)).length-reserves.filter(p=>P().isPatrol(p)&&P().eligible(p,b.slot,day)&&A().area(p.team)===A().area(b.slot.team)).length:0)||Number(b.slot.drive)-Number(a.slot.drive)||(variant%2?b.slot.person.id.localeCompare(a.slot.person.id):a.slot.person.id.localeCompare(b.slot.person.id)));
+ const requests=slots.filter(s=>!lunches.has(s.person.id)).map(s=>({slot:s,away:away.get(s.person.id)})).sort((a,b)=>(variant>=6?eligible.get(a.slot).length-eligible.get(b.slot).length:0)||Number(b.slot.drive)-Number(a.slot.drive)||(variant%2?b.slot.person.id.localeCompare(a.slot.person.id):a.slot.person.id.localeCompare(b.slot.person.id)));
  for(const r of requests.filter(r=>r.away)){
   const s=r.slot,id=s.person.id;let found=false;
   for(const t of times.filter(t=>!plan.allowLateLunch||priorMinute<0||t>=Math.ceil((plan.now?.minute??0)/30)*30).sort((a,b)=>Number(a>=810)-Number(b>=810)||(variant%4===0?(startLoads.get(a)||0)-(startLoads.get(b)||0):0)||a-b)){

@@ -1,0 +1,85 @@
+KAISERSTEIN – PRÜFSTAND 3.4c
+27.12.2026
+
+54/54 automatisierte Testdateien erfolgreich.
+Alle bisherigen 53 Tests (Versionsprüfungen/Mock an neue API angepasst)
+plus ein neuer 3.4c-Regressionssuite.
+
+Lokaler Performancevergleich (Node.js v24, simulierte Supabase- und Wetterdienste):
+- Original 3.4a+3.4b FINAL: 16,33 s für drei Edge-Function-Aufrufe
+  (manuell, auto, erzwungener Wetterabruf-Fehler).
+- Nach Optimierung der wiederholten CPU-Berechnungen: 1,98 s gleicher Test.
+- 3.4c abschließend: 1,48 s für die erweiterte Suite, zusätzlich konkurrierende
+  Aufrufe, Intervall und wechselnde Starkschneefall-/Sturmlage.
+- Einzelne wechselnde Starkschnee-/Sturmbewertung: 169 ms in dieser lokalen
+  Testausführung. Diese Werte sind keine Garantie für produktive Laufzeiten.
+
+Geprüft: vollständige lokale Edge-Function-Ausführung mit Mock-Diensten,
+echte konkurrierende Promises, Fehlerrückfall, normale Busy-Antwort, bewusste
+Lease-Token-Weitergabe, neue SQL-RPCs statisch (kein produktiver DB-Test),
+getrennte Stationswerte, Altdaten-Kompatibilität, Speicherung im Admin-Harness,
+Streckenabschnitt, fehlende Wetterwerte, Piste 16a inkl. Sicht-/Schneekriterien,
+Status-/Abhängigkeitsgleichheit des optimierten Prognosepfads, vorhandene
+Personal-/Pausen-/Pistendienst-/Funkbuch-/Abend-/Vorplanungsregeln.
+Öffentliche HTML-Dateien und js/config.js sind bytegleich mit 3.4b FINAL.
+Alle geänderten Regelmodule wurden für Browser und Edge Function gespiegelt.
+
+Keine Live-Deployment- oder SQL-Ausführung auf Supabase; produktive
+CPU-Grenzen, Wetterquellen und Realtime-Verhalten nach Installation prüfen.
+Die Tests prüfen fiktive Simulationslogik, keine realen Sicherheitsvorgaben.
+
+Testdateien (0 = erfolgreich):
+0 tests/admin-overview.cjs
+0 tests/apprentice-reassignment.cjs
+0 tests/day-hours-form.cjs
+0 tests/day-hours.cjs
+0 tests/dayplan-mobile.cjs
+0 tests/dependency-diagnostics.cjs
+0 tests/evening-date-form.cjs
+0 tests/evening-special-dates.cjs
+0 tests/expired-fault.cjs
+0 tests/lifecycle-personalwege.cjs
+0 tests/notice-checkbox.cjs
+0 tests/notice-dedup.cjs
+0 tests/offer-reasons.cjs
+0 tests/operation-notice.cjs
+0 tests/operations-34b-final.cjs
+0 tests/operations-34b.cjs
+0 tests/operations-34c.cjs
+0 tests/operations-attendance.cjs
+0 tests/operations-connected-routes.cjs
+0 tests/operations-demand.cjs
+0 tests/operations-edge.cjs
+0 tests/operations-evening.cjs
+0 tests/operations-integrated-preplan.cjs
+0 tests/operations-lifecycle.cjs
+0 tests/operations-mobile.cjs
+0 tests/operations-personnel-live.cjs
+0 tests/operations-personnel-ui.cjs
+0 tests/operations-personnel.cjs
+0 tests/operations-planner.cjs
+0 tests/operations-priority.cjs
+0 tests/operations-rules.cjs
+0 tests/operations-season-report.cjs
+0 tests/operations-seasons.cjs
+0 tests/operations-staffing-preplan.cjs
+0 tests/operations-staffing.cjs
+0 tests/operations-stations-live.cjs
+0 tests/operations-view.cjs
+0 tests/personnel-structure-33.cjs
+0 tests/planning-button-routing.cjs
+0 tests/priority-integration.cjs
+0 tests/public-notices.cjs
+0 tests/restriction-statistics.cjs
+0 tests/snow-archive.cjs
+0 tests/snow-condition.cjs
+0 tests/snow-fallback.cjs
+0 tests/snow-forecast.cjs
+0 tests/snow-integration.cjs
+0 tests/snow-official.cjs
+0 tests/snow-report.cjs
+0 tests/snow-statistics.cjs
+0 tests/technical-fault.cjs
+0 tests/technical-statistics.cjs
+0 tests/weather-altitude-readiness.cjs
+0 tests/weather-windows.cjs

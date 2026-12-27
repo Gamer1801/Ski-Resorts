@@ -1,0 +1,93 @@
+KAISERSTEIN – UPDATE 3.4c (KOMPLETTPAKET)
+27. Dezember 2026
+
+Ausgangsbasis: Kaiserstein 3.4a + 3.4b FINAL. Alle bisherigen Projektdateien,
+Regeln, Personal- und Pistenfunktionen und bisherigen SQL-Dateien sind enthalten.
+Keine neuen Pisten, keine neue Karte, keine Änderung der öffentlichen HTML-Seiten.
+
+INSTALLATION (wenn 3.4b FINAL bereits installiert ist)
+1. Website und Supabase sichern; eigene js/config.js und lokale Anpassungen behalten.
+2. Automatik auf manuell stellen. Den minütlichen Cron-Job vorübergehend anhalten
+   und laufende operations-Aufrufe beenden lassen (alte Lease ggf. bis 5 Minuten).
+   Nur den Job pausieren, nicht löschen. Secrets und Zeitplan behalten.
+3. Im Supabase SQL Editor EINMAL die neue Datei ausführen:
+      supabase/update-3.4c.sql
+   Die Migration ist wiederholbar; sie löscht keine Datensätze und ändert
+   keine öffentlich zugänglichen Tabellen oder Policies.
+4. Den kompletten Ordner supabase/functions/operations aus diesem Paket
+   ersetzen und die Edge Function operations neu deployen (nicht nur index.ts).
+5. Website-Dateien übernehmen/veröffentlichen und Admin mit Strg+F5 neu laden.
+6. Cron wieder aktivieren. Im manuellen Modus "Jetzt neu bewerten" testen:
+   aktuelle Uhrzeit im Personal-Live-Stand, Wetter, Tagesplan, Empfehlungen.
+   Wetter & Gäste > Wetter & Schnee > Wetterprofile der Anlagen prüfen.
+   Bei Problemen die [OPERATIONS] Dauer- und Fehlerzeilen der Functions-Logs
+   prüfen. Erst nach erfolgreichem Test wieder Automatik aktivieren.
+
+Falls 3.4b FINAL noch nicht installiert ist:
+- Vorherige erforderliche Migrationen entsprechend den bisherigen START-HIER-
+  Dateien installieren, einschließlich 3.1g (Personal-Live-Tabelle) und
+  2.5.6-lock (Bewertungssperre). 3.4b-final.sql erst ausführen, wenn die
+  Funktion live einen gültigen Personalstand geliefert hat. Die neue
+  3.4c.sql braucht die vorhandene Lease und die operations_apply-Funktion,
+  aber nicht den Trigger in 3.4b-final.sql selbst.
+- Keine vorherigen Änderungen oder Datenbanktabellen blind neu anlegen.
+
+NEU: STABILITÄT UND PERFORMANCE
+- Wetter (vier Höhenstufen), Schneebericht, Schneequalität, Lawinenbericht
+  und unabhängige Statusdetails werden gleichzeitig abgerufen. Die eigentliche
+  Betriebsentscheidung wartet auf die benötigten Ergebnisse.
+- Eine Personalberechnung bei ausgelassenen Bewertungen (Intervall/Nacht/
+  Modus), höchstens zwei bei einer vollständigen erfolgreichen Bewertung.
+  Der zweite Lauf bleibt absichtlich: neue Empfehlungen können Sicherungs-
+  und Freigabeaufträge verändern; automatische Statusänderungen müssen
+  vorher gegen eine gültige Stationsbesetzung geprüft werden.
+- Qualifikationsprüfung für die zwölf Pausenplanvarianten wird einmal
+  vorbereitet, Datumsformatierer werden wiederverwendet, Zukunftsprognosen
+  berechnen nur Status und Abhängigkeiten statt ungenutzter Begründungstexte.
+  Die eigentlichen Empfehlungen behalten ihre ausführlichen Begründungen.
+- Meteo-Abrufe haben ein Zeitlimit; die alte Bewertung bleibt bei einem
+  fehlgeschlagenen Abruf gespeichert. Der Personalstand wird soweit möglich
+  trotzdem fortgeschrieben. Fehler werden mit Stufe protokolliert.
+- Gleichzeitige Cron-/Admin-Aufrufe starten keine doppelte Bewertung mehr;
+  eine laufende Bewertung wird als regulärer Wartezustand gemeldet.
+  Eine abgebrochene Function blockiert nur bis zum Ablauf ihrer auf 90 s
+  begrenzten, bei Bedarf erneuerbaren Lease. Schreiboperationen werden in
+  Supabase mit dem gültigen Lease-Token abgesichert, damit kein alter Lauf
+  über einen neueren Stand schreibt. Eine bereits alte 5-Minuten-Lease
+  aus der vorherigen Version kann noch ihre ursprüngliche Laufzeit haben.
+- Die letzte verfügbare Personal-Live-Information wird bei einem vorüber-
+  gehenden Abruffehler aufbewahrt und ausdrücklich als nicht live markiert.
+- Fachlogik bleibt in getrennten Modulen. Neue Bereiche können später als
+  eigenständige Module angeschlossen werden. Abhängige Statusänderungen
+  bleiben bewusst geordnet und in der bestehenden SQL-Transaktion.
+
+NEU: STATIONSWETTER
+- Tal- und Bergstation jeder Anlage: jeweilige Höhen, stündliche modellierte
+  Temperatur, Böen, Sichtweite, Schneefallmenge und Summe über drei Stunden.
+- Schneefallgrenzen getrennt je Station konfigurierbar und speicherbar.
+  Der bisherige gemeinsame Wert wird ohne Verlust für beide übernommen,
+  bis getrennte Werte eingetragen werden. Die Kaisersteinbahn-Mittelstation
+  ist bei den jeweiligen Sektionen beschriftet.
+- Starker Schneefall an einer Station oder einem Höhenabschnitt löst die
+  jeweilige Schneefallbewertung aus (auch ohne starken Wind). Bestehende
+  Rückkehr-/Restbetriebslogik bleibt erhalten, die Schneemengen und
+  Beruhigungsphasen werden pro Station bzw. Abschnitt bewertet.
+- Keine erfundenen Sensorwerte: Höhenmodell wird interpoliert, fehlende
+  Werte sind unbekannt. Die Höhen der noch nicht eingezeichneten Bahnen
+  Weltcup/Kaiserfelsbahn sind vorläufig; ihre bisher manuelle Betriebsweise
+  bleibt erhalten. Schneebericht/Schneehöhe bleiben eigenständige Daten.
+- Modellwerte sind für die Simulation, keine echten Sicherheitsgrenzwerte.
+
+NEU: PISTE 16a (STEINHANG)
+- Codes 0–3, 71, 73 und 85 zulässig (klar/bedeckt, leichter bzw. mäßiger
+  Schneefall und leichte Schneeschauer). Codes 75 und 86 (stark) gesperrt,
+  andere bisher nicht zugelassene Wetterbedingungen bleiben ausgeschlossen.
+- Sicht mindestens 1000 m, bisherige Schneemindestwerte, Saisonbedingungen,
+  Zugangs- und Rückfahrbedingungen bleiben unverändert. Piste 3 unverändert.
+
+PRÜFUNG
+54 lokale automatisierte Testdateien, einschließlich bisheriger Tests,
+besonderer Neuschneefälle, Stationsgrenzen, Abhängigkeiten und Fehlersimulation.
+Die tatsächliche Produktionsinstanz wurde nicht verändert oder getestet.
+Siehe PRUEFSTAND-3.4c.txt. Die CPU-Zeit im Supabase-Isolat kann nur nach der
+Installation mit dessen Live-Logs verifiziert werden.

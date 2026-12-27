@@ -15,7 +15,8 @@ const profile=(name,s={})=>{
  const d=profiles[key(name)];if(!d)return null;
  const x=s.weatherProfiles?.[key(name)]||{};
  const min=finite(x.min)?clamp(x.min,1700,2500):d[0],max=finite(x.max)?clamp(x.max,1700,2500):d[1];
- return {min:Math.min(min,max),max:Math.max(min,max),limit:finite(x.limit)&&x.limit>=.5&&x.limit<=20?x.limit:d[2],configured:finite(x.min)&&finite(x.max)};
+ const valid=v=>finite(v)&&v>=.5&&v<=20,limit=valid(x.limit)?x.limit:d[2];
+ return {min:Math.min(min,max),max:Math.max(min,max),limit,talLimit:valid(x.talLimit)?x.talLimit:limit,bergLimit:valid(x.bergLimit)?x.bergLimit:limit,configured:finite(x.min)&&finite(x.max)};
 };
 function band(e,response){
  const h=response?.hourly;if(!Array.isArray(h?.time))return null;
@@ -41,25 +42,38 @@ function accumulation(w,e,day,m,hours){
  const values=Array.from({length:hours},(_,i)=>{const t=previous(day,m-i*60);return point(w,e,t.day,t.minute)?.snowfall;});
  return values.every(finite)?values.reduce((a,b)=>a+b,0):null;
 }
+function stationWeather(name,w,s,day,m){
+ const p=profile(name,s);if(!p)return [];
+ const sites=[{station:key(name)==='Kaisersteinbahn II'?'Talstation (Mittelstation)':'Talstation',elevation:p.min,limit:p.talLimit},{station:key(name)==='Kaisersteinbahn I'?'Bergstation (Mittelstation)':'Bergstation',elevation:p.max,limit:p.bergLimit}];
+ const sample=site=>{
+  const model=point(w,site.elevation,day,m),values=[0,60,120].map(i=>{const t=previous(day,m-i);return finite(s.override?.snowfall)&&s.override.snowfall>=0?s.override.snowfall:point(w,site.elevation,t.day,t.minute)?.snowfall;});
+  const value=finite(values[0])?values[0]:null,threeHours=values.every(finite)?values.reduce((a,b)=>a+b,0):null;
+  const strong=value!==null&&value>=site.limit,accumulated=threeHours!==null&&threeHours>=site.limit*2.5;
+  const recovering=value!==null&&values.slice(1).some(v=>finite(v)&&v>=site.limit)&&!values.slice(0,2).every(v=>finite(v)&&v<site.limit*.75);
+  return {...model,...site,value,threeHours,bad:value===null?null:strong||accumulated||recovering,recovering:!strong&&!accumulated&&recovering};
+ };
+ return sites.map(sample).concat(elevations.filter(e=>e>p.min&&e<p.max).map(e=>sample({station:'Streckenabschnitt',elevation:e,limit:p.talLimit+(p.bergLimit-p.talLimit)*(e-p.min)/(p.max-p.min)})));
+}
 function intensity(name,w,s,day,m){
  const p=profile(name,s);if(!p)return null;
- if(finite(s.override?.snowfall)&&s.override.snowfall>=0)return {value:s.override.snowfall,...p};
- const samples=[p.min,...elevations.filter(e=>e>p.min&&e<p.max),p.max].map(e=>point(w,e,day,m)?.snowfall);
- if(!samples.every(finite))return null;
- return {value:Math.max(...samples),...p};
+ const stations=stationWeather(name,w,s,day,m),known=stations.filter(x=>finite(x.value));if(!known.length)return null;
+ const peak=known.reduce((a,b)=>b.value>a.value?b:a);
+ return {...p,value:peak.value,stations,complete:known.length===stations.length};
 }
 function restriction(name,w,s,day,m){
  if(s.snowfallRestrictions===false)return null;
  const now=intensity(name,w,s,day,m);if(!now)return null;
- const values=[0,60,120].map(i=>{const t=previous(day,m-i);return intensity(name,w,s,t.day,t.minute)?.value;});
- const strong=now.value>=now.limit,accumulated=values.every(finite)&&values.reduce((a,b)=>a+b,0)>=now.limit*2.5;
- const recovering=values.slice(1).some(v=>finite(v)&&v>=now.limit)&&!(values.slice(0,2).every(v=>finite(v)&&v<now.limit*.75));
- return {...now,threeHours:values.every(finite)?values.reduce((a,b)=>a+b,0):null,bad:strong||accumulated||recovering,recovering:!strong&&!accumulated&&recovering};
+ const known=now.stations.filter(x=>finite(x.value)),blocked=known.filter(x=>x.bad);
+ // Prefer the most severe threshold exceedance, rather than the absolute largest
+ // snowfall (the two stations can have independent thresholds).
+ const pick=rows=>rows.reduce((a,b)=>Math.max(b.value/b.limit,(b.threeHours??0)/(2.5*b.limit))>Math.max(a.value/a.limit,(a.threeHours??0)/(2.5*a.limit))?b:a);
+ const critical=pick(blocked.length?blocked:known);
+ return {...now,...critical,bad:blocked.length>0,blockedStations:blocked,complete:now.complete};
 }
 function assessment(name,w,s,day,m,end){
  const r=restriction(name,w,s,day,m);if(!r?.bad)return r;
  let resume=null;
- for(let t=(Math.floor(m/60)+1)*60;t+60<end;t+=60){if(restriction(name,w,s,day,t)?.bad===false&&restriction(name,w,s,day,t+60)?.bad===false){resume=t;break;}}
+ for(let t=(Math.floor(m/60)+1)*60;t+60<end;t+=60){const a=restriction(name,w,s,day,t),b=restriction(name,w,s,day,t+60);if(a?.complete&&b?.complete&&!a.bad&&!b.bad){resume=t;break;}}
  return {...r,resume};
 }
 // Deterministic sub-hour variation only for hourly/repeated gusts; preserve
@@ -94,12 +108,12 @@ function weatherWindow(name,w,s,from,end,setup=0){
   if(x.minute+step<=from||x.minute>=end)continue;
   const local={...w,gust:x.g,direction:x.direction??w.direction,code:x.code??w.code,hour:Math.floor(x.minute/60),minute:x.minute%60,day};
   const v=g.OperationsRules.wind(key(name),local,s),snow=restriction(name,local,s,day,x.minute);
-  const good=finite(v.gust)&&v.gust<v.limit-3&&(local.code??0)<95&&!s.extreme&&!snow?.bad;
+  const good=finite(v.gust)&&v.gust<v.limit-3&&(local.code??0)<95&&!s.extreme&&!snow?.bad&&snow?.complete!==false;
   if(!good||last!==null&&x.minute-last!==step)start=null;
   if(good){start??=Math.max(from,x.minute);if(Math.min(end,x.minute+step)-start>=min+setup)return {known:true,viable:true,start,readyAt:start+setup};}
   last=x.minute;
  }
  return {known:true,viable:false};
 }
-g.OperationsWeather={quarterSeries,localGust,minimumRun,weatherWindow,elevations,profiles,profile,band,point,accumulation,intensity,restriction,assessment};
+g.OperationsWeather={quarterSeries,localGust,minimumRun,weatherWindow,elevations,profiles,profile,band,point,accumulation,stationWeather,intensity,restriction,assessment};
 })(globalThis);

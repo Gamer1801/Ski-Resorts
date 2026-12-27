@@ -55,6 +55,6 @@ assert.deepEqual(done2.logEvents,done.logEvents);
 const edited=L.setProfile(m,'Kaisersteinbahn I',{firstRide:'07:30',garageMinutes:25},items);assert.equal(get(L.build(edited,{day,minute:450},items,null,{},null)).phase,'staffRide');assert.equal(get(L.build(edited,{day,minute:450},items,null,{},null)).finish,1025);assert.equal(m.lifecycleProfiles,undefined);
 assert.throws(()=>L.setProfile(m,'Kaisersteinbahn I',{firstRide:'06:00'},items),/Ungültige Zeiten/);
 const root=path.join(__dirname,'..');for(const j of ['operations-personnel.js','operations-attendance.js','operations-staffing.js','operations-lifecycle.js'])assert.equal(fs.readFileSync(path.join(root,'js',j),'utf8'),fs.readFileSync(path.join(root,'supabase/functions/operations',j),'utf8'));
-const server=fs.readFileSync(path.join(root,'supabase/functions/operations/index.ts'),'utf8');assert.ok(server.indexOf('await publishStaffLive(s,now,day,hour);')<server.indexOf("if((cron&&s.mode==='off')"));
+const server=fs.readFileSync(path.join(root,'supabase/functions/operations/index.ts'),'utf8');assert.match(server,/if\(\(cron&&s.mode==='off'\).*await staffOnly\(\)/);
 const sql=fs.readFileSync(path.join(root,'supabase/update-3.1g-live.sql'),'utf8');assert.match(sql,/ENABLE ROW LEVEL SECURITY/);assert.match(sql,/FOR SELECT TO authenticated USING \(public.is_resort_admin\(\)\)/);assert.match(sql,/REVOKE ALL .* anon, authenticated/);
 console.log('Lifecycle: prep, load, staff ride, ready, runout, garage, finished, fixed/drag, dated closure, weather, evening, profile and private server parity passed');

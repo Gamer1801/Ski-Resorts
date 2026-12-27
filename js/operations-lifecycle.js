@@ -84,7 +84,8 @@ function setProfile(model,name,values,items=[]){
  result.lifecycleProfiles[name]=profile(result,u);
  return result;
 }
-function localDay(value){return Number.isFinite(Date.parse(value))?new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Vienna'}).format(new Date(value)):'';}
+const localDayFormatter=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Vienna'});
+function localDay(value){return Number.isFinite(Date.parse(value))?localDayFormatter.format(new Date(value)):'';}
 function eveningWindow(name,day,report,settings,previous,current,h,items){
  const id=name==='Kaisersteinbahn I'?'kaiserstein':name==='Jägerwaldbahn'?'jaegerwald':null;if(!id)return null;
  const config=settings.evening?.[id]||{},dateOverride=config.dates?.[day];
