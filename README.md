@@ -1,4 +1,4 @@
-> **Aktueller Stand 3.3:** Vollständiges Projektpaket. Installation und Hinweise: [START-HIER-3.3.txt](START-HIER-3.3.txt).
+> **Aktueller Stand 3.4a + 3.4b FINAL:** Vollständiges Projektpaket. Installation und neue SQL-Migration: [START-HIER-3.4b-Final.txt](START-HIER-3.4b-Final.txt).
 
 # Skigebietsplattform – GitHub Pages + Supabase
 

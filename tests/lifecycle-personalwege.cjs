@@ -57,7 +57,7 @@ const delayed=L.setProfile(m,'Dorfalmbahn',{firstRide:'07:40'},items);
 assert.ok(L.accessPlan(delayed,units.find(u=>u.name==='Hochkopflift')).arrival>get(own,'Hochkopflift').access.arrival);
 const blockedSecond=items.map(x=>x.name==='Spitzalmbahn'?{...x,status:'closed',technical_fault:true}:x);
 const badSecond=at(486,m,blockedSecond);
-for(const name of upper){assert.equal(get(badSecond,name).accessBlocked,true);assert.equal(get(badSecond,name).phase,'check');}
+for(const name of upper){assert.equal(get(badSecond,name).accessBlocked,true);assert.equal(get(badSecond,name).phase,'travel');}
 assert.ok(!badSecond.rows.some(r=>r.kind==='staffRide'&&r.assignmentLabel?.includes('Spitzalmbahn')));
 const up=get(own,'Spitzalmbahn').riders.find(r=>r.station==='Bergstation');assert.ok(up);assert.ok(dorf.riders.some(r=>r.id===up.id));assert.equal(own.rows.find(r=>r.person.id===up.id).personnelRoute.filter(x=>x.kind==='staffRide').length,2);
 assert.equal(get(own,'Spitzalmbahn').steps.find(x=>x.id==='loading').end-get(own,'Spitzalmbahn').steps.find(x=>x.id==='loading').start,25);
@@ -76,6 +76,6 @@ assert.equal(get(done,'Spitzalmbahn').phase,'garaged');
 assert.ok(late.rows.filter(r=>r.person.status==='duty'&&!retained.some(c=>c.id===r.person.id)).every(r=>r.kind==='off'));
 
 const blocked=items.map(x=>x.name==='Dorfalmbahn'?{...x,status:'closed',technical_fault:true}:x);
-const bad=at(445,m,blocked);assert.equal(get(bad,'Spitzalmbahn').phase,'check');assert.ok(!bad.rows.some(r=>r.kind==='staffRide'&&r.assignmentLabel?.includes('Dorfalmbahn')));
+const bad=at(445,m,blocked);assert.equal(get(bad,'Spitzalmbahn').phase,'travel');assert.ok(!bad.rows.some(r=>r.kind==='staffRide'&&r.assignmentLabel?.includes('Dorfalmbahn')));
 assert.equal(fs.readFileSync('js/operations-lifecycle.js','utf8'),fs.readFileSync('supabase/functions/operations/operations-lifecycle.js','utf8'));
 console.log('Personnel routes: seven coupled lifts, existing profile normalization, save shift, area feeders, two-stage Spitz ride, direct valley teams, fault blocking, server parity');

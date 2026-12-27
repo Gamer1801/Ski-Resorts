@@ -21,7 +21,7 @@ function evaluate({now,items,settings={},weather}){
  const context={...weather,...now};
  function check(k){const x=match(k);if(!x||x.technical_fault||settings.locks?.[x.id]||rules.noticeConstraint(x,context))return 'betrieblich';
  if(!weather||weather.snowBlocked||!Number.isFinite(weather.gust)||!Number.isFinite(weather.code)||settings.extreme||weather.gust>=120||weather.code>=95)return 'witterungsbedingt';
- if(x.type==='lift'){const w=rules.wind(k,weather,settings);if(!Number.isFinite(w.gust)||w.bad)return 'witterungsbedingt';}
+ if(x.type==='lift'){if(g.OperationsWeather?.restriction(k,weather,settings,now.day,now.hour*60+now.minute)?.bad)return 'witterungsbedingt';const w=rules.wind(k,weather,settings);if(!Number.isFinite(w.gust)||w.bad)return 'witterungsbedingt';}
  const min=d.offer?25:rules.snow[k];if(min!=null){const depth=d.offer?weather.valleySnow:settings.snow?.[k]??(k==='3a'?weather.valleySnow:weather.snow);if(!Number.isFinite(depth)||depth<(settings.minimums?.[k]??min))return 'witterungsbedingt';}return null;}
  const pistes=(d.pistes||[]).filter(k=>c.pistes?.[k]!==false);const members=[...(d.lift?[d.lift]:[]),...pistes,...(d.offer?[d.offer]:[])];
  const checks=members.map(k=>({key:k,id:match(k)?.id,reason:check(k)}));

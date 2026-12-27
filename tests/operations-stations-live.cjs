@@ -30,7 +30,7 @@ assert.equal(lift(special,'Kaiserfelsbahn').access.arrival,555);
 const upper=lift(w,'Hochkopflift');
 assert.deepEqual(upper.access.legs.filter(x=>x.kind==='staffRide').map(x=>x.lift),['Dorfalmbahn','Spitzalmbahn']);
 assert.ok(upper.access.arrival>=upper.targetArrival);
-assert.equal(upper.readyAt,upper.access.arrival+45);
+assert.equal(upper.readyAt,upper.access.arrival+15);
 assert.equal(upper.warning,upper.readyAt>upper.hours.start?'Zeitkonflikt im Profil':'');
 const changed=items.map(x=>x.name==='Weltcup'?{...x,status:'closed'}:x);
 const closedPlan={personnel:S.setPreplan(m,day,{Weltcup:'closed'},day)};

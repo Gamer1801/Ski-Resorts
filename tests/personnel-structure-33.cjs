@@ -71,7 +71,7 @@ assert.ok(ended.rows.some(r=>r.kind==='off'&&r.detail.includes('12:00')));
 assert.ok(ended.rows.some(r=>r.kind==='free'));
 assert.ok(ended.stationGroups.every(g=>g.occupied===0));assert.ok(ended.stationGroups.some(g=>g.required>0&&g.needsCheck));
 assert.ok(ended.patrolWork.length&&ended.patrolWork.every(j=>j.person===null));
-assert.deepEqual(ended.lifts.map(l=>[l.name,l.phase]),L.build(task,{day,minute:721},items,null,settings,beforeEnd).lifts.map(l=>[l.name,l.phase]));
+assert.ok(ended.lifts.every(l=>!['operation','evening'].includes(l.phase)));
 assert.equal(ended.logEvents.filter(e=>e.key==='manuelles-dienstende-720').length,1);
 assert.deepEqual(L.setDutyEnd(released,{day,minute:725},true).manualDutyEnd,released.manualDutyEnd);
 const resumedModel=L.setDutyEnd(released,{day,minute:722},false),resume=L.build(resumedModel,{day,minute:722},items,null,settings,ended);

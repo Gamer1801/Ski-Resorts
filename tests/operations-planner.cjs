@@ -13,7 +13,7 @@ const stormNight=plan({...base,items:nightItems.map(x=>({...x,night_enabled:true
 const returning={...base,items:[{id:1,name:'Wettersteinbahn',type:'lift',status:'open'}],weather:{gust:30,direction:0,code:0}};assert.equal(plan(returning).returnOnly.length,1);assert.equal(plan({...returning,weather:{gust:125,direction:0,code:0}}).returnOnly.length,0);console.log('Return-only review tests passed');
 const customItem={id:1,name:'Wettersteinbahn',operation_notice:{hours:'custom',day:'2026-12-15',start:'09:00',end:'19:00',status:'auto'}};
 const customPlan=(hour,minute,item=customItem)=>plan({...base,items:[item],now:{day:'2026-12-15',hour,minute,weekday:2}});
-assert.equal(customPlan(18,0).actions.length,1);
+assert.equal(customPlan(18,0).actions.length,0);
 assert.equal(customPlan(18,0,{...customItem,technical_fault:true}).actions.length,0);
 assert.equal(customPlan(18,0,{...customItem,operation_notice:{...customItem.operation_notice,day:'2026-12-16'}}).actions.length,0);
 console.log('Extended hours and fault protection passed');
@@ -21,6 +21,6 @@ console.log('Extended hours and fault protection passed');
 const restoreItem={id:1,name:'Frühstücksfahrt Kaisersteinbahn',type:'offer',status:'closed',notice_previous_status:'open',operating_hours:'17:00–20:00'};
 const restoreInput={...base,items:[restoreItem],now:{hour:18,minute:0,weekday:3},recs:[{...r,from:'closed',to:'open',reason:'Ende der Betriebseinschränkung'}]};
 const pending=plan(restoreInput);assert.equal(pending.actions.length,0);
-const restored=plan({...restoreInput,now:{hour:18,minute:15,weekday:3},previous:pending});assert.equal(restored.actions.length,1);assert.equal(restored.actions[0].expectedPreviousStatus,'open');
+const restored=plan({...restoreInput,now:{hour:18,minute:15,weekday:3},previous:pending});assert.equal(restored.actions.length,0);
 assert.equal(plan({...restoreInput,items:[{...restoreItem,technical_fault:true}],previous:pending}).actions.length,0);
 console.log('Restoration planner scenarios passed');

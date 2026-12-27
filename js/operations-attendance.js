@@ -106,16 +106,30 @@ function plan(m,day,now={day,minute:1439},{simulate=true,released=[],requirement
  return {slots,recalled,missing:slots.filter(s=>!s.person),transfers:slots.filter(s=>s.person&&homeTeam(s.person)!==s.team),reserves:employees.filter(p=>!used.has(p.id)),required:slots.length,covered:used.size};
 }
 // Explicit operational tasks are persisted in the private personnel model.
+// Approximate route centres extracted from the user's existing SVG map.
+const patrolMap={"Piste 6b":[1001.5,287.8],"Piste 10":[843.4,188.6],"Piste 1a":[912.4,287.8],"Piste 3":[1015.6,388.8],"Piste 3a":[1067.8,350.4],"Piste 4":[852.5,378.7],"Piste 2":[902.5,359.2],"Piste 6a":[897.6,203.3],"Piste 7":[762.5,314.0],"Piste 9":[767.6,264.2],"Piste 5":[789.0,353.6],"Piste 6":[943.0,274.1],"Piste 8":[663.0,268.1],"Piste 9a":[719.7,238.7],"Piste 9b":[746.3,254.3],"Piste 11c":[506.3,443.4],"Piste 11b":[565.8,388.4],"Piste 11a":[570.7,312.7],"Piste 11":[646.7,270.7],"Piste 16a":[492.9,300.5],"Piste 13a":[520.1,331.7],"Piste 17":[492.9,209.3],"Piste 15":[491.5,198.7],"Piste 16":[502.9,222.8],"Piste 13":[530.0,206.7],"Piste 12":[622.3,257.2],"Piste 14":[539.6,191.4],"Piste 19":[459.0,208.3],"Piste 18":[433.2,238.2],"Piste 20":[415.7,520.0],"Piste 1":[965.8,305.1],"Dorfalmbahn":[508.9,452.0],"Spitzalmbahn":[537.2,274.1],"Steinalmlift":[602.2,311.0],"Wettersteinbahn":[716.8,309.7],"Jägerwaldbahn":[883.1,328.6],"Kaisersteinbahn I":[1107.3,412.6],"Kaisersteinbahn II":[948.6,234.8],"Kaiserbodenlift":[828.6,285.4],"Muldenlift":[766.0,269.7],"Steinkopfbahn":[477.6,239.0],"Hochkopflift":[399.8,280.0],"Schartenlift":[537.9,185.0],"Übungshang":[407.3,524.1]};
+function patrolDistance(pos,job){
+ if(pos?.location===job.location)return 0;
+ const point=name=>{const key=String(name||'').match(/(?:^|\b)Piste\s+(\d+[a-z]?)/i)?.[1];return patrolMap[name]||patrolMap['Piste '+key]||patrolMap[String(name||'').replace('Übungshanglift','Übungshang')];};
+ const a=point(pos?.location),b=point(job.location);
+ if(a&&b&&pos?.area===job.area)return Math.max(2,Math.min(18,Math.ceil(Math.hypot(a[0]-b[0],a[1]-b[1])/24)));
+ return pos?.area===job.area?7:10;
+}
 function patrolJobs(m,day,now,busyIds=[]){
  const jobs=(m.patrolJobs||[]).filter(j=>j.day===day&&!j.done&&j.start<=now.minute).sort((a,b)=>a.priority-b.priority||a.start-b.start||a.id.localeCompare(b.id));
  const pool=now.minute>=420&&now.minute<1020?m.employees.filter(p=>P().isPatrol(p)&&status(m,p,day,now)==='duty'):[],busy=new Set(busyIds);
  const used=new Set();
- return jobs.map(j=>{const p=pool.find(p=>area(p.team)===j.area&&!used.has(p.id)&&(j.priority<=1||!busy.has(p.id)));if(p)used.add(p.id);return {...j,person:p?.id||null,name:p?.name||'Noch nicht besetzt'};});
+ return jobs.map(j=>{
+  const previous=m.patrolDispatch?.find(x=>x.id===j.id)?.person;
+  const distance=p=>patrolDistance(m.patrolLocations?.[p.id],j);
+  const p=pool.filter(p=>area(p.team)===j.area&&!used.has(p.id)&&!busy.has(p.id)).sort((a,b)=>Number(b.id===previous)-Number(a.id===previous)||distance(a)-distance(b)||a.id.localeCompare(b.id))[0];
+  if(p)used.add(p.id);return {...j,person:p?.id||null,name:p?.name||'Noch nicht besetzt',travelMinutes:p?distance(p):null};
+ });
 }
 function addPatrolJob(m,day,minute,areaName,type,location){
- if(!P().dayOK(day)||!Number.isInteger(minute)||minute<0||minute>=1440||!['Kaiserstein','St. Jakob'].includes(areaName)||!['rescue','secure','control','support'].includes(type)||!String(location||'').trim())throw Error('Bitte Einsatzart, Gebiet und Ort angeben.');
+ if(!P().dayOK(day)||!Number.isInteger(minute)||minute<0||minute>=1440||!['Kaiserstein','St. Jakob'].includes(areaName)||!['rescue','helicopter','secure','control','support'].includes(type)||!String(location||'').trim())throw Error('Bitte Einsatzart, Gebiet und Ort angeben.');
  const n=copy(m);n.patrolJobs??=[];n.patrolSequence=(n.patrolSequence||0)+1;
- n.patrolJobs.push({id:'PD-'+n.patrolSequence,day,start:minute,area:areaName,type,location:String(location).trim().slice(0,120),priority:{rescue:0,secure:1,control:2,support:3}[type],done:false});return n;
+ n.patrolJobs.push({id:'PD-'+n.patrolSequence,day,start:minute,area:areaName,type,location:String(location).trim().slice(0,120),priority:{rescue:0,helicopter:0,secure:1,control:2,support:3}[type],done:false});return n;
 }
 function finishPatrolJob(m,id){const n=copy(m),j=n.patrolJobs?.find(j=>j.id===id&&!j.done);if(!j)throw Error('Auftrag nicht gefunden.');j.done=true;return n;}
 function requireModel(m){if(!m?.attendance)throw Error('Personalaktualisierung zuerst durchführen.');}
@@ -205,5 +219,5 @@ function autoLeave(m,s,season,today){
 }
 function pendingVacation(m,season){return !season?0:m.employees.filter(p=>!P().teamById(p.team)?.planned&&P().active(p,season.end)&&!entries(m,'leaves').some(e=>!e.cancelled&&e.person===p.id&&overlap(e.start,e.end,season.start,season.end))).length;}
 function conflicts(m,s,today){try{return entries(m,'leaves').filter(e=>!e.cancelled&&m.employees.some(p=>p.id===e.person)&&e.end>=today&&ranges(s).some(r=>overlap(e.start,e.end,r.start,r.end)))}catch{return []}}
-g.OperationsAttendance={upgrade,holidayState,illness,status,plan,addLeave,addSick,cancel,autoLeave,conflicts,leaveAccount,annualBudget,setAnnualBudget,slotsFor,area,pendingVacation,patrolJobs,addPatrolJob,finishPatrolJob};
+g.OperationsAttendance={upgrade,holidayState,illness,status,plan,addLeave,addSick,cancel,autoLeave,conflicts,leaveAccount,annualBudget,setAnnualBudget,slotsFor,area,pendingVacation,patrolMap,patrolDistance,patrolJobs,addPatrolJob,finishPatrolJob};
 })(globalThis);

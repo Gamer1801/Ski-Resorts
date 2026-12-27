@@ -1,0 +1,55 @@
+KAISERSTEIN – UPDATE 3.4a – KOMPLETTVERSION
+25. Dezember 2026
+
+WETTER – ERSTER SCHRITT
+- Open-Meteo: vier Höhenstufen 1760, 1950, 2150 und 2345 m (bestehende
+  Tal-/Bergreferenzen plus zwei Zwischenstufen). Stundendaten zu Schneefall,
+  Temperatur, Windböen, Sicht und Nullgradgrenze. Interpolation zwischen
+  den Höhen, nicht tatsächliche Messungen an den Stationen.
+- Wetter & Gäste > Wetter & Schnee: Modelle nach Höhenstufe, Schneefall
+  der letzten vollen Stunde und kumuliert 3, 6 und 24 Stunden.
+- Wetterprofile der Anlagen: untere und obere Höhe sowie anlagenspezifische
+  Starkschneefallgrenze in cm/h. Die Startwerte sind bewusst nur Modellannahmen
+  und müssen an die echten Stationshöhen angepasst werden. Zwischenstufen
+  bei Ausfall eines Einzelabrufs interpoliert, ohne Schneefall aus fehlenden
+  Werten zu erfinden.
+- Auch ohne Wind kann starker Schneefall eine Empfehlung "Geschlossen"
+  oder "In Vorbereitung" auslösen. Stündliche Intensität, aufsummierte
+  3-Stunden-Menge und Beruhigungsphase werden berücksichtigt. Anlagenspezifische
+  Details, Abhängigkeiten und wetterbedingte Personalbereitschaft bleiben
+  verbunden. Bestehende Windgrenzen und die bisherige Windmodellierung
+  werden noch nicht ersetzt. Wetterprofile: Modellgrenzen, keine realen
+  technischen Sicherheitsgrenzen oder Betriebsfreigaben.
+- Obertauern bleibt Referenz für gemeldete Schneehöhen. Die Pisten-Schneehöhen
+  selbst werden in diesem Schritt noch nicht verändert.
+- Testmodus: freie Schneefallannahme für alle Höhen ohne Speicherung;
+  manuelle Wetterkorrektur kann Schneefallintensität global vorgeben.
+- Automatische Schließungslogik nur für bisher automatisch bewertete Anlagen;
+  Weltcup und Kaiserfelsbahn bleiben manuell.
+
+PERSONAL UND ANLAGENABLAUF
+- Schlepplifte: generell 15 Minuten Stationsvorbereitung statt 45.
+  Anfahrt und Personalfahrten bleiben berücksichtigt. Fixgeklemmte
+  Sesselbahnen weiterhin 45 Minuten; gekuppelte Anlagen behalten
+  Beschickung/Personalfahrt/Abstellzeiten.
+- Bei einer geplanten Betriebsbereitschaft nach der regulären Öffnungszeit
+  Empfehlung "In Vorbereitung" mit Grund und voraussichtlicher Uhrzeit.
+- Seltene simulierte Personalverspätung: an etwa einem von 30 Tagen
+  ein ausgewählter Schlepplift um 10–25 Minuten. Tagesgebundene
+  deterministische Auswahl, kein Neulosen bei jeder Aktualisierung.
+  Nur bei ansonsten vorgesehenem Betrieb wirkt sich dies aus; im Wettermenü
+  abschaltbar. Tatsächlich später geplante Personalanfahrten und
+  Vorbereitungszeiten aller automatisch bewerteten Anlagen berücksichtigt.
+- Wetter, technische Störungen, Sperren und Saisonvorplanung behalten
+  Vorrang. Nächste Bewertung prüft die Betriebsbereitschaft erneut.
+
+INSTALLATION
+1. Bestehendes Projekt sichern. ZIP vollständig entpacken und übernehmen.
+   Eigene js/config.js und individuelle lokale Änderungen beibehalten.
+2. Kompletten Ordner supabase/functions/operations ersetzen und
+   Edge Function operations deployen. Bestehende Secrets und Cron beibehalten.
+3. Website veröffentlichen und Admin neu laden. Wetterdaten erneut bewerten.
+Kein neues SQL seit 3.3a. Keine Änderungen der öffentlichen HTML-Seiten.
+50 automatisierte Testskripte einschließlich simulierter Edge Function,
+Neuschnee ohne Wind, Verzögerung, Wiederaufnahme und Stundenprofil.
+Produktive Installation und echte Browseransicht nicht getestet.

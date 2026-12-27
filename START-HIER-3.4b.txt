@@ -1,0 +1,98 @@
+KAISERSTEIN – UPDATE 3.4a + 3.4b – GEMEINSAMES KOMPLETTPAKET
+26. Dezember 2026
+
+INSTALLATION
+1. Bestehende Website und aktuelle Supabase-Einstellungen sichern.
+2. ZIP vollständig entpacken und Projektdateien übernehmen. Die eigene
+   js/config.js (Projekt-URL, öffentlicher Key) und lokale Anpassungen behalten.
+   Nicht die SQL-Dateien einer bestehenden Installation wahllos erneut ausführen.
+3. Den gesamten Ordner supabase/functions/operations ersetzen und die Edge
+   Function operations erneut deployen. Alle vorhandenen Secrets und Cron behalten.
+4. Website veröffentlichen, Admin neu laden (ggf. Strg+F5).
+5. Zuerst im manuellen Bewertungsmodus prüfen, insbesondere die Live-Stations-
+   besetzung, Empfehlungen und Funkbuch. Erst dann Betriebsautomatik aktivieren.
+   Bestehende Personaldaten, Dienstpläne, Wetterprofile und Saisondaten bleiben erhalten.
+
+SUPABASE
+Kein neues SQL gegenüber einer funktionierenden Installation von 3.3a;
+die vorhandenen JSON-Felder und operations_staff_live werden weiterverwendet.
+Falls die Ausgangsversion älter ist, siehe frühere START-HIER-Dateien und
+die zugehörigen Migrationen. Maßgeblich ist der komplette operations-Ordner.
+
+ENTHALTEN
+Alle Funktionen aus 3.4a (siehe START-HIER-3.4a.txt), insbesondere vier
+Wetterhöhenstufen, Starkschneefall, Schnee-Erholungsphase, gespeicherte
+Anlagenprofile, 15 Minuten Schleppliftvorbereitung, seltene Personalverspätung.
+Zusätzlich 3.4b:
+- Stationshöhen aus dem vorhandenen Pistenplan; bereits gespeicherte
+  individuelle Höhen und Grenzwerte haben Vorrang. Weltcup und Kaiserfelsbahn
+  vorläufige Höhen, bis der Kartenumbau fertig ist.
+- Lokale Windberechnung nach Höhenbereich. Gleichförmige Stunden- bzw.
+  Viertelstundenwerte werden deterministisch in vier Modellwerte ergänzt;
+  vorhandene unterschiedliche 15-Minuten-Werte bleiben erhalten. Keine
+  Zufallsneuberechnung während derselben Stunde. Manuelle Korrektur bleibt.
+- Zusammenhängende Zugangs-/Rückfahrbedingungen (Muldenlift, Kaiserboden,
+  Pisten 5/9/9a/9b/10/11/11a, Alternativrouten, Hütten und Verbindungen).
+  Gemeinsame statt unabhängig günstige prognostizierte Zeitfenster.
+- Unterbrechung in Vorbereitung vs. längere Schließung: Tageszustand merkt
+  Abstellarbeiten und erneute Vorbereitung. Abstellarbeiten erst wenn das
+  Wettermodell sie zulässt; kein sofortiges Wiederöffnen nach Garagierung.
+  Mindestrestbetriebszeit als konfigurierbare Modellannahme: 120 Minuten
+  bei kuppelbaren Bahnen, 60 bei den fixen Sesselliften, 45 bei Schleppliften.
+  Die 14-Uhr-Regel bei wetterbedingt noch nie geöffneter Anlage bleibt;
+  ein beobachteter früherer Betrieb wird weiterhin berücksichtigt.
+- Besetzungsprüfung im Anlagenmodell und in Empfehlungen. Kein simulierter
+  laufender Betrieb ohne vollständige Pflichtbesetzung; manuelle Tagesstatus
+  werden für eine Unterbrechung nicht blind umgeschrieben. Bei geschlossener
+  Anlage Personal bis zum Abschluss der Abstellarbeiten berücksichtigen.
+- Alternativer Personalweg mit Skidoo, keine rückwirkend unbestätigten
+  Personalfahrten nach abgeschlossener Anfahrt; Volljährigkeit und Einweisung
+  für selbstständige Stationsbesetzung. Antriebsqualifikation bleibt Pflicht.
+- Förderband St. Jakob: ab individuellem Betriebsschluss (regulär 16 Uhr)
+  keine Stationsanforderung mehr. Die übrigen Anlagen behalten eigene Zeiten.
+- Qualifizierte Mittagsablösen bevorzugt im eigenen Gebiet. Bei fehlender
+  Ablöse zeitlich spätere Stunde suchen. Bereits begonnene und abgeschlossene
+  Pausen werden im Tages-Snapshot nach Möglichkeit beibehalten; offene oder
+  verspätete Ablösen werden im Funkbuch gemeldet. Keine eigenmächtige Aufgabe
+  einer besetzten Station. Bei weiterhin fehlender Ablöse bleibt Warnung offen.
+- Pistendienst: regionale, zeitlich begrenzte automatische Aufträge für
+  Kontrollen, Netze, Beschilderung, Unterstützung; Aufgaben werden über
+  die Live-Snapshots weitergeführt, abgeschlossen und neu zugeteilt.
+  Einstiegsnetze, veröffentlichte Pistensperre, Kontrolle vor Wiederöffnung.
+  Manuell erfassbarer Hubschraubereinsatz mit Pistenauswahl und optionalem
+  kurzem internem Anlagenhalt. Abschluss des Auftrags separat markieren.
+- Funkbuch: Meldungsart, Datum, Anlage und Gebiet; Filter lokal gespeichert.
+  Übersicht zeigt bis zu fünf relevante Meldungen, Detailablauf im Funkbuch.
+  Globales Dienstende unter Personal > Sondermaßnahmen, mit Bestätigung und
+  Sperre solange laufender Anlagenablauf noch nicht abgeschlossen ist.
+- Reguläre automatische und über Empfehlungen akzeptierte öffentliche
+  Statusänderungen nur 08:30–16:30 Uhr; abweichende Tageszeiten berücksichtigt.
+  Abendmarker/-planung weiterhin getrennt. Keine neuen öffentlichen Seiten
+  oder Änderungen an der interaktiven Karte.
+
+LAWINENLAGE
+Wetter & Gäste > Wetter & Schnee: manuelle Warnstufe sowie explizite
+lawinenbedingte Sperren für Pisten und Bahnen am heutigen Tag. Regionale
+Warnstufe wird nicht pauschal als lokale Sperre/Freigabe ausgelegt.
+Optionale Anbindung eines verifizierten offiziellen CAAML-v6-JSON-Feeds:
+  AVALANCHE_REPORT_URL = bestätigte HTTPS-Adresse des Feeds
+  AVALANCHE_REGION_ID = exakte Region-ID aus dem Bulletin
+Nur ein zur aktuellen Uhrzeit gültiger Bericht mit passender Region und
+auswertbarer Gefahrenstufe wird als offizieller Referenzbericht angezeigt.
+Ohne diese Konfiguration oder bei Fehlern steht dort „Kein aktueller
+offizieller Referenzbericht verfügbar“; die manuelle Simulation bleibt möglich.
+Der konkrete Salzburger Datenfeed und die Region sind noch nicht verifiziert.
+Es werden keine realen Sprengungen oder Maschinensteuerungen ausgelöst.
+
+ABNAHME UND GRENZEN
+- Modellannahmen (keine echten Messungen oder Betriebsfreigaben): Windvariation,
+  lokale Grenzwerte, Mindestrestzeit, Garagierung und Wiederaufbau, simulierte
+  Fahrten, Aufgabenzeit und ungefähre räumliche Nähe. Nähe basiert auf Gebiet
+  und letztem Auftrag, nicht auf GPS-Routen; keine reale Rettungsdisposition.
+- Wenn zu wenig qualifiziertes Personal verfügbar ist, wird der Mangel
+  angezeigt und ein Halt empfohlen. Pausen werden nicht fiktiv bestätigt.
+- Für eine bestätigte reale Betriebsfreigabe sind die zuständigen Menschen
+  verantwortlich. Alle neuen Funktionen sind für die SkiResort-Simulation.
+- Keine produktive Supabase-Installation oder echten externen Abfragen
+  durchgeführt. Automatisierte Tests inklusive simulierter Edge Function,
+  DOM-Testansicht und Regressionen sind im Paket enthalten.

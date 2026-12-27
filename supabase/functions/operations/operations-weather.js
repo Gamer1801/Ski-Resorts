@@ -1,0 +1,105 @@
+(function(g){
+'use strict';
+// Model inputs only: the external snow report remains the snow-depth source.
+const elevations=[1760,1950,2150,2345];
+const profiles={
+ 'Kaisersteinbahn I':[1757,2056,4], 'Kaisersteinbahn II':[2056,2345,3], Jägerwaldbahn:[1884,2055,4],
+ Wettersteinbahn:[1884,2126,3], Kaiserbodenlift:[1884,2269,5], Muldenlift:[1956,2106,5],
+ Steinalmlift:[1955,2133,5], Dorfalmbahn:[1760,1958,4], Übungshang:[1762,1814,5],
+ Spitzalmbahn:[1940,2271,3], Steinkopfbahn:[2080,2257,3], Hochkopflift:[2009,2189,4],
+ Schartenlift:[2157,2303,4], Weltcup:[1760,2050,4], Kaiserfelsbahn:[1950,2150,4]
+};
+const key=n=>n==='Übungshanglift'?'Übungshang':n==='Weltcup-Lift'?'Weltcup':n;
+const finite=Number.isFinite, clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+const profile=(name,s={})=>{
+ const d=profiles[key(name)];if(!d)return null;
+ const x=s.weatherProfiles?.[key(name)]||{};
+ const min=finite(x.min)?clamp(x.min,1700,2500):d[0],max=finite(x.max)?clamp(x.max,1700,2500):d[1];
+ return {min:Math.min(min,max),max:Math.max(min,max),limit:finite(x.limit)&&x.limit>=.5&&x.limit<=20?x.limit:d[2],configured:finite(x.min)&&finite(x.max)};
+};
+function band(e,response){
+ const h=response?.hourly;if(!Array.isArray(h?.time))return null;
+ const val=(k,i)=>finite(h[k]?.[i])?h[k][i]:null;
+ return {elevation:e,points:h.time.map((t,i)=>({t,snowfall:val('snowfall',i),temp:val('temperature_2m',i),gust:val('wind_gusts_10m',i),visibility:val('visibility',i),freezing:val('freezing_level_height',i)}))};
+}
+const stamp=(day,m)=>day+'T'+String(Math.floor(m/60)).padStart(2,'0')+':00';
+const indexes=new WeakMap();
+function point(w,e,day,m){
+ const target=stamp(day,m),raw=w?.weatherBands;
+ if(!Array.isArray(raw)||!raw.length)return null;
+ let index=indexes.get(raw);if(!index){index={bands:raw.filter(b=>finite(b.elevation)&&Array.isArray(b.points)).map(b=>({e:b.elevation,byTime:new Map(b.points.map(p=>[p.t,p]))})).sort((a,b)=>a.e-b.e),cache:new Map()};indexes.set(raw,index);}
+ const cacheKey=e+'|'+target;if(index.cache.has(cacheKey))return index.cache.get(cacheKey);
+ const bands=index.bands.map(b=>({e:b.e,p:b.byTime.get(target)})).filter(b=>b.p);
+ if(!bands.length){index.cache.set(cacheKey,null);return null;}
+ const a=bands.filter(b=>b.e<=e).at(-1)||bands[0],b=bands.find(b=>b.e>=e)||bands.at(-1);
+ const f=a.e===b.e?0:(e-a.e)/(b.e-a.e),out={elevation:e};
+ for(const k of ['snowfall','temp','gust','visibility','freezing'])out[k]=finite(a.p[k])&&finite(b.p[k])?a.p[k]+(b.p[k]-a.p[k])*f:null;
+ index.cache.set(cacheKey,out);return out;
+}
+function previous(day,m){if(m>=0)return {day,minute:m};const d=new Date(day+'T12:00Z');d.setUTCDate(d.getUTCDate()-1);return {day:d.toISOString().slice(0,10),minute:m+1440};}
+function accumulation(w,e,day,m,hours){
+ const values=Array.from({length:hours},(_,i)=>{const t=previous(day,m-i*60);return point(w,e,t.day,t.minute)?.snowfall;});
+ return values.every(finite)?values.reduce((a,b)=>a+b,0):null;
+}
+function intensity(name,w,s,day,m){
+ const p=profile(name,s);if(!p)return null;
+ if(finite(s.override?.snowfall)&&s.override.snowfall>=0)return {value:s.override.snowfall,...p};
+ const samples=[p.min,...elevations.filter(e=>e>p.min&&e<p.max),p.max].map(e=>point(w,e,day,m)?.snowfall);
+ if(!samples.every(finite))return null;
+ return {value:Math.max(...samples),...p};
+}
+function restriction(name,w,s,day,m){
+ if(s.snowfallRestrictions===false)return null;
+ const now=intensity(name,w,s,day,m);if(!now)return null;
+ const values=[0,60,120].map(i=>{const t=previous(day,m-i);return intensity(name,w,s,t.day,t.minute)?.value;});
+ const strong=now.value>=now.limit,accumulated=values.every(finite)&&values.reduce((a,b)=>a+b,0)>=now.limit*2.5;
+ const recovering=values.slice(1).some(v=>finite(v)&&v>=now.limit)&&!(values.slice(0,2).every(v=>finite(v)&&v<now.limit*.75));
+ return {...now,threeHours:values.every(finite)?values.reduce((a,b)=>a+b,0):null,bad:strong||accumulated||recovering,recovering:!strong&&!accumulated&&recovering};
+}
+function assessment(name,w,s,day,m,end){
+ const r=restriction(name,w,s,day,m);if(!r?.bad)return r;
+ let resume=null;
+ for(let t=(Math.floor(m/60)+1)*60;t+60<end;t+=60){if(restriction(name,w,s,day,t)?.bad===false&&restriction(name,w,s,day,t+60)?.bad===false){resume=t;break;}}
+ return {...r,resume};
+}
+// Deterministic sub-hour variation only for hourly/repeated gusts; preserve
+// genuine differing 15-minute model inputs and explicit manual overrides.
+function quarterSeries(series,step=60){
+ const result=[],hash=t=>{let h=2166136261;for(const c of t)h=Math.imul(h^c.charCodeAt(0),16777619);return (h>>>0)%1000/999;};
+ const groups=new Map();for(const x of series||[]){const k=x.t?.slice(0,13);if(k)groups.set(k,[...(groups.get(k)||[]),x]);}
+ for(const [k,rows] of groups){
+  if(step===15&&rows.length===4&&!rows.every(x=>x.g===rows[0].g)){result.push(...rows);continue;}
+  const x=rows[0];if(!Number.isFinite(x.g)){result.push(...rows);continue;}
+  const amp=Math.min(5,x.g*.12),direction=hash(k)<.5?-1:1;
+  for(let i=0;i<4;i++){const old=rows.find(y=>y.t.endsWith(':'+String(i*15).padStart(2,'0')))||x;result.push({...old,t:k+':'+String(i*15).padStart(2,'0'),g:Math.max(0,Math.round((x.g+amp*direction*[-1,-.35,.35,1][i])*10)/10),simulated:true});}
+ }
+ return result;
+}
+function localGust(name,w,s){
+ if(s.altitudeWind===false||finite(s.override?.gust)||!w?.weatherBands?.length)return w.gust;
+ const p=profile(name,s);if(!p)return w.gust;
+ const day=w.day||w.series?.[0]?.t?.slice(0,10)||w.at?.slice(0,10),m=(w.hour??0)*60+(w.minute??0);
+ const peak=point(w,2345,day,m)?.gust;
+ const samples=[p.min,...elevations.filter(e=>e>p.min&&e<p.max),p.max].map(e=>point(w,e,day,m)?.gust);
+ return finite(peak)&&samples.every(finite)?Math.max(0,Math.max(...samples)+(finite(w.gust)?w.gust-peak:0)):w.gust;
+}
+const minimumRun=name=>['Kaisersteinbahn I','Kaisersteinbahn II','Jägerwaldbahn','Wettersteinbahn','Dorfalmbahn','Spitzalmbahn','Steinkopfbahn'].includes(name)?120:['Weltcup','Kaiserfelsbahn'].includes(name)?60:45;
+function weatherWindow(name,w,s,from,end,setup=0){
+ const min=finite(s.minimumRun?.[name])&&s.minimumRun[name]>=15?s.minimumRun[name]:minimumRun(name);
+ const step=w.stepMinutes||60,day=w.day||w.series?.[0]?.t?.slice(0,10);
+ const entries=(w.series||[]).filter(x=>x.t?.startsWith(day+'T')).map(x=>({...x,minute:+x.t.slice(11,13)*60+ +x.t.slice(14,16)}));
+ if(!entries.length)return {known:false,viable:null};
+ let start=null,last=null;
+ for(const x of entries){
+  if(x.minute+step<=from||x.minute>=end)continue;
+  const local={...w,gust:x.g,direction:x.direction??w.direction,code:x.code??w.code,hour:Math.floor(x.minute/60),minute:x.minute%60,day};
+  const v=g.OperationsRules.wind(key(name),local,s),snow=restriction(name,local,s,day,x.minute);
+  const good=finite(v.gust)&&v.gust<v.limit-3&&(local.code??0)<95&&!s.extreme&&!snow?.bad;
+  if(!good||last!==null&&x.minute-last!==step)start=null;
+  if(good){start??=Math.max(from,x.minute);if(Math.min(end,x.minute+step)-start>=min+setup)return {known:true,viable:true,start,readyAt:start+setup};}
+  last=x.minute;
+ }
+ return {known:true,viable:false};
+}
+g.OperationsWeather={quarterSeries,localGust,minimumRun,weatherWindow,elevations,profiles,profile,band,point,accumulation,intensity,restriction,assessment};
+})(globalThis);

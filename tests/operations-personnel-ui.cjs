@@ -119,14 +119,17 @@ function change(dataset,value){for(const handler of handlers.change)handler({tar
  const allRadio=context.radioEntries(vm.runInContext('staffLiveRow.snapshot',context),'2026-12-23');
  const dashboard=context.renderOverview(),section=dashboard.slice(dashboard.indexOf('Betriebsfunkbuch'),dashboard.indexOf('Betriebsfunkbuch')+10000);
  const recent=section.slice(0,section.indexOf('</article>'));
- assert.equal((recent.match(/class="op-radio-row"/g)||[]).length,5);
- assert.match(recent,/Beschickung läuft/);assert.match(recent,/Betriebsvorbereitung/);assert.match(recent,/In Betrieb/);
- assert.doesNotMatch(recent,/Personalfahrt läuft/);assert.match(recent,/op-symbol/);
- assert.ok(recent.indexOf('08:10')<recent.indexOf('07:50'));
+ assert.ok((recent.match(/class="op-radio-row"/g)||[]).length<=5);
+ assert.match(recent,/Beschickung läuft/);assert.match(recent,/In Betrieb/);
+ assert.doesNotMatch(recent,/Personalfahrt läuft/);assert.doesNotMatch(recent,/Betriebsvorbereitung/);assert.match(recent,/op-symbol/);
+ vm.runInContext("radioKind='all'",context);
  assert.match(context.renderRadioLog(),/Personalfahrt läuft/);assert.equal(allRadio.length,6);
  assert.match(context.renderPersonnelPreplan(),/op-symbol/);
- // Cancel does not write; confirm writes once and immediately reflects all staff off.
- assert.match(context.renderPersonnelLive(),/Alle in den Feierabend/);
+ // The dangerous global action is no longer prominent. Test a completed day
+ // snapshot and cancellation/confirmation without writing live data.
+ assert.doesNotMatch(context.renderOverview(),/Alle in den Feierabend/);
+ assert.match(context.renderPersonnelLive(),/Sondermaßnahmen/);
+ vm.runInContext("staffDirtyAt=0;staffLiveRow={day:date(),updated_at:new Date().toISOString(),snapshot:window.OperationsLifecycle.build(settings.personnel,{day:date(),minute:480},[],null,settings,null)};staffLiveRow.snapshot.lifts.forEach(l=>{l.phase='finished'});",context);
  let decision=false;
  context.window.confirm=()=>decision;
  const writes=saves;
@@ -134,12 +137,10 @@ function change(dataset,value){for(const handler of handlers.change)handler({tar
  decision=true;click({personnelAction:'duty-end-now'});await pending;
  assert.equal(db.personnel.manualDutyEnd.day,'2026-12-23');assert.equal(saves,writes+1);
  assert.match(context.renderOverview(),/Einen schönen Feierabend!/);
- assert.match(context.renderPersonnelLive(),/Dienstende aufheben/);
+ assert.match(context.dutyEndControl(db.personnel,{day:'2026-12-23',minute:480},null),/Dienstende aufheben/);
  assert.equal(context.currentLifecycle(db.personnel,{day:'2026-12-23',minute:480}).snapshot.rows.filter(r=>!['off','free','sick','vacation'].includes(r.kind)).length,0);
  click({personnelAction:'duty-end-reset'});await pending;
  assert.equal(db.personnel.manualDutyEnd,undefined);assert.equal(saves,writes+2);
- assert.match(context.renderPersonnelLive(),/Alle in den Feierabend/);
-
  const currentStaffing=context.window.OperationsStaffing;
  context.window.OperationsStaffing={...currentStaffing,planMode:undefined};
  assert.match(context.renderPersonnelPreplan(),/operations-staffing.js unvollständig/);

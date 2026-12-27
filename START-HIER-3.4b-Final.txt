@@ -1,0 +1,80 @@
+KAISERSTEIN – UPDATE 3.4a + 3.4b – FINAL
+26. Dezember 2026
+
+Dieses vollständige Paket ersetzt das bisherige 3.4a+3.4b-Komplettpaket.
+Es enthält beide Updates sowie die abschließenden Ergänzungen.
+Keine neuen Pisten, keine neue Karte, keine Änderung öffentlicher HTML-Seiten.
+
+INSTALLATION (ausgehend von einer funktionierenden 3.3a)
+1. Website und Supabase sichern; eigene js/config.js / lokale Anpassungen behalten.
+2. ZIP vollständig entpacken und Projektdateien übernehmen.
+3. Den gesamten Ordner supabase/functions/operations ersetzen und die Edge
+   Function operations erneut deployen. Bestehende Secrets und Cron behalten.
+4. Eine Bewertung im manuellen Modus auslösen und einen aktuellen
+   Personal-Live-Snapshot abwarten. Dann im SQL Editor EINMAL ausführen:
+      supabase/update-3.4b-final.sql
+   Diese neue, idempotente Migration prüft direkte Öffnungsversuche
+   im regulären Gastbetriebsfenster anhand einer aktuellen Stationsbesetzung.
+   Die bisherigen Migrationen nicht noch einmal wahllos ausführen.
+5. Website veröffentlichen, Admin mit Strg+F5 neu laden, im manuellen Modus
+   Stationsbesetzung, Tagesplanung, Pistendienst, Wetter und Funkbuch prüfen.
+   Erst nach erfolgreichem Test Automatik aktivieren.
+   Bei älterer Ausgangsversion die früheren START-HIER-Dateien beachten.
+
+WAS IN DIESEM PAKET NEU HINZUKOMMT
+- Pausenplanung prüft bis zu zwölf vollständige Verteilungen und bevorzugt
+  erfüllte Pausenwünsche, geschulte Ablösung und frühere Zeitfenster.
+  Bereits begonnene/abgeschlossene Pausen werden nach Möglichkeit erhalten.
+  Bei einer nicht lösbaren Unterbesetzung bleibt die Warnung bestehen; es
+  wird kein nicht erfolgter Pausenwechsel vorgetäuscht. Pausen werden bei
+  verspäteter Ablöse nach hinten verschoben, soweit zeitlich möglich.
+- Intern gilt kein Betrieb ohne Pflichtbesetzung. Direkte Wechsel auf offen
+  werden für bekannte Anlagen während der Betriebszeit auch in Supabase
+  geprüft (einschließlich manueller Statusänderungen). Eine geschlossene
+  Anlage zuerst in Vorbereitung setzen, Personal abwarten, dann öffnen.
+  Keine automatische Änderung des öffentlich geplanten Folgetages nach
+  16:30 Uhr. Nachträgliche Ausfälle lösen einen internen Halt aus und erscheinen
+  in den Empfehlungen; öffentliche Änderungen folgen dem Betriebsmodus.
+- Pistendienst: kurze wechselnde Aufträge, Priorisierung, Unterbrechung
+  untergeordneten Auftrags bei dringender Aufgabe, Restdauer und letzte
+  simulierte Position. Für die Näherung der Entfernungen werden relative
+  Streckenmittelpunkte des vorhandenen SVG-Pistenplans genutzt. Neue,
+  noch nicht eingezeichnete Bahnen nutzen eine Gebietsnäherung.
+  Keine echte GPS-Ortung oder gemessene Fahrstrecken.
+- Wetterbedingte Kontrollrunden, Ein-/Abstiegsnetze, veröffentlichte Sperren
+  und Freigabekontrollen bleiben zeitlich begrenzt und regional zugeteilt.
+- Seltene fiktive Erste-Hilfe-Einsätze und noch seltenere Hubschraubereinsätze:
+  stabil ausgewählt nach Datum, nur auf geöffneter Piste während des Tages.
+  Unter Personal > Pisten- und Rettungsdienst abschaltbar. Manuelle
+  Einsätze bleiben möglich. Hubschraubereinsätze sperren die Piste in der
+  internen Empfehlung bis zur anschließenden Freigabekontrolle; bei
+  zugeordneten Anlagen kann ein interner kurzer Halt ausgelöst werden.
+  Keine echten Notrufmeldungen oder Steuerung von Anlagen.
+- Salzburger regionaler Lawinenbericht: Standardquelle ist der öffentlich
+  bereitgestellte CAAML-v6-JSON-Tagesbericht unter
+  https://static.lawinen-warnung.eu/bulletins/JJJJ-MM-TT/JJJJ-MM-TT_AT-05_de_CAAMLv6.json
+  (Schema/Dateinamen: https://static.lawinen-warnung.eu/bulletins/2026-02-15/).
+  Maximal die höchste gültige gemeldete Stufe des Bundeslands wird als
+  Referenz angezeigt, nicht als tatsächliche örtliche Kaiserstein-Warnstufe.
+  Abrufprüfung alle 15 Minuten, Gültigkeitszeit des Berichts maßgeblich.
+  Optional verifizierte Region mit AVALANCHE_REGION_ID und eigener HTTPS-
+  Datenquelle mit AVALANCHE_REPORT_URL als bestehende Supabase Secrets.
+  Bei Ausfall keine erfundene Stufe oder automatische Entsperrung.
+  Unter Wetter & Gäste > Wetter & Schnee örtlich betroffene Anlagen/Pisten
+  auswählen. Ab Modellstufe 3 interne Sicherungsaufträge und
+  Freigabekontrollen; manuelle Sperren müssen weiterhin bewusst aufgehoben
+  werden. Simulierte Sicherung, keine reale Sprengung oder Sprenganweisung.
+- Prüfung der Muldenlift-Zu-/Rückfahrten in Einzel- und Paar-Kombinationen
+  von Anlagenschließungen, zusätzlich zu den bisherigen Sonderfällen.
+
+Alle Inhalte des vorherigen Pakets bleiben erhalten; siehe START-HIER-3.4b.txt.
+Maßgeblich für die Installation und die neue SQL-Datei ist dieses FINAL-Paket.
+
+PRÜFUNG
+Die automatisierten Tests überprüfen die Browser- und Edge-Logik mit
+Testdaten. Produktive Supabase-Installation, tatsächliche Live-Antwort
+des Salzburger Feeds für den heutigen Tag und Datenbank-Trigger unter
+realer Produktionslast sind nicht ausgeführt worden. Die externe
+Referenzquelle wurde anhand ihres veröffentlichten Verzeichnisses
+identifiziert. Prüfe deshalb morgen vor Automatik die Live-Anzeige und
+teste die Öffnung einer nicht besetzten Anlage im manuellen Modus.

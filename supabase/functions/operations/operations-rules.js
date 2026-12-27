@@ -2,7 +2,7 @@
 const lifts={'Kaisersteinbahn I':55,'Kaisersteinbahn II':60,'Jägerwaldbahn':60,'Wettersteinbahn':60,'Kaiserbodenlift':65,'Muldenlift':65,'Steinalmlift':65,'Dorfalmbahn':55,'Übungshang':60,'Spitzalmbahn':65,'Steinkopfbahn':60,'Hochkopflift':65,'Schartenlift':65};
 const factors={'Kaisersteinbahn I':.7,'Kaisersteinbahn II':1,'Jägerwaldbahn':.6,'Wettersteinbahn':1,'Kaiserbodenlift':.75,'Muldenlift':.65,'Steinalmlift':.75,'Dorfalmbahn':.7,'Übungshang':.5,'Spitzalmbahn':.85,'Steinkopfbahn':.9,'Hochkopflift':.8,'Schartenlift':.7};
 const axes={"Dorfalmbahn": 21, "Spitzalmbahn": 9, "Steinalmlift": 41, "Wettersteinbahn": 132, "Jägerwaldbahn": 70, "Kaisersteinbahn I": 133, "Kaisersteinbahn II": 148, "Kaiserbodenlift": 24, "Muldenlift": 153, "Steinkopfbahn": 42, "Hochkopflift": 41, "Schartenlift": 78, "Übungshang": 140};
-function wind(k,w,s){let factor=s.windFactors?.[k]??factors[k];const d=w.direction; if(k==='Hochkopflift'&&(d>=337.5||d<22.5))factor*=.75; if(['Kaisersteinbahn II','Wettersteinbahn','Spitzalmbahn'].includes(k)&&!((d>=45&&d<135)||(d>=225&&d<315)))factor*=.9;if(s.directionModel==='map'&&Number.isFinite(d)&&Number.isFinite(axes[k])){factor=(s.windFactors?.[k]??factors[k])*(.9+.1*Math.abs(Math.sin((d-(s.windAxes?.[k]??axes[k]))*Math.PI/180)));}const limit=s.localLimits?.[k]??lifts[k];return {factor,limit,gust:w.gust*factor,bad:w.gust>=120||w.gust*factor>=limit};}
+function wind(k,w,s){let factor=s.windFactors?.[k]??factors[k];const d=w.direction; if(k==='Hochkopflift'&&(d>=337.5||d<22.5))factor*=.75; if(['Kaisersteinbahn II','Wettersteinbahn','Spitzalmbahn'].includes(k)&&!((d>=45&&d<135)||(d>=225&&d<315)))factor*=.9;if(s.directionModel==='map'&&Number.isFinite(d)&&Number.isFinite(axes[k])){factor=(s.windFactors?.[k]??factors[k])*(.9+.1*Math.abs(Math.sin((d-(s.windAxes?.[k]??axes[k]))*Math.PI/180)));}const limit=s.localLimits?.[k]??lifts[k],base=g.OperationsWeather?.localGust(k,w,s)??w.gust;return {factor,limit,gust:base*factor,bad:w.gust>=120||base*factor>=limit};}
 const snow={'1':25,'1a':35,'2':30,'3':50,'3a':20,'4':65,'5':25,'6':25,'6a':30,'6b':20,'7':60,'8':25,'9':25,'9a':20,'9b':35,'10':55,'11':25,'11a':45,'11b':35,'11c':30,'12':25,'13':25,'13a':55,'14':40,'15':40,'16':30,'16a':80,'17':30,'18':35,'19':20,'20':20};
 const norm=s=>String(s||'').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
 const pisteNames={"1": "Waldabfahrt", "1a": "Kaiserhang", "2": "Sennerabfahrt", "3": "Weltcup Piste", "3a": "Talabfahrt", "4": "Steinseeabfahrt", "5": "Wettersteinmulde", "6": "Rotenhang 1", "6a": "Rotenhang 2", "6b": "Verbindung", "7": "Wettersteilhang", "8": "Wettersteinabfahrt", "9": "Muldenabfahrt 1", "9a": "Muldenverbindung", "9b": "Muldenabfahrt 2", "10": "Muldensteile", "11": "Steiner Abfahrt", "11a": "Steiner Variante", "11b": "Kaiserfinale", "11c": "Kaiserfinale", "12": "Almspitzabfahrt", "13": "Almabfahrt", "13a": "Direttissima", "14": "Hohe Scharte 1", "15": "Hohe Scharte 2", "16": "Steinkopfhang 1", "16a": "Steinhang", "17": "Steinkopfhang 2", "18": "Hochkopfabfahrt", "19": "Steinkopftunnel", "20": "Übungshang"};
@@ -37,7 +37,7 @@ function evaluate(items,w,s){
  w=snowWeather(w,s);
  if(w.snowBlocked){
  const result=evaluateBase(items,{...w,snow:w.snow??0,valleySnow:w.valleySnow??0},s);
- const safe=result.filter(r=>r.to!=='open'&&(['Wind / Wetter','Betriebliche Vorplanung'].includes(r.ruleReason||r.reason)||s.extreme||w.gust>=120||w.code>=95));
+ const safe=result.filter(r=>r.to!=='open'&&(['Wind / Wetter','Starker Schneefall','Personal / Vorbereitung','Betriebliche Vorplanung','Rettungseinsatz','Lawinenbedingte Sperre'].includes(r.ruleReason||r.reason)||s.extreme||w.gust>=120||w.code>=95));
  safe.connections=[null,null];return safe;
  }
 
@@ -52,34 +52,109 @@ function evaluate(items,w,s){
  }return result;
 }
 function evaluateBase(items,w,s){
- const m=new Map(), reasons=new Map(), by=new Map(), dependencyChecks=new Map(), ambiguous=new Set();
- const plannedCache=new Map();const plannedClosed=k=>{if(!plannedCache.has(k))plannedCache.set(k,!!((Object.hasOwn(lifts,k)||k==='Übungshang St. Jakob')&&g.OperationsStaffing?.operationalClosure(s,evaluationDay(w),k)));return plannedCache.get(k);};
- const set=(k,v,r)=>{if(by.has(k)&&!by.get(k).technical_fault&&!s.locks?.[by.get(k).id]&&!noticeConstraint(by.get(k),w)){if(plannedClosed(k)&&v!=='closed'){v='closed';if(r!=='Wind / Wetter')r='Betriebliche Vorplanung';}m.set(k,v);reasons.set(k,r)}};
+ const m=new Map(), reasons=new Map(), by=new Map(), dependencyChecks=new Map(), ambiguous=new Set(),snowDecisions=new Map(),readinessDecisions=new Map();
+ const clock=(w.hour??10)*60+(w.minute??0),lifecycle=s._temporaryPass||clock<510||clock>990?null:s._liveSnapshot;const incidentClosed=id=>[...(s.personnel?.patrolJobs||[]),...(lifecycle?.incidents||[])].some(j=>j.day===evaluationDay(w)&&j.type==='helicopter'&&j.pisteId===id&&(!j.done||j.automatic&&!(lifecycle?.patrolTasks||[]).some(t=>t.id==='incident-release-'+j.id&&t.done)));
+ const avalancheBlocked=id=>{const a=s.avalanche||{},level=a.day===evaluationDay(w)&&a.level>0?a.level:(w.avalancheReport?.status==='current'?w.avalancheReport.level:0);const tasks=(lifecycle?.patrolTasks||[]).filter(t=>t.id==='avalanche-'+id);return a.day===evaluationDay(w)&&a.closed?.includes(id)||!!(lifecycle&&a.exposed?.includes(id)&&(tasks.some(t=>!t.done)||level>=3&&!tasks.some(t=>t.done)));};const plannedCache=new Map();const plannedClosed=k=>{if(!plannedCache.has(k))plannedCache.set(k,!!((Object.hasOwn(lifts,k)||k==='Übungshang St. Jakob')&&g.OperationsStaffing?.operationalClosure(s,evaluationDay(w),k)));return plannedCache.get(k);};
+ const set=(k,v,r)=>{if(incidentClosed(by.get(k)?.id)){v='closed';r='Rettungseinsatz';}if(avalancheBlocked(by.get(k)?.id)){v='closed';r='Lawinenbedingte Sperre';}if(by.has(k)&&!by.get(k).technical_fault&&!s.locks?.[by.get(k).id]&&!noticeConstraint(by.get(k),w)){if(v==='open'&&lifecycle&&by.get(k).type==='piste'&&by.get(k).status!=='open'){
+ const task=(lifecycle.patrolTasks||[]).filter(j=>j.pisteId===by.get(k).id&&j.action==='secure'&&j.transition).at(-1);
+ if(task&&!(lifecycle.patrolTasks||[]).some(j=>j.id==='release-'+task.id&&j.done)){v='preparing';r='Pistenkontrolle vor Wiederöffnung';}
+ }if(plannedClosed(k)&&v!=='closed'){v='closed';if(r!=='Wind / Wetter')r='Betriebliche Vorplanung';}
+ if(v==='open'&&Object.hasOwn(lifts,k)){
+  const item=by.get(k),h=effectiveHours(item,w,s),now=(w.hour??10)*60+(w.minute??0),day=evaluationDay(w),m=Math.max(now,h.start);
+  if(s._forecastAt&&(now<h.start||now>=h.end)){v='closed';r='Außerhalb Betriebszeit';}
+  else {
+  const snowRisk=s._temporaryPass&&!s._skipTemporary?g.OperationsWeather?.restriction(k,w,s,day,m):g.OperationsWeather?.assessment(k,w,s,day,m,h.end);
+  if(snowRisk?.bad&&!(s._skipTemporary&&snowRisk.resume!==null)){snowDecisions.set(k,snowRisk);const enough=snowRisk.resume!==null&&(!lifecycle||h.end-snowRisk.resume>=(s.minimumRun?.[k]??g.OperationsWeather.minimumRun(k)));v=enough&&!s._temporaryPass?'preparing':'closed';r='Starker Schneefall';}
+  else {const runtime=lifecycle?.lifts?.find(l=>l.name===(k==='Übungshang'?'Übungshanglift':k)),group=lifecycle?.stationGroups?.find(a=>a.team===runtime?.team),stationMissing=group?.stations?.some(st=>st.due&&!st.complete&&(runtime.team!=='kaiser'||st.name==='Mittelstation'||(k==='Kaisersteinbahn I'?st.name==='Talstation':st.name==='Bergstation')));
+  const listed=g.OperationsLifecycle?.neededStations(lifecycle,k)||[];
+  const notStaffed=runtime&&now>=h.start&&now<h.end&&item.status!=='open'&&lifecycle?.version===8&&(!listed.length||listed.some(st=>!st.required||!st.complete));
+  const staffing=g.OperationsLifecycle?.staffingBlock(lifecycle,k);const blocked=lifecycle?.manualDutyEnd||runtime?.closure?.terminal||staffing==='Dienstende / Betriebsende';
+  const notReady=runtime?.closure&&(runtime.closure.readyAt==null||runtime.closure.readyAt>now) || runtime&&['garage','shutdown','loading','staffRide','preparation','travel','waiting','accessRide','accessWait','waitTravel'].includes(runtime.phase)&&now>=h.start;
+  if(blocked){v='closed';r='Dienstende / Betriebsende';}
+  else if(stationMissing||notReady||notStaffed||staffing==='Personal / Vorbereitung'){v='preparing';r='Personal / Vorbereitung';readinessDecisions.set(k,{readyAt:runtime?.closure?.readyAt||runtime?.readyAt||now+15,delay:0,stationMissing});}
+  const readiness=v==='open'&&!s._skipTemporary&&!s._skipReadiness&&g.OperationsLifecycle?.pendingReadiness(k,{...w,_readinessItem:item},s);if(readiness){readinessDecisions.set(k,readiness);v='preparing';r='Personal / Vorbereitung';}}
+  }
+ }
+ m.set(k,v);reasons.set(k,r)}};
  const open=k=>m.get(k)==='open';
  for(const x of items){let k=x.type==='piste'?pisteKey(x):Object.keys(lifts).find(n=>norm(n)===norm(x.name)||norm(n)===norm(x.map_key?.split(':').pop())||(n==='Übungshang'&&norm(x.name)==='übungshanglift'))||x.name;if(!k)continue;if(ambiguous.has(k))continue;if(by.has(k)){ambiguous.add(k);by.delete(k);m.delete(k);continue;}by.set(k,x);m.set(k,x.status);}
  const locked=new Set();
 
  const good=w.code<=3&&w.visibility>=1000, full=w.gust>=120||w.code>=95||s.extreme;
  const futureHours=(w.series||[]).filter(x=>slotMinute(x)>(w.hour??0)*60+(w.minute??0)&&slotMinute(x)<1440&&Number.isFinite(x.g));
- for(const k of Object.keys(lifts)){const h=effectiveHours(by.get(k)||{name:k},w,s);const now=(w.hour??10)*60+(w.minute??0);const local=now<h.start?atWeather(w,h.start):w;const v=wind(k,local,s);const bad=s.extreme||local.code>=95||v.bad||(!s._temporaryPass&&by.get(k)?.status==='preparing'&&v.gust>=v.limit-3);const safe=x=>{const f=wind(k,{...local,gust:x.g,direction:x.direction??local.direction},s);return !f.bad&&f.gust<f.limit-3&&(x.code??local.code)<95};const future=futureHours.filter(x=>slotMinute(x)>=Math.max(h.start,now)&&slotMinute(x)<h.end);const short=bad&&!s.extreme&&future.some((x,i)=>safe(x)&&future[i+1]&&safe(future[i+1]));const fallback=bad&&!full&&!(w.series||[]).length&&now+60<h.end&&w.nextGust!=null&&safe({g:w.nextGust});set(k,bad?(short||fallback?'preparing':'closed'):'open',bad?'Wind / Wetter':'Wetter erlaubt Betrieb');}
+ for(const k of Object.keys(lifts)){const h=effectiveHours(by.get(k)||{name:k},w,s);const now=(w.hour??10)*60+(w.minute??0);const local=now<h.start?atWeather(w,h.start):w;const v=wind(k,local,s);const bad=s.extreme||local.code>=95||v.bad||(!s._temporaryPass&&by.get(k)?.status==='preparing'&&v.gust>=v.limit-3);const safe=x=>{const f=wind(k,{...local,gust:x.g,direction:x.direction??local.direction},s);return !f.bad&&f.gust<f.limit-3&&(x.code??local.code)<95};const future=futureHours.filter(x=>slotMinute(x)>=Math.max(h.start,now)&&slotMinute(x)<h.end);const existing=lifecycle?.lifts?.find(l=>l.name===k),window=bad&&s.operationalWindows!==false&&(w.weatherBands?.length||lifecycle)?g.OperationsWeather?.weatherWindow(k,w,s,Math.max(h.start,now),h.end,existing?.profile?.garage&&!existing?.seenOpen?existing.profile.loadMinutes:0):null;const short=bad&&!s.extreme&&(window?.known?window.viable:future.some((x,i)=>safe(x)&&future[i+1]&&safe(future[i+1])));const fallback=bad&&!full&&!(w.series||[]).length&&now+60<h.end&&w.nextGust!=null&&safe({g:w.nextGust});const min=g.OperationsWeather?.minimumRun(k)||45,tooLate=!!lifecycle&&by.get(k)?.status!=='open'&&now>=h.start&&h.end-now<(s.minimumRun?.[k]??min)+(existing?.closure&&existing.profile.garage?existing.profile.loadMinutes:0);set(k,tooLate?'closed':bad?(short||fallback?'preparing':'closed'):'open',tooLate?'Restbetriebszeit zu kurz':bad?'Wind / Wetter':'Wetter erlaubt Betrieb');}
+ // The manually operated new lifts remain manual, except that a missing crew
+ // cannot be treated as running in the simulation.
+ for(const k of ['Weltcup','Kaiserfelsbahn'])if(by.get(k)?.status==='open'&&lifecycle){
+ const l=lifecycle.lifts?.find(x=>x.name===k),group=lifecycle.stationGroups?.find(x=>x.team===l?.team);
+ if(lifecycle.manualDutyEnd||l?.closure?.terminal)set(k,'closed','Dienstende / Betriebsende');
+ else if(group?.stations.some(st=>st.due&&!st.complete)||g.OperationsLifecycle?.staffingBlock(lifecycle,k)){readinessDecisions.set(k,{readyAt:clock+15,stationMissing:true});set(k,'preparing','Personal / Vorbereitung');}
+ }
  const main=s.main, low=s.demand==='low';
  // Priorities only protect against existing demand reductions, never safety rules.
  const important=k=>{const x=by.get(k);return !!x&&(g.OperationsPriority?.resolve(x,s).effective??3)>=4;};
  if(low&&!main){if(!important('Muldenlift'))set('Muldenlift','closed','Geringe Nachfrage');if(open('Dorfalmbahn')&&!important('Übungshang')&&!important('20'))set('Übungshang','closed','Geringe Nachfrage');}
  for(const [k,v] of Object.entries(snow)){const depth=s.snow?.[k]??( ['3a','11b','11c','20','2'].includes(k)?w.valleySnow:w.snow);let ok=depth>=(s.minimums?.[k]??v)&&!full;if(k==='3')ok=ok&&good&&!s.race&&(main||s.weekend);if(k==='16a')ok=ok&&good&&(main||s.weekend||depth>=(s.steinhangGoodSnow??100));if(['4','13a'].includes(k)&&low&&!main&&!important(k))ok=false;set(k,ok?'open':'closed',ok?'Schneelage ausreichend':'Schnee / Saison / Wetter');}
  for(const [k,x] of by){if(x.technical_fault||s.locks?.[x.id]){m.set(k,x.technical_fault?x.technical_status:x.status);locked.add(k);reasons.delete(k);}}
- for(const [k,x] of by){if(x.technical_fault||s.locks?.[x.id])continue;const constraint=noticeConstraint(x,w);if(constraint){m.set(k,constraint);reasons.set(k,'Betriebseinschränkung');}else if(activeNotice(x,w)?.status==='open'&&!reasons.has(k)){set(k,'open','Betriebshinweis');}else if(hours(x,w).source==='Abweichende Betriebszeit'&&!reasons.has(k)){set(k,'open','Abweichende Betriebszeit');}}
+ for(const [k,x] of by){if(x.technical_fault||s.locks?.[x.id])continue;if(incidentClosed(x.id)){m.set(k,'closed');reasons.set(k,'Rettungseinsatz');continue;}if(avalancheBlocked(x.id)){m.set(k,'closed');reasons.set(k,'Lawinenbedingte Sperre');continue;}const constraint=noticeConstraint(x,w);if(constraint){m.set(k,constraint);reasons.set(k,'Betriebseinschränkung');}else if(activeNotice(x,w)?.status==='open'&&!reasons.has(k)){set(k,'open','Betriebshinweis');}else if(hours(x,w).source==='Abweichende Betriebszeit'&&!reasons.has(k)){set(k,'open','Abweichende Betriebszeit');}}
  const require=(k,ok,expression)=>{if(!ok){const checks=dependencyChecks.get(k)||new Set();checks.add(expression);dependencyChecks.set(k,checks);}if(!locked.has(k)&&!ok&&open(k))set(k,'closed','Betriebliche Abhängigkeit')};
- const base=new Map(m);
  if(!open('Dorfalmbahn')&&low&&!main&&!full&&!wind('Übungshang',w,s).bad)set('Übungshang','open','Ersatzangebot bei geschlossener Dorfalmbahn');
  if(low&&!main&&open('Spitzalmbahn')&&!important('Steinalmlift'))set('Steinalmlift','closed','Geringe Nachfrage – Spitzalmbahn verfügbar');
- for(let i=0;i<8;i++){
+ const base=new Map(m),baseReasons=new Map(reasons);
+ for(let i=0;i<=by.size;i++){
+ const before=[...m.values()].join('|');
  const mid=open('Kaisersteinbahn I')||open('Jägerwaldbahn')||(open('Kaiserbodenlift')&&open('6'));
+ // The Mulden bowl must be reached from a genuine summit/ridge access,
+ // not from its own lift or a circular chain of ski slopes. Map-based routes;
+ // the two valley entrances and the established alternative routes stay independent.
+ const summit=open('Kaisersteinbahn II')||open('Kaiserbodenlift');
+ const ridge=open('Wettersteinbahn')||open('Steinalmlift')||open('Spitzalmbahn');
+ const entry=(summit&&open('10'))||(ridge&&open('9a'));
+ const bowlRun=open('9')||open('9b');
+ const returnBowl=open('5');
+ const exitJakob=open('11b')||open('Dorfalmbahn');
+ require('10',summit&&bowlRun&&returnBowl,"(open('Kaisersteinbahn II')||open('Kaiserbodenlift'))&&(open('9')||open('9b'))&&open('5')");
+ require('9a',ridge&&bowlRun&&returnBowl,"(open('Wettersteinbahn')||open('Steinalmlift')||open('Spitzalmbahn'))&&(open('9')||open('9b'))&&open('5')");
+ for(const k of ['9','9b'])require(k,entry&&returnBowl,"((open('Kaisersteinbahn II')||open('Kaiserbodenlift'))&&open('10')||(open('Wettersteinbahn')||open('Steinalmlift')||open('Spitzalmbahn'))&&open('9a'))&&open('5')");
+ require('5',entry&&bowlRun||ridge&&open('7')||summit&&open('6')&&open('1a'),"((open('Kaisersteinbahn II')||open('Kaiserbodenlift'))&&open('10')||(open('Wettersteinbahn')||open('Steinalmlift')||open('Spitzalmbahn'))&&open('9a'))&&(open('9')||open('9b'))||(open('Wettersteinbahn')||open('Steinalmlift')||open('Spitzalmbahn'))&&open('7')||(open('Kaisersteinbahn II')||open('Kaiserbodenlift'))&&open('6')&&open('1a')");
+ require('Muldenlift',entry&&bowlRun&&returnBowl,"((open('Kaisersteinbahn II')||open('Kaiserbodenlift'))&&open('10')||(open('Wettersteinbahn')||open('Steinalmlift')||open('Spitzalmbahn'))&&open('9a'))&&(open('9')||open('9b'))&&open('5')");
+ require('Kaiserbodenlift',open('6')||(open('10')&&bowlRun&&returnBowl),"open('6')||(open('10')&&(open('9')||open('9b'))&&open('5'))");
+ for(const k of ['11','11a'])require(k,ridge&&exitJakob,"(open('Wettersteinbahn')||open('Steinalmlift')||open('Spitzalmbahn'))&&(open('11b')||open('Dorfalmbahn'))");
+ require('11b',open('Dorfalmbahn')||open('11')||open('11a')||open('12'),"open('Dorfalmbahn')||open('11')||open('11a')||open('12')");
  for(const k of ['1','2','3a','3'])require(k,mid,'mid');require('2',open('1'),"open('1')");require('3',open('3a'),"open('3a')");require('9a',open('5')&&(open('9')||open('9b')),"open('5')&&(open('9')||open('9b'))");require('3',open('3a'),"open('3a')");require('4',open('1')&&open('2'),"open('1')&&open('2')");require('1a',open('6')&&open('5'),"open('6')&&open('5')");require('6',open('Kaisersteinbahn II')||open('Kaiserbodenlift'),"open('Kaisersteinbahn II')||open('Kaiserbodenlift')");require('6a',open('Kaisersteinbahn II'),"open('Kaisersteinbahn II')");require('6b',mid,'mid');require('Kaisersteinbahn II',mid,'mid');require('7',(open('Wettersteinbahn')||open('Steinalmlift')||open('Spitzalmbahn'))&&open('5'),"(open('Wettersteinbahn')||open('Steinalmlift')||open('Spitzalmbahn'))&&open('5')");require('8',open('Wettersteinbahn')||open('Steinalmlift')||open('Spitzalmbahn'),"open('Wettersteinbahn')||open('Steinalmlift')||open('Spitzalmbahn')");require('11c',open('11b'),"open('11b')");require('12',open('Spitzalmbahn'),"open('Spitzalmbahn')");require('13',open('Spitzalmbahn'),"open('Spitzalmbahn')");require('13a',open('13')&&open('Spitzalmbahn'),"open('13')&&open('Spitzalmbahn')");require('14',open('Spitzalmbahn'),"open('Spitzalmbahn')");require('15',open('Steinkopfbahn'),"open('Steinkopfbahn')");require('16',open('13')&&(open('Steinkopfbahn')||(open('Hochkopflift')&&by.has('Steinkopfhütte')&&(!locked.has('Steinkopfhütte')||open('Steinkopfhütte')))),"open('13')&&(open('Steinkopfbahn')||(open('Hochkopflift')&&by.has('Steinkopfhütte')&&(!locked.has('Steinkopfhütte')||open('Steinkopfhütte'))))");require('16a',open('16')&&open('13a'),"open('16')&&open('13a')");require('17',open('13')&&(open('Steinkopfbahn')||open('Hochkopflift')),"open('13')&&(open('Steinkopfbahn')||open('Hochkopflift'))");require('18',open('Hochkopflift'),"open('Hochkopflift')");require('19',open('Hochkopflift')&&open('14'),"open('Hochkopflift')&&open('14')");require('Steinkopfbahn',open('Spitzalmbahn')&&open('13')&&open('16'),"open('Spitzalmbahn')&&open('13')&&open('16')");require('Schartenlift',open('Spitzalmbahn')&&open('14'),"open('Spitzalmbahn')&&open('14')");require('Hochkopflift',open('Spitzalmbahn')&&open('13')&&open('17')&&(open('Steinkopfbahn')||open('16a')||(open('19')&&open('14')&&open('Schartenlift'))),"open('Spitzalmbahn')&&open('13')&&open('17')&&(open('Steinkopfbahn')||open('16a')||(open('19')&&open('14')&&open('Schartenlift')))");require('Übungshang',open('20'),"open('20')");require('Wettersteinbahn',(open('11')||open('11a'))&&(open('11b')||open('Dorfalmbahn')),"(open('11')||open('11a'))&&(open('11b')||open('Dorfalmbahn'))");require('Kaisersteinbahn II',open('6')||open('6a')||open('Kaisersteinbahn I'),"open('6')||open('6a')||open('Kaisersteinbahn I')");require('Spitzalmbahn',open('12'),"open('12')");require('Steinalmlift',open('8')||(open('9a')&&(open('9')||open('9b'))&&open('5'))||(open('7')&&open('5'))||open('11')||open('11a'),"open('8')||(open('9a')&&(open('9')||open('9b'))&&open('5'))||(open('7')&&open('5'))||open('11')||open('11a')"); 
+ if(before===[...m.values()].join('|'))break;
  }
- // Re-evaluate the dependency graph with temporary closures treated as available.
+ // Re-evaluate the dependency graph at common forecast times, not at the minimum gust of the entire afternoon.
  const temporary=[...base].filter(([k,v])=>v==='preparing').map(([k])=>k);
- if(temporary.length&&!s._temporaryPass){const future=evaluateBase(items,{...w,gust:futureHours.length?Math.min(...futureHours.map(x=>x.g)):w.nextGust??w.gust},{...s,_temporaryPass:true});const target=new Map(items.map(x=>[x.id,x.status]));for(const r of future)target.set(r.id,r.to);for(const [k,x] of by){if(m.get(k)==='closed'&&base.get(k)==='open'&&reasons.get(k)==='Betriebliche Abhängigkeit'&&target.get(x.id)==='open')set(k,'preparing','Vorübergehende Abhängigkeit');}}
+ const viableFuture=new Set();let futureConnections=[false,false];
+ if(temporary.length&&!s._temporaryPass){
+  const now=(w.hour??10)*60+(w.minute??0),step=w.stepMinutes||((w.series||[]).some((x,i,a)=>i>0&&slotMinute(x)-slotMinute(a[i-1])===15)?15:60);
+  // Permanently closed, locked, excluded or manually closed items cannot be
+  // revived by a favourable forecast merely to complete another route.
+  const locks={...s.locks};const futureItems=items.map(x=>{const k=[...by].find(([,v])=>v.id===x.id)?.[0];if(k&&base.get(k)==='closed'&&baseReasons.has(k)){locks[x.id]=true;return {...x,status:'closed'};}return x;});
+  const futureSlots=futureHours.filter(x=>slotMinute(x)<1020).map(x=>({...x,minute:slotMinute(x)}));
+  // Preserve the single next-hour forecast fallback if no series exists.
+  if(!futureSlots.length&&!(w.series||[]).length&&Number.isFinite(w.nextGust)&&now+60<1020)futureSlots.push({minute:now+60,g:w.nextGust,direction:w.direction,code:w.code,legacy:true});
+  // A staff readiness or hourly snowfall forecast can independently end a
+  // transient interruption, but cannot supply a missing wind forecast.
+  if(!futureSlots.length&&temporary.some(k=>readinessDecisions.has(k)||snowDecisions.get(k)?.resume!=null)&&Number.isFinite(w.gust))for(let t=Math.ceil((now+1)/15)*15;t<1020;t+=15)futureSlots.push({minute:t,g:w.gust,direction:w.direction,code:w.code,model:true});
+  const forecasts=futureSlots.map(x=>{
+   const ww={...w,hour:Math.floor(x.minute/60),minute:x.minute%60,gust:x.g,direction:x.direction??w.direction,code:x.code??w.code,series:[],nextGust:null};
+   const rr=evaluateBase(futureItems,ww,{...s,locks,_temporaryPass:true,_skipTemporary:false,_forecastAt:true});
+   const target=new Map(futureItems.map(x=>[x.id,x.status]));for(const r of rr)target.set(r.id,r.to);
+   return {x,target,connections:rr.connections};
+  });
+  for(let i=0;i<forecasts.length;i++){
+   const a=forecasts[i],b=forecasts[i+1];const adjacent=b&&b.x.minute-a.x.minute===(a.x.model?15:step);
+   if(!a.x.legacy&&!adjacent)continue;
+   for(const [k,x] of by)if(a.target.get(x.id)==='open'&&(a.x.legacy||b.target.get(x.id)==='open'))viableFuture.add(k);
+   for(let j=0;j<2;j++)if(a.connections[j]==='open'&&(a.x.legacy||b.connections[j]==='open'))futureConnections[j]=true;
+  }
+  for(const [k,x] of by){
+   if(m.get(k)==='closed'&&base.get(k)==='open'&&reasons.get(k)==='Betriebliche Abhängigkeit'&&viableFuture.has(k))set(k,'preparing','Vorübergehende Abhängigkeit');
+   if(m.get(k)==='preparing'&&dependencyChecks.has(k)&&!viableFuture.has(k))set(k,'closed','Betriebliche Abhängigkeit');
+  }
+ }
  for(const [k,ok] of Object.entries({'Gipfeltreffen':open('Kaisersteinbahn II'),'Tiroler Hütte':open('10'),'Steineralm':open('11'),'Kaiserfelshütte':open('2'),'Kaiseralm':open('Kaisersteinbahn I')||open('Jägerwaldbahn')||(open('Kaiserbodenlift')&&open('6')),'Kogelalm':open('15')||open('14'),'Steilhangrast':open('Dorfalmbahn')||open('11')||open('11a')||open('12'),'Steinkopfhütte':(open('16')||open('17'))&&(open('Steinkopfbahn')||open('16a')||open('Hochkopflift')),'SnowPark Hohe Scharte':open('14'),'SpeedCheck':open('17'),'SkiMovie Slalom':open('10'),'Übungshang St. Jakob':open('20'),'Kiosk Übungshang':open('Übungshang')||open('20')}))set(k,ok?'open':'closed','Zugang / Abhängigkeit');
  for(const [k,min] of [['Rodelbahn Kaiserstein',25],['Rodelbahn Almspitzhaus',45]])set(k,!full&&w.valleySnow>=min&&(k!=='Rodelbahn Almspitzhaus'||w.code<75)?'open':'closed','Schneelage / Wetter');
  for(const [k,min] of [['Wettersteinloipe',45],['Jakobspassloipe',20]])set(k,full||w.valleySnow<(s.minimums?.[k]??min)?'closed':w.code>=75&&w.code<=77?'preparing':'open',`Schneehöhe Tal ${w.valleySnow} cm; Mindestwert ${s.minimums?.[k]??min} cm; Wettercode ${w.code}. Nachfrage spielt keine Rolle.`);
@@ -104,19 +179,22 @@ function evaluateBase(items,w,s){
  if(k==='17')impact='Piste 17 ist Voraussetzung für Hochkopflift und SpeedCheck.';
  if(k==='10')impact='Tiroler Hütte und SkiMovie Slalom sind von Piste 10 abhängig.';
  if(['Rodelbahn Kaiserstein','Rodelbahn Almspitzhaus','Wettersteinloipe','Jakobspassloipe'].includes(k)){const min=k==='Rodelbahn Kaiserstein'?25:k==='Rodelbahn Almspitzhaus'?45:s.minimums?.[k]??(k==='Wettersteinloipe'?45:20);const causes=[];if(s.extreme)causes.push('Eine manuelle Extremwettersperre ist aktiv.');if(w.gust>=120)causes.push(`Die bergweite Sturmgrenze von 120 km/h ist bei ${num(w.gust)} km/h erreicht.`);if(w.code>=95)causes.push('Die Wetterbewertung weist auf Gewitter hin.');if(w.valleySnow<min)causes.push('Die erforderliche Schneehöhe wird unterschritten.');if(k==='Rodelbahn Almspitzhaus'&&w.code>=75)causes.push(`Der Wettercode ${w.code} erreicht oder überschreitet die Betriebsgrenze 75.`);if(k.endsWith('loipe')&&w.code>=75&&w.code<=77)causes.push('Bei diesen Schneefallbedingungen ist die Loipe zunächst zur Vorbereitung vorgesehen, sofern keine Sperre greift.');explanation=`Die berücksichtigte Schneehöhe im Tal beträgt ${num(w.valleySnow)} cm bei einem Mindestwert von ${min} cm. ${causes.length?causes.join(' '):'Die hinterlegten Schnee- und Wetterkriterien sind erfüllt.'}`;impact='Das Angebot wird unabhängig von den Liftverbindungen bewertet.';}
+ if(reason==='Starker Schneefall'){const q=snowDecisions.get(k);explanation='Im modellierten Höhenbereich '+q.min+'–'+q.max+' m werden bis zu '+num(q.value)+' cm Neuschnee pro Stunde berechnet (Simulationsgrenze '+num(q.limit)+' cm/h). '+(q.threeHours===null?'':'Neuschnee in drei Stunden: '+num(q.threeHours)+' cm. ')+(q.recovering?'Die Beruhigungsphase nach starkem Schneefall ist noch nicht abgeschlossen.':'Der Schneefall beziehungsweise die aufsummierte Menge überschreitet die Modellgrenze.')+' Wind muss hierfür nicht stark sein.';impact='Betrieb und abhängige Angebote erst nach erneuter Bewertung; Personal bleibt in Wetterbereitschaft.';}
+ if(reason==='Personal / Vorbereitung'){const q=readinessDecisions.get(k);explanation=q.stationMissing?'Die erforderliche Stationsbesetzung ist derzeit nicht vollständig. Die Anlage darf im Simulationsmodell erst nach Besetzung wieder in Betrieb gehen. ':(q.delay?'Simulierte Personalverspätung von '+q.delay+' Minuten. ':'Die geplante Personalanfahrt und die Anlagenvorbereitung überschreiten den regulären Betriebsbeginn. ')+(q.readyAt<1440?'Voraussichtliche Betriebsbereitschaft ab '+String(Math.floor(q.readyAt/60)).padStart(2,'0')+':'+String(q.readyAt%60).padStart(2,'0')+' Uhr.':'Heute kein rechtzeitiger Abschluss.')+' Kein Wetter- oder Technikfehler.';impact='Bis zum Abschluss der Vorbereitung keine Betriebsfreigabe; Personal bleibt eingeteilt.';}
  const next=opening?'Die Betriebsaufnahme wird nach Prüfung der tatsächlichen Voraussetzungen empfohlen.':to==='preparing'?'Eine spätere Freigabe erscheint nach der Bewertung möglich. Der Zeitpunkt ist noch nicht bestätigt; die Voraussetzungen werden erneut geprüft.':'Eine Freigabe wird derzeit nicht empfohlen. Bei veränderten Voraussetzungen ist eine erneute Bewertung erforderlich.';
  const alternatives={"Kaisersteinbahn I":[['Jägerwaldbahn'],['Kaiserbodenlift','6']],"Steinkopfbahn":[['Hochkopflift','19','14','Schartenlift'],['Hochkopflift','16','16a','13a','Spitzalmbahn']],"Kaisersteinbahn II":[['Kaiserbodenlift','6']],"Wettersteinbahn":[['Kaiserbodenlift','5'],['Kaiserbodenlift','10','9','5']]};
  const routes=(alternatives[k]||[]).filter(route=>route.every(open));if(routes.length)impact+=' Im vorgeschlagenen Betriebszustand verfügbare Teilrouten: '+routes.map(route=>route.map(n=>Object.hasOwn(snow,n)?'Piste '+n:n).join(' → ')).join('; ')+'.';
- if(reason==='Betriebliche Vorplanung')explanation='Für diese Anlage ist nach der gemeinsamen Saison- und Tagesplanung an diesem Datum kein regulärer Betrieb vorgesehen. Die Anlage wird nicht zur Öffnung empfohlen; abhängige Pisten, Angebote und Verbindungen werden nach den vorhandenen Betriebsregeln bewertet.';
+ if(reason==='Pistenkontrolle vor Wiederöffnung')explanation='Nach der veröffentlichten Sperre wird die Piste zunächst kontrolliert und die Absperrung entfernt. Eine erneute Betriebsbewertung kann sie erst nach Abschluss des simulierten Auftrags freigeben.';if(reason==='Rettungseinsatz')explanation='Für diese Piste ist ein laufender Hubschrauber-Rettungseinsatz in der internen Einsatzplanung eingetragen. Die Piste bleibt bis zum beendeten Einsatz gesperrt.';if(reason==='Restbetriebszeit zu kurz')explanation='Bis zum vorgesehenen Betriebsschluss bleibt nach Vorbereitung keine ausreichende zusammenhängende Betriebszeit. Die Anlage bleibt heute außer Betrieb.';if(reason==='Dienstende / Betriebsende')explanation='Die Mannschaft ist für heute freigegeben oder die Anlage hat ihren Tagesabschluss begonnen. Kein erneuter Betrieb ohne neue Einsatzplanung.';if(reason==='Lawinenbedingte Sperre')explanation='Für dieses Objekt ist heute eine ausdrückliche lawinenbedingte Sperre im Simulationsplan hinterlegt. Die regionale Warnstufe allein entscheidet nicht über eine Freigabe.';if(reason==='Betriebliche Vorplanung')explanation='Für diese Anlage ist nach der gemeinsamen Saison- und Tagesplanung an diesem Datum kein regulärer Betrieb vorgesehen. Die Anlage wird nicht zur Öffnung empfohlen; abhängige Pisten, Angebote und Verbindungen werden nach den vorhandenen Betriebsregeln bewertet.';
  const forecast=Object.hasOwn(lifts,k)?futureHours.filter(x=>slotMinute(x)<effectiveHours(by.get(k),w,s).end).map(x=>{const v=wind(k,{...w,gust:x.g,direction:x.direction??w.direction},s);return {time:x.t.slice(11,16),gust:Math.round(v.gust*10)/10,limit:v.limit};}):[];
  return {forecast,explanation:explanation||reason,impact:impact||'Die Auswirkungen auf abhängige Angebote werden in der Gesamtbewertung berücksichtigt.',next};};
  const mainReason=(k,x)=>{const r=reasons.get(k),opening=m.get(k)==='open';
+ if(r==='Personal / Vorbereitung')return readinessDecisions.get(k)?.delay?'Personalverspätung':'Betriebsvorbereitung dauert länger';
  if(r==='Wind / Wetter'){const h=effectiveHours(x,w,s),now=(w.hour??10)*60+(w.minute??0),local=now<h.start?atWeather(w,h.start):w,v=wind(k,local,s);return s.extreme?'Extremwettersperre':local.code>=95?'Gewitter':local.gust>=120?'Sturmgrenze erreicht':v.bad?'Windgrenzwert erreicht':'Wiederöffnungsgrenze nicht erreicht';}
  if(r==='Schnee / Saison / Wetter'){const depth=s.snow?.[k]??(['3a','11b','11c','20','2'].includes(k)?w.valleySnow:w.snow);return full?'Extremwetter':k==='3'&&s.race?'Rennsperre':['3','16a'].includes(k)&&w.code>3?'Ungeeignete Wetterbedingungen':['3','16a'].includes(k)&&w.visibility<1000?'Eingeschränkte Sichtweite':depth<(s.minimums?.[k]??snow[k])?'Unzureichende Schneehöhe':k==='3'&&!main&&!s.weekend||k==='16a'&&!main&&!s.weekend&&depth<(s.steinhangGoodSnow??100)?'Nebensaison':'Geringe Nachfrage';}
  if(r==='Zugang / Abhängigkeit')return opening?'Zugang verfügbar':'Zugang nicht verfügbar';
  if(r==='Schneelage / Wetter'||r.startsWith('Schneehöhe Tal ')){const min=k==='Rodelbahn Kaiserstein'?25:k==='Rodelbahn Almspitzhaus'?45:s.minimums?.[k]??(k==='Wettersteinloipe'?45:20);return opening?'Betriebsvoraussetzungen erfüllt':s.extreme?'Extremwettersperre':w.code>=95?'Gewitter':w.gust>=120?'Sturmgrenze erreicht':w.valleySnow<min?'Unzureichende Schneehöhe':w.code>=75&&w.code<=77?'Schneefall':'Ungeeignete Wetterbedingungen';}
  if(r==='Geringe Nachfrage – Spitzalmbahn verfügbar')return 'Geringe Nachfrage';return r;};
- const result=[...by].filter(([k,x])=>!locked.has(k)&&reasons.has(k)&&m.get(k)!==x.status).map(([k,x])=>{const d=describe(k,x);return {id:x.id,name:x.name,from:x.status,to:m.get(k),reason:mainReason(k,x),ruleReason:reasons.get(k),detail:d.explanation,description:d}});const current=connections(),potential=connections(true);result.connections=current.map((v,i)=>v==='open'?v:potential[i]==='open'&&!full?'preparing':'closed');return result;
+ const result=[...by].filter(([k,x])=>!locked.has(k)&&reasons.has(k)&&m.get(k)!==x.status).map(([k,x])=>{const d=describe(k,x);return {id:x.id,name:x.name,from:x.status,to:m.get(k),reason:mainReason(k,x),ruleReason:reasons.get(k),detail:d.explanation,description:d,...(reasons.get(k)==='Personal / Vorbereitung'?{forecastMinute:readinessDecisions.get(k)?.readyAt}:reasons.get(k)==='Starker Schneefall'&&snowDecisions.get(k)?.resume!==null?{forecastMinute:snowDecisions.get(k)?.resume}:{})}});const current=connections();result.connections=current.map((v,i)=>v==='open'?v:futureConnections[i]&&!full?'preparing':'closed');return result;
 }
 function schedule(items,w,s,recs){
  const targets=new Map(recs.filter(r=>r.table!=='ski_connections'&&r.decision!=='Ignoriert').map(r=>[r.id,r.to]));
@@ -129,12 +207,12 @@ function weatherWindows(items,w,s){
  const now=w.hour*60+(w.minute||0), step=w.stepMinutes||60;
  const result=[]; if(![15,60].includes(step)||!Number.isFinite(now)||now>=1020)return result;
  const state=(weather,settings)=>{const m=new Map(items.map(x=>[x.id,x.status]));for(const r of evaluate(items,weather,settings))m.set(r.id,r.to);return m;};
- const baseline=state({...w,gust:0,code:0,visibility:30000,series:[],nextGust:0},{...s,extreme:false,_temporaryPass:true});
+ const baseline=state({...w,gust:0,code:0,visibility:30000,series:[],nextGust:0},{...s,extreme:false,_temporaryPass:true,snowfallRestrictions:false,_skipReadiness:true});
  const slots=new Map();
  for(const x of w.series||[]){const t=slotMinute(x);if(t<Math.floor(now/step)*step||![x.g,x.direction,x.code].every(Number.isFinite))continue;
- slots.set(t,state({...w,hour:Math.floor(t/60),minute:t%60,gust:x.g,direction:x.direction,code:x.code,series:[],nextGust:null},{...s,_temporaryPass:true}));}
+ slots.set(t,state({...w,hour:Math.floor(t/60),minute:t%60,gust:x.g,direction:x.direction,code:x.code,series:[],nextGust:null},{...s,_temporaryPass:true,_skipReadiness:true}));}
  const fmt=t=>String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');
- for(const x of items){if(x.type!=='lift'||x.technical_fault||noticeConstraint(x,w)||s.locks?.[x.id]||baseline.get(x.id)!=='open')continue;
+ for(const x of items){if(x.type!=='lift'||x.technical_fault||noticeConstraint(x,w)||s.locks?.[x.id]||baseline.get(x.id)!=='open'||s._liveSnapshot?.manualDutyEnd||s._liveSnapshot?.lifts?.some(l=>l.name===x.name&&l.closure?.terminal))continue;
  const h=effectiveHours(x,w,s);if(h.source!=='Datenbank'||now>=h.end)continue;
  const start=Math.max(now,h.start), times=[];for(let t=Math.floor(start/step)*step;t<h.end;t+=step)times.push(t);
  if(!times.length||times.some(t=>!slots.has(t)))continue;
@@ -163,7 +241,7 @@ function publicNoticeLines(items,w){return [...new Set(items.flatMap(x=>{const n
 function notice(items,recs,w,s){
  if(!w||!s||!Number.isFinite(w.hour)||w.hour<6||w.hour>=17||![w.gust,w.code,w.snow,w.valleySnow,w.visibility,w.direction].every(Number.isFinite))return '';
  // Compare against a weather-neutral daily plan, retaining snow, season, demand and locks.
- const baseline=evaluate(items.map(x=>({...x,technical_fault:false,operation_notice:null})),{...w,gust:0,nextGust:0,code:0,visibility:30000,series:[]},{...s,extreme:false,_temporaryPass:true});
+ const baseline=evaluate(items.map(x=>({...x,technical_fault:false,operation_notice:null})),{...w,gust:0,nextGust:0,code:0,visibility:30000,series:[]},{...s,extreme:false,_temporaryPass:true,snowfallRestrictions:false,_skipReadiness:true});
  const planned=new Map(items.map(x=>[x.id,x.status]));for(const r of baseline)planned.set(r.id,r.to);
  const changes=new Map(recs.filter(r=>r.table!=='ski_connections'&&r.decision!=='Ignoriert').map(r=>[r.id,r]));
  const now=w.hour*60+(w.minute||0), preparing=[],closed=[];

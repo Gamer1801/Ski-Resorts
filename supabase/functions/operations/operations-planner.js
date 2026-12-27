@@ -5,8 +5,8 @@ function plan({now,items,recs,settings,weather,previous={}}){
  for(const r of recs)if(r.decision!=='Ignoriert')desired.set(r.name,r.to);
  const context={...weather,...now};
  const rules=g.OperationsRules, frame=rules.dayHours(settings,now.day), outside=rules.dayOutside(settings,context);
- const active=minute>=510&&minute<990&&!outside;
- for(const r of recs){if(r.decision==='Ignoriert'||r.decision==='Automatisch übernommen'||(weather?.snowBlocked&&r.to==='open'))continue; const item=items.find(x=>x.id===r.id&&r.table!=='ski_connections');const h=rules.effectiveHours(item||{name:r.name},context,settings);const constraint=g.OperationsRules.noticeConstraint(item,context);if((item?.technical_fault&&!(r.faultReopen&&g.OperationsRules.faultDue(item,context)))||settings.locks?.[item?.id]||((constraint&&r.to!==constraint)&&!outside))continue;
+ const publicWindow=minute>=510&&minute<=990,active=publicWindow&&!outside;
+ for(const r of recs){if(!publicWindow)continue;if(r.decision==='Ignoriert'||r.decision==='Automatisch übernommen'||(weather?.snowBlocked&&r.to==='open'))continue; const item=items.find(x=>x.id===r.id&&r.table!=='ski_connections');const h=rules.effectiveHours(item||{name:r.name},context,settings);const constraint=g.OperationsRules.noticeConstraint(item,context);if((item?.technical_fault&&!(r.faultReopen&&g.OperationsRules.faultDue(item,context)))||settings.locks?.[item?.id]||((constraint&&r.to!==constraint)&&!outside))continue;
  if(outside){
   if(r.to==='closed'&&(r.dayHoursClosure||r.table==='ski_connections')&&!rules.activeNotice(item,context)?.lock)actions.push({...r,minute});
   continue;
@@ -14,7 +14,7 @@ function plan({now,items,recs,settings,weather,previous={}}){
  if(r.table==='ski_connections'&&!active)continue;
  const custom=h.source==='Abweichende Betriebszeit';
  const restoration=r.reason==='Ende der Betriebseinschränkung';
- if(!custom&&!active&&!restoration&&!r.faultReopen&&!(constraint&&r.to===constraint))continue;
+ if(!active)continue;
  if((minute<h.start||minute>=h.end)&&!(r.to!=='open'&&constraint===r.to)&&!restoration)continue;
  const key=(r.table||'resort_items')+':'+r.id;
  if(r.to==='open'&&r.from!=='open'){
@@ -44,7 +44,7 @@ function plan({now,items,recs,settings,weather,previous={}}){
  const nightActions=g.OperationsEvening.markers(items,evening);
  const returnOnly=[];
  const unsafe=weather&&(weather.gust>=120||weather.code>=95||settings.extreme);
- if(active&&!unsafe){for(const a of actions){const x=items.find(x=>x.id===a.id&&a.table!=='ski_connections');if(x?.type!=='lift'||a.from!=='open'||a.to==='open')continue;const local=weather&&g.OperationsRules.wind(x.name,weather,settings);if(!local||!Number.isFinite(local.gust)||local.bad)continue;returnOnly.push({id:x.id,name:x.name,state:'Rückfahrbetrieb prüfen',requiresConfirmation:true,reason:a.reason,publicStatus:a.to});}}
+ if(active&&!unsafe){for(const a of actions){const x=items.find(x=>x.id===a.id&&a.table!=='ski_connections');if(x?.type!=='lift'||a.from!=='open'||a.to==='open'||['Personal / Vorbereitung','Starker Schneefall'].includes(a.ruleReason))continue;const local=weather&&g.OperationsRules.wind(x.name,weather,settings);if(!local||!Number.isFinite(local.gust)||local.bad)continue;returnOnly.push({id:x.id,name:x.name,state:'Rückfahrbetrieb prüfen',requiresConfirmation:true,reason:a.reason,publicStatus:a.to});}}
  for(const a of [...actions,...nightActions])if(a.table!=='ski_connections'){const x=items.find(x=>x.id===a.id);a.expectedNotice=x?.operation_notice??null;a.expectedPreviousStatus=x?.notice_previous_status??null;}
  return {actions,nightActions,evening,eveningNotice,dayHours:frame,dayHoursNotice:rules.dayHoursNotice(settings,now.day),returnOnly,holds,drive:nextDrive,transition,notice:warnings.length?'Betriebseinschränkungen: '+warnings.join('; '):null,nightSki:evening.some(x=>x.id!=='rodel'&&x.eligible&&x.state!=='ended'),nightSled:evening.some(x=>x.id==='rodel'&&x.eligible&&x.state!=='ended')};
 }
