@@ -12,6 +12,7 @@ import './operations-evening.js';
 import './operations-personnel.js';
 import './operations-attendance.js';
 import './operations-staffing.js';
+import './operations-clearing.js';
 import './operations-lifecycle.js';
 const db=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 const q=async(p:any)=>{const r=await p;if(r.error)throw Error(r.error.message);return r.data};

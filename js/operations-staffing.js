@@ -85,7 +85,7 @@ function weatherRisk(unit,day,now,report,settings){
  const slots=series.filter(x=>{const t=Number(x.t.slice(11,13))*60+Number(x.t.slice(14,16));return t>=hours.start&&t<hours.end&&(day!==now.day||t>=now.minute-60);});
  if(day===now.day&&now.minute<hours.end&&[w.gust,w.direction,w.code].every(Number.isFinite)&&now.minute>=hours.start)slots.push({g:w.gust,direction:w.direction,code:w.code});
  if(!slots.length)return null;
- const bad=slots.filter(x=>x.g>=120||x.code>=95||(known&&rules.wind(key,{gust:x.g,direction:x.direction},settings).bad)||g.OperationsWeather?.restriction(key,w,settings,day,x.t?Number(x.t.slice(11,13))*60+Number(x.t.slice(14,16)):now.minute)?.bad);
+ const bad=slots.filter(x=>x.g>=120||x.code>=95||(known&&rules.wind(key,{...w,day,hour:x.t?Number(x.t.slice(11,13)):Math.floor(now.minute/60),minute:x.t?Number(x.t.slice(14,16)):now.minute%60,gust:x.g,direction:x.direction},settings).bad)||g.OperationsWeather?.restriction(key,w,settings,day,x.t?Number(x.t.slice(11,13))*60+Number(x.t.slice(14,16)):now.minute)?.bad);
  if(!bad.length)return null;
  return 'Wetterprognose: '+bad.length+' kritische Prognosewerte im Betriebszeitraum (Wind / Gewitter / Schneefall). Personal vorhalten, laufend neu bewerten.';
 }
@@ -134,10 +134,12 @@ function unitState(item,now,report,settings,{manual=false,planned='full'}={}){
  const observedFromStart=obs.some(o=>localMinute(o.at)<=hours.start+15);
  let wind=settings.extreme===true||!!(fresh&&report?.weather&&(report.weather.gust>=120||report.weather.code>=95));
  if(fresh&&report?.weather&&g.OperationsRules&&Object.hasOwn(g.OperationsRules.lifts,item.name)&&Number.isFinite(report.weather.gust)){
-  const w=g.OperationsRules.wind(item.name,report.weather,settings);
+  const w=g.OperationsRules.wind(item.name,{...report.weather,day:now.day,hour:Math.floor(now.minute/60),minute:now.minute%60},settings);
   wind=wind||w.bad||report.weather.code>=95||settings.extreme===true;
  }
  if(fresh&&report?.weather&&g.OperationsWeather?.restriction(item.name,report.weather,settings,now.day,now.minute)?.bad)wind=true;
+ if(!item.technical_fault&&item.status==='closed'&&manual&&!opened&&!priorLift?.seenOpen&&!notice&&!rec&&now.minute>=hours.start)return {kind:'released',reason:'Manuell geführte Anlage geschlossen – Reserve verfügbar'};
+ if(!item.technical_fault&&item.status==='closed'&&planned==='closed'&&!weatherRE.test(reason)&&(!opened||businessRE.test(reason)))return {kind:'released',reason:'Betriebliche Schließung laut Personalvorplanung; Anlage tatsächlich geschlossen'};
  if(!item.technical_fault&&(weatherRE.test(reason)||wind)){
   if(now.minute>=840&&haveObservation&&observedFromStart&&!opened&&fresh&&['closed','preparing'].includes(item.status)&&(!cycle||Number.isFinite(cycle.finishedAt)&&cycle.finishedAt<=now.minute))return {kind:'home',reason:'Wetterbedingt bis 14:00 ohne Öffnung – Dienstende'};
   return {kind:'weather',reason:opened?'Wetterunterbrechung nach Öffnung – Bereitschaft bleibt':'Wetterbereitschaft'+(now.minute<840?' bis 14:00 Uhr':' (Öffnungsverlauf nicht eindeutig/Anlage in Vorbereitung)')};
@@ -179,86 +181,108 @@ function deployment(model,day,now,items=[],report=null,settings={},{forecast=fal
  const home=model.employees.filter(e=>excluded.includes(e.team)&&A().status(model,e,day,now)==='duty');
  return {...result,live,units,excluded,restricted,home,now,plannedCount:Object.keys(saved).length};
 }
-// Lunch is an explicit 60-minute block, only 11:30–14:00.
-// Default fictional requests are deterministic; user may override for any date/person.
+// Default preference: maximize a genuine hour away, unless explicitly declined.
 function requestAway(model,day,p){
- const v=model.attendance?.lunchRequests?.[day]?.[p.id];if(typeof v==='boolean')return v;
- let h=2166136261;for(const c of (model.attendance?.seed||'')+day+p.id){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return (h>>>0)%100<28;
+ const v=model.attendance?.lunchRequests?.[day]?.[p.id];return typeof v==='boolean'?v:true;
 }
 function setLunchRequest(model,day,id,away){
  if(!P().dayOK(day)||!model.attendance||!model.employees.some(p=>p.id===id)||typeof away!=='boolean')throw Error('Ungültiger Pausenwunsch.');
  const next=JSON.parse(JSON.stringify(model));next.attendance.lunchRequests??={};next.attendance.lunchRequests[day]??={};next.attendance.lunchRequests[day][id]=away;return next;
 }
-const normalTimes=[690,720,750,780],overlap=(a,b)=>a<b+60&&b<a+60;
+const normalTimes=[690,705,720,735,750,765,780],overlap=(a,b,c,d)=>a<d&&c<b;
 function lunch(model,day,plan){
- // Bounded multi-start assignment: compare complete feasible plans rather than
- // committing to the first greedy result. The currently running meals are pinned.
- const variants=plan.allowLateLunch?12:6;
- const slots=plan.slots.filter(s=>s.person&&!s.recalled),eligible=new Map();
- for(const slot of slots)eligible.set(slot,plan.reserves.filter(p=>P().isPatrol(p)&&A().area(p.team)===A().area(slot.team)&&P().eligible(p,slot,day)));
+ const variants=plan.allowLateLunch?12:6,slots=plan.slots.filter(s=>s.person&&!s.recalled),eligible=new Map();
+ const closed=new Set((plan.units||[]).filter(u=>u.kind==='released').map(u=>u.team));
+ const region=p=>A().area(p.team),location=p=>P().teamById(p.team)?.name||region(p);
+ const pool=plan.reserves.filter(p=>!plan.restricted?.includes(p.team)&&p.role!=='leader');
+ for(const slot of slots){
+  const area=A().area(slot.team),target=P().teamById(slot.team)?.name||area;
+  eligible.set(slot,pool.filter(p=>(region(p)===area||!P().isPatrol(p))&&P().eligible(p,slot,day)).map(p=>({p,travel:p.team===slot.team?5:Math.max(5,A().patrolDistance({area:region(p),location:location(p)},{area,location:target})+3),rank:(region(p)===area?0:4)+(closed.has(p.team)?0:P().isPatrol(p)?2:1)})));
+ }
  const away=new Map(slots.map(s=>[s.person.id,requestAway(model,day,s.person)]));
  let best=null,bestScore=Infinity;
  for(let variant=0;variant<variants;variant++){
-  const result=lunchCandidate(model,day,plan,variant,eligible,away);
-  const score=result.reduce((sum,r)=>sum+(r.uncovered?(r.away?1000000:100000):0)+(r.start>=810?(r.start-780)*10:0)+(r.swap?3:0),0);
+  const result=lunchCandidate(model,day,plan,variant,eligible,away,pool);
+  const score=result.reduce((sum,r)=>sum+(r.uncovered?(r.away?1000000:100000):0)+(r.start>=795?(r.start-780)*10:0)+(r.swap?3:0),0);
   if(score<bestScore){best=result;bestScore=score;}
  }
  return best||[];
 }
-function lunchCandidate(model,day,plan,variant,eligible,away){
- const times=plan.allowLateLunch?[...normalTimes,810,840,870,900]:normalTimes;const bookings=new Map(),lunches=new Map(),rows=[],startLoads=new Map();
+function lunchCandidate(model,day,plan,variant,eligible,away,pool){
+ const times=plan.allowLateLunch?[...normalTimes,795,810,825,840,855,870,885,900]:normalTimes;
+ const bookings=new Map(),lunches=new Map(),rows=[],startLoads=new Map();
  const slots=plan.slots.filter(s=>s.person&&!s.recalled),reserves=plan.reserves;
-  const isFree=(id,t)=>!(bookings.get(id)||[]).some(b=>overlap(b,t))&&(!lunches.has(id)||!overlap(lunches.get(id),t));
- const canRelieve=(p,t)=>isFree(p.id,t)&&(lunches.has(p.id)||times.some(a=>!overlap(a,t)&&isFree(p.id,a)));
- const book=(id,t)=>bookings.set(id,[...(bookings.get(id)||[]),t]);
- const rank=(p,s)=>p.team===s.team?0:A().area(p.team)===A().area(s.team)?1:p.team==='zentrale'?2:3;
- const allowed=(p,s)=>!plan.restricted?.includes(p.team)||p.team===s.team;
- const reserve=(s,t)=>(eligible.get(s)||[]).filter(p=>allowed(p,s)&&canRelieve(p,t)&&!(bookings.get(p.id)||[]).some(b=>Math.abs(t-b)<75)).sort((a,b)=>rank(a,s)-rank(b,s)||((variant%3===1)?(bookings.get(a.id)||[]).length-(bookings.get(b.id)||[]).length:0)||((variant%3===2)?b.id.localeCompare(a.id):a.id.localeCompare(b.id)))[0];
- const old=plan.previousLunch||[],priorMinute=plan.previousMinute??-1;
- const people=new Map([...slots.map(s=>s.person),...reserves].map(p=>[p.id,p]));
- // Preserve completed meals, and in-progress meals only when every required
- // substitute is still available and assigned/qualified for the same station.
+ const old=plan.previousLunch||[],priorMinute=plan.previousMinute??-1,current=plan.live===false?420:plan.live||plan.allowLateLunch?Math.max(420,plan.now?.minute??420):420;
+ const byPerson=new Map(old.map(r=>[r.person.id,r])),people=new Map([...slots.map(s=>s.person),...reserves].map(p=>[p.id,p]));
+ const isFree=(id,start,end=start+60)=>!(bookings.get(id)||[]).some(b=>overlap(start,end,b.start,b.end))&&(!lunches.has(id)||!overlap(start,end,lunches.get(id),lunches.get(id)+60));
+ const book=(id,start,end=start+60)=>bookings.set(id,[...(bookings.get(id)||[]),{start,end}]);
+ const canRelieve=(p,start,end)=>isFree(p.id,start,end)&&(lunches.has(p.id)||times.some(a=>a>=current&&!overlap(a,a+60,start,end)&&isFree(p.id,a)));
+ const patrolPool=pool.filter(P().isPatrol),patrolAvailable=(p,start,end)=>!P().isPatrol(p)||patrolPool.some(q=>q.id!==p.id&&A().area(q.team)===A().area(p.team)&&isFree(q.id,start,end));
+ // Keep a free rescue worker in each region and do not promise a relief
+ // currently tied to an unfinished urgent dispatch.
+ const urgent=(p,start,end)=>(model.patrolDispatch||[]).some(j=>j.person===p.id&&!j.done&&j.priority<=1&&(!Number.isFinite(j.end)||j.end>start))||(model.patrolJobs||[]).some(j=>j.day===day&&j.person===p.id&&!j.done&&j.priority<=1&&j.start<end&&(!Number.isFinite(j.end)||j.end>start));
+ const reserve=(s,t,end=t+60)=>(eligible.get(s)||[]).filter(({p,travel})=>t-travel>=current&&canRelieve(p,t-travel,end+travel)&&patrolAvailable(p,t-travel,end+travel)&&!urgent(p,t-travel,end+travel))
+ .sort((a,b)=>a.rank-b.rank||a.travel-b.travel||((variant%3===1)?(bookings.get(a.p.id)||[]).length-(bookings.get(b.p.id)||[]).length:0)||((variant%3===2)?b.p.id.localeCompare(a.p.id):a.p.id.localeCompare(b.p.id)))[0];
+ const addMeal=r=>{lunches.set(r.person.id,r.start);if(r.relief)book(r.relief.id,r.travelStart??r.start,r.returnAt??r.end);if(r.swap)book(r.swap.relief.id,r.swap.travelStart??r.start,r.swap.returnAt??r.end);rows.push(r);};
+ // Pin completed, running and already dispatched reliefs. If a previously
+ // dispatched substitute falls out, never start the away meal without coverage.
  for(const r of old){
-  const person=people.get(r.person.id);if(!person||!Number.isInteger(r.start)||r.start>priorMinute)continue;
-  const slot=slots.find(s=>s.person.id===person.id);
-  if(r.end>priorMinute&&r.away&&(!r.relief||!people.has(r.relief.id)||!slot||!P().eligible(people.get(r.relief.id),slot,day)||(!r.swap&&slots.some(s=>s.person.id===r.relief.id))||r.swap&&(!people.has(r.swap.relief.id)||slots.some(s=>s.person.id===r.swap.relief.id))))continue;
-  if(r.end>priorMinute&&slot&&(slot.team!==r.team||slot.station!==r.station))continue;
-  lunches.set(person.id,r.start);if(r.relief&&people.has(r.relief.id))book(r.relief.id,r.start);if(r.swap&&people.has(r.swap.relief.id))book(r.swap.relief.id,r.start);
-  rows.push({...r,person});
+  const person=people.get(r.person.id);if(!person)continue;
+  if(r.returningUntil>current){rows.push({...r,person});lunches.set(person.id,current);continue;}
+  if(!Number.isInteger(r.start))continue;
+  const slot=slots.find(s=>s.person.id===person.id),dispatched=r.away&&r.relief&&r.travelStart!=null&&r.travelStart<=current;
+  if(r.start>priorMinute&&!dispatched)continue;
+  const finished=r.end<=priorMinute||r.end<=current&&r.start<=priorMinute;
+  if(!finished){
+   if(slot&&(slot.team!==r.team||slot.station!==r.station))continue;
+   if(r.away){
+    const helper=people.get(r.relief?.id),replacement=people.get(r.swap?.relief?.id);
+    const valid=helper&&slot&&P().eligible(helper,slot,day)&&(!r.swap?!slots.some(s=>s.person.id===helper.id):replacement&&slots.some(s=>s.person.id===helper.id)&&!slots.some(s=>s.person.id===replacement.id)&&P().eligible(replacement,slots.find(s=>s.person.id===helper.id),day));
+    const alreadyAway=r.start<=priorMinute&&priorMinute<r.end;
+    if(!valid){if(alreadyAway){rows.push({person,team:r.team,station:r.station,away:true,uncovered:true,requestedAt:r.requestedAt??r.start,returningUntil:current+5});lunches.set(person.id,current);}continue;}
+    if(!alreadyAway&&(urgent(helper,r.travelStart??r.start,r.returnAt??r.end)||r.swap&&urgent(replacement,r.swap.travelStart??r.start,r.swap.returnAt??r.end)))continue;
+    if(!isFree(helper.id,r.travelStart??r.start,r.returnAt??r.end)||r.swap&&!isFree(replacement.id,r.swap.travelStart??r.start,r.swap.returnAt??r.end))continue;
+    if(!alreadyAway&&(!patrolAvailable(helper,r.travelStart??r.start,r.returnAt??r.end)||r.swap&&!patrolAvailable(replacement,r.swap.travelStart??r.start,r.swap.returnAt??r.end)))continue;
+   }
+   if(!isFree(person.id,r.start,r.end))continue;
+  }
+  addMeal({...r,person});
  }
  const requests=slots.filter(s=>!lunches.has(s.person.id)).map(s=>({slot:s,away:away.get(s.person.id)})).sort((a,b)=>(variant>=6?eligible.get(a.slot).length-eligible.get(b.slot).length:0)||Number(b.slot.drive)-Number(a.slot.drive)||(variant%2?b.slot.person.id.localeCompare(a.slot.person.id):a.slot.person.id.localeCompare(b.slot.person.id)));
  for(const r of requests.filter(r=>r.away)){
-  const s=r.slot,id=s.person.id;let found=false;
-  for(const t of times.filter(t=>!plan.allowLateLunch||priorMinute<0||t>=Math.ceil((plan.now?.minute??0)/30)*30).sort((a,b)=>Number(a>=810)-Number(b>=810)||(variant%4===0?(startLoads.get(a)||0)-(startLoads.get(b)||0):0)||a-b)){
+  const s=r.slot,id=s.person.id,former=byPerson.get(id);let found=false;
+  for(const t of times.filter(t=>t>=current).sort((a,b)=>Number(a>=795)-Number(b>=795)||(variant%4===0?(startLoads.get(a)||0)-(startLoads.get(b)||0):0)||a-b)){
    if(!isFree(id,t))continue;
+   const requestedAt=former?.requestedAt??(Number.isInteger(former?.start)?former.start:Math.min(t,780));
+   const base={person:s.person,team:s.team,station:s.station,start:t,end:t+60,away:true,requestedAt};
    const direct=reserve(s,t);
-   if(direct){book(direct.id,t);lunches.set(id,t);startLoads.set(t,(startLoads.get(t)||0)+1);rows.push({person:s.person,team:s.team,station:s.station,start:t,end:t+60,away:true,relief:direct});found=true;break;}
+   if(direct){addMeal({...base,relief:direct.p,travelStart:t-direct.travel,returnAt:t+60+direct.travel});startLoads.set(t,(startLoads.get(t)||0)+1);found=true;break;}
    if(s.drive){
-    // A qualified colleague on the other station may travel up only if their own
-    // station is simultaneously covered by another qualified available employee.
-    const options=slots.filter(x=>x.team===s.team&&x.station!==s.station&&!x.drive&&P().eligible(x.person,s,day)&&canRelieve(x.person,t));
+    // Colleague may leave the opposite station only after its substitute
+    // has arrived; the driver then travels and the requested meal starts.
+    const transfer=5,departure=t-transfer,back=t+60+transfer;
+    const options=slots.filter(x=>x.team===s.team&&x.station!==s.station&&!x.drive&&P().eligible(x.person,s,day)&&canRelieve(x.person,departure,back));
     for(const other of options){
-     const replacement=reserve(other,t);if(!replacement)continue;
-     book(other.person.id,t);book(replacement.id,t);lunches.set(id,t);startLoads.set(t,(startLoads.get(t)||0)+1);
-     rows.push({person:s.person,team:s.team,station:s.station,start:t,end:t+60,away:true,relief:other.person,swap:{station:other.station,relief:replacement}});
-     found=true;break;
+     const replacement=reserve(other,departure,back);if(!replacement)continue;
+     addMeal({...base,relief:other.person,travelStart:departure,returnAt:back,swap:{station:other.station,relief:replacement.p,travelStart:departure-replacement.travel,start:departure,end:back,returnAt:back+replacement.travel}});
+     startLoads.set(t,(startLoads.get(t)||0)+1);found=true;break;
     }
     if(found)break;
    }
   }
-  if(!found)rows.push({person:s.person,team:s.team,station:s.station,away:true,uncovered:true});
+  if(!found)rows.push({person:s.person,team:s.team,station:s.station,away:true,uncovered:true,requestedAt:former?.requestedAt??former?.start??690});
  }
- // On-station meals need no substitute, but can't overlap an assigned relief.
+ // At-station requests and unassigned reserves still get a time block.
  for(const r of requests.filter(r=>!r.away)){
-  const s=r.slot,id=s.person.id,t=times.find(t=>isFree(id,t));
-  if(t===undefined){rows.push({person:s.person,team:s.team,station:s.station,away:false,uncovered:true});continue;}
-  lunches.set(id,t);rows.push({person:s.person,team:s.team,station:s.station,start:t,end:t+60,away:false});
+  const s=r.slot,id=s.person.id,t=times.find(t=>t>=current&&isFree(id,t));
+  if(t===undefined){rows.push({person:s.person,team:s.team,station:s.station,away:false,uncovered:true,requestedAt:690});continue;}
+  addMeal({person:s.person,team:s.team,station:s.station,start:t,end:t+60,away:false});
  }
  for(const p of reserves){
   if(lunches.has(p.id))continue;
-  const t=times.find(t=>isFree(p.id,t));
+  const t=times.find(t=>t>=current&&isFree(p.id,t)&&!urgent(p,t,t+60)&&( !P().isPatrol(p)||patrolAvailable(p,t,t+60)));
   if(t===undefined){rows.push({person:p,team:P().assignedTeam(model,p,day)||'apprentice',station:'Reserve',away:false,uncovered:true});continue;}
-  lunches.set(p.id,t);rows.push({person:p,team:P().assignedTeam(model,p,day)||'apprentice',station:'Reserve',start:t,end:t+60,away:false});
+  addMeal({person:p,team:P().assignedTeam(model,p,day)||'apprentice',station:'Reserve',start:t,end:t+60,away:false});
  }
  for(const p of model.employees.filter(e=>['leader','apprentice'].includes(e.role)&&!slots.some(s=>s.person.id===e.id)&&!reserves.some(p=>p.id===e.id)&&A().status(model,e,day,plan.now||{day,minute:1439})==='duty')){
   rows.push({person:p,team:p.role==='leader'?'leader':P().assignedTeam(model,p,day),station:p.role==='leader'?'Betriebsleitung':'Ausbildung',start:720,end:780,away:false,nonStation:true});
@@ -266,7 +290,7 @@ function lunchCandidate(model,day,plan,variant,eligible,away){
  return rows.sort((a,b)=>(a.start??10000)-(b.start??10000)||String(a.team||'').localeCompare(String(b.team||''))||a.person.id.localeCompare(b.person.id));
 }
 // Employee activity is a snapshot of the current planning model, not attendance telemetry.
-const liveLabels={patrol:'Pisten- und Rettungsdienst',awaiting:'Wartet / spätere Ankunft',evening:'Abenddienst',travel:'Anfahrt zur Station',staffRide:'Personalfahrt läuft',loading:'Beschickung läuft',garage:'Garagierung läuft',clearing:'Betriebsende / Auslauf',shutdown:'Abstellen / Nachbereitung',station:'Stationsdienst',preparation:'Betriebsvorbereitung',wrapup:'Nachbereitung',relief:'Mittagsablöse',pause:'Mittagspause',weather:'Wetterbereitschaft',reserve:'Ablösereserve',leader:'Betriebsleitung',training:'Ausbildung',check:'Einsatz prüfen',recall:'Notreserve vorgeschlagen',home:'Wetter-Dienstende',off:'Dienstende / noch nicht im Dienst',free:'Dienstfrei',vacation:'Urlaub',sick:'Krank',other:'Dienst'};
+const liveLabels={snowWork:'Schneeräumung',patrol:'Pisten- und Rettungsdienst',awaiting:'Wartet / spätere Ankunft',evening:'Abenddienst',travel:'Anfahrt zur Station',staffRide:'Personalfahrt läuft',loading:'Beschickung läuft',garage:'Garagierung läuft',clearing:'Betriebsende / Auslauf',shutdown:'Abstellen / Nachbereitung',station:'Stationsdienst',preparation:'Betriebsvorbereitung',wrapup:'Nachbereitung',relief:'Mittagsablöse',pause:'Mittagspause',weather:'Wetterbereitschaft',reserve:'Ablösereserve',leader:'Betriebsleitung',training:'Ausbildung',check:'Einsatz prüfen',recall:'Notreserve vorgeschlagen',home:'Wetter-Dienstende',off:'Dienstende / noch nicht im Dienst',free:'Dienstfrei',vacation:'Urlaub',sick:'Krank',other:'Dienst'};
 const teamName=id=>P().teamById(id)?.name||(id==='leader'?'Betriebsleitung':P().departmentName(id));
 function slotUnits(slot,units){
  const own=units.filter(u=>u.team===slot.team);
@@ -347,8 +371,8 @@ function livePersonnel(model,now,items=[],report=null,settings={},previousRows=[
  const pauses=inShift?lunch(model,day,{...plan,allowLateLunch:true,previousLunch:previous?.lunchPlan,previousMinute:previous?.minute}):[],lunchBy=new Map(pauses.map(r=>[r.person.id,r])),slotsBy=new Map(plan.slots.filter(s=>s.person).map(s=>[s.person.id,s]));
  const helpers=new Map();
  for(const r of pauses.filter(r=>r.relief)){
-  const add=(p,station)=>{const a=helpers.get(p.id)||[];a.push({team:r.team,station,forPerson:r.person.name,start:r.start,end:r.end});helpers.set(p.id,a);};
-  add(r.relief,r.station);if(r.swap)add(r.swap.relief,r.swap.station);
+  const add=(p,station,entry)=>{const a=helpers.get(p.id)||[];a.push({team:r.team,station,forPerson:r.person.name,start:entry.travelStart??r.start,arrive:entry.start??r.start,leave:entry.end??r.end,end:entry.returnAt??r.end});helpers.set(p.id,a);};
+  add(r.relief,r.station,r);if(r.swap)add(r.swap.relief,r.swap.station,r.swap);
  }
  const homeIds=new Set(plan.home.map(p=>p.id)),reserves=new Set(plan.reserves.map(p=>p.id));
  const context={...report?.weather,day,hour:Math.floor(minute/60),minute:minute%60};
@@ -372,12 +396,17 @@ function livePersonnel(model,now,items=[],report=null,settings={},previousRows=[
   }
   if(!inShift)return noLocation('off',minute<420?'Regulärer Dienst beginnt um 07:00 Uhr.':'Regulärer Dienst beendet.');
   if(homeIds.has(person.id))return noLocation('home','Wetterbedingtes Dienstende ab 14:00 Uhr laut beobachtetem Betriebsverlauf.');
-  base.events=reliefs.map(r=>({start:r.start,end:r.end,label:'Ablöse '+teamName(r.team)+' · '+r.station,team:r.team}));
-  if(Number.isInteger(meal?.start))base.events.push({start:meal.start,end:meal.end,label:meal.away?'Mittagspause abseits Station':meal.nonStation||meal.station==='Reserve'?'Mittagspause':'Pause an der Station'});
+  base.events=reliefs.map(r=>({start:r.start,end:r.end,kind:'relief',label:'Ablöse mit Anfahrt '+teamName(r.team)+' · '+r.station,team:r.team}));
+  if(Number.isInteger(meal?.start))base.events.push({start:meal.start,end:meal.end,kind:'pause',label:meal.away?'Mittagspause abseits Station':meal.nonStation||meal.station==='Reserve'?'Mittagspause':'Pause an der Station'});
   base.events=base.events.filter(e=>e.end>minute).sort((a,b)=>a.start-b.start);
   if(recalled)return done('recall','Einsatz am ersten freien Tag nur vorgeschlagen; noch nicht als Dienst bestätigt.');
-  if(activeRelief)return done('relief','Löst '+activeRelief.forPerson+' ab.',{team:activeRelief.team,station:activeRelief.station,until:activeRelief.end});
+  if(activeRelief){
+   if(minute<activeRelief.arrive||minute>=activeRelief.leave)return done('travel',minute<activeRelief.arrive?'Auf dem Weg zur Mittagsablöse.':'Rückweg nach Mittagsablöse.',{team:activeRelief.team,station:activeRelief.station,assignmentLabel:teamName(activeRelief.team)+' · '+activeRelief.station,until:minute<activeRelief.arrive?activeRelief.arrive:activeRelief.end});
+   return done('relief','Löst '+activeRelief.forPerson+' ab.',{team:activeRelief.team,station:activeRelief.station,until:activeRelief.leave});
+  }
+  if(meal?.returningUntil>minute)return done('travel','Kehrt zur Station zurück – Ablöse ausgefallen.',{until:meal.returningUntil});
   if(isNow(meal))return done('pause',meal.away?'Geplante Pause abseits der Station':meal.station==='Reserve'||meal.nonStation?'Geplantes Pausenfenster':'Geplantes Pausenfenster an der Station',{until:meal.end,...(meal.away||meal.nonStation||meal.station==='Reserve'?{station:'',assignmentLabel:meal.away?'Pause abseits Station · Ort nicht erfasst':'Pause · Ort nicht erfasst'}:{})});
+  if(slot&&meal?.away&&minute>=meal.requestedAt&&(meal.uncovered||minute<meal.start)&&minute<meal.requestedAt+60)return done('pause','Pause an der Station – wartet auf die Mittagsablöse, bleibt einsatzbereit.',{until:Math.min(meal.start??1440,meal.requestedAt+60),mealWaiting:true});
   if(person.role==='leader'&&!slot)return done('leader','Zuständig für '+(person.units||[]).join(' · '),{team:'leader',station:''});
   if(person.role==='apprentice'&&!slot){
    if(apprenticeTraining){

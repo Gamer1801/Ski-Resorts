@@ -1,4 +1,4 @@
-> **Aktueller Stand 3.4c:** Vollständiges Projektpaket auf Basis 3.4a + 3.4b FINAL. Installation, Performance und neue SQL-Migration: [START-HIER-3.4c.txt](START-HIER-3.4c.txt).
+> **Aktueller Stand 3.4d:** Vollständiges Projektpaket auf Basis 3.4c. Installation, Wetterprofile, Schneeräumung und Mittagsablösen: [START-HIER-3.4d.txt](START-HIER-3.4d.txt). Ab 3.4c ist keine neue SQL-Migration nötig.
 
 # Skigebietsplattform – GitHub Pages + Supabase
 

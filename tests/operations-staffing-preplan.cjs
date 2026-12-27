@@ -16,7 +16,7 @@ assert.deepEqual(S.plannedUnits(m,tomorrow),{});assert.deepEqual(S.plannedUnits(
 assert.deepEqual(S.plannedUnits(planned,tomorrow),{'Weltcup':'closed','Kaiserfelsbahn':'closed'});
 assert.equal(S.deployment(planned,tomorrow,now,closed).required,31);
 assert.equal(S.deployment(planned,day,now,closed).required,35);
-let p=S.deployment(planned,tomorrow,now,closed);assert.equal(p.covered,31);assert.equal(p.plannedCount,2);assert.ok(p.units.filter(u=>both.includes(u.name)).every(u=>u.kind==='released'));assert.ok(!p.slots.some(s=>['weltcup','kaiserfels'].includes(s.team)));assert.equal(S.lunch(planned,tomorrow,p).filter(r=>r.uncovered).length,0);
+let p=S.deployment(planned,tomorrow,now,closed);assert.equal(p.covered,31);assert.equal(p.plannedCount,2);assert.ok(p.units.filter(u=>both.includes(u.name)).every(u=>u.kind==='released'));assert.ok(!p.slots.some(s=>['weltcup','kaiserfels'].includes(s.team)));const meals=S.lunch(planned,tomorrow,p);assert.ok(meals.some(r=>r.away&&r.relief));assert.ok(meals.filter(r=>r.uncovered).every(r=>!r.relief));
 assert.equal(S.deployment(planned,tomorrow,morning,closed).required,31,'business closure ready from shift start');
 assert.equal(S.deployment(planned,tomorrow,middle,items).required,35,'actual opening overrides the forecast');
 assert.equal(S.deployment(planned,tomorrow,middle,items,null,{},{forecast:true}).required,31,'explicit planner stays a preview');

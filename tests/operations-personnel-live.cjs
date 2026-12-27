@@ -17,9 +17,9 @@ assert.ok(view(1010).rows.some(r=>r.kind==='wrapup'));assert.ok(view(1320).rows.
 const normal=view(600,closed);assert.equal(normal.rows.filter(r=>r.kind==='station').length,31);
 assert.ok(normal.rows.some(r=>r.kind==='reserve'&&['weltcup','kaiserfels'].includes(r.person.team)));
 const schedule=S.lunch(m,day,normal.plan),l=schedule.find(r=>r.away&&r.relief);assert.ok(l);
-let at=view(l.start,closed);const relieved=at.rows.find(r=>r.person.id===l.person.id),reliever=at.rows.find(r=>r.person.id===l.relief.id);
+let at=S.livePersonnel(m,{day,minute:l.start},closed,null,{},[],{minute:600,lunchPlan:schedule});const relieved=at.rows.find(r=>r.person.id===l.person.id),reliever=at.rows.find(r=>r.person.id===l.relief.id);
 assert.equal(relieved.kind,'pause');assert.match(relieved.assignmentLabel,/abseits Station/);assert.equal(reliever.kind,'relief');assert.equal(reliever.team,l.team);assert.equal(reliever.station,l.station);
-assert.notEqual(view(l.end,closed).rows.find(r=>r.person.id===l.relief.id).kind,'relief','No overlapping relief at the boundary of this booking (one hourly assignment per helper)');
+assert.notEqual(S.livePersonnel(m,{day,minute:l.end},closed,null,{},at.rows,{minute:l.start,lunchPlan:at.pauses}).rows.find(r=>r.person.id===l.relief.id).kind,'relief','No overlapping relief at the boundary of this booking (one hourly assignment per helper)');
 const person=ready.rows.find(r=>r.kind==='station').person;
 const sick=A.addSick(m,person.id,day,day,600,day);assert.equal(view(600,items,null,sick).rows.find(r=>r.person.id===person.id).kind,'sick');
 const weather=closed.map(x=>both.includes(x.name)?{...x,operation_notice:{kind:'Windverhältnisse',status:'closed'}}:x);

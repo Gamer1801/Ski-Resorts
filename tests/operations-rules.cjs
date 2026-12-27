@@ -20,7 +20,7 @@ a=test({},{locks:{[items.find(x=>x.name==='Kaisersteinbahn I').id]:true}});asser
 a=test({},{snow:{'6':0,'6a':0}});assert.equal(a.states['6b'],'open');
 a=test({},{demand:'low',main:true});assert.equal(a.states.Muldenlift,'open');
 console.log('New dependency tests passed');
-for(const k of Object.keys(R.lifts)){assert.ok(Number.isFinite(R.axes[k]));const axis=R.axes[k];assert.ok(R.wind(k,{gust:60,direction:axis},{directionModel:'map'}).gust<R.wind(k,{gust:60,direction:axis+90},{directionModel:'map'}).gust);}
+for(const k of Object.keys(R.lifts)){if(k==='Kaiserfelsbahn'){assert.equal(R.wind(k,{gust:60,direction:0},{directionModel:'map'}).gust,R.wind(k,{gust:60,direction:90},{directionModel:'map'}).gust);continue;}assert.ok(Number.isFinite(R.axes[k]));const axis=R.axes[k];assert.ok(R.wind(k,{gust:60,direction:axis},{directionModel:'map'}).gust<R.wind(k,{gust:60,direction:axis+90},{directionModel:'map'}).gust);}
 console.log('Map axis tests passed');
 
 a=test({gust:92,direction:270,nextGust:40});assert.deepEqual(a.connections,['preparing','preparing']);

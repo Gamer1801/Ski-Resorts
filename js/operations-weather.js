@@ -3,20 +3,23 @@
 // Model inputs only: the external snow report remains the snow-depth source.
 const elevations=[1760,1950,2150,2345];
 const profiles={
- 'Kaisersteinbahn I':[1757,2056,4], 'Kaisersteinbahn II':[2056,2345,3], Jägerwaldbahn:[1884,2055,4],
- Wettersteinbahn:[1884,2126,3], Kaiserbodenlift:[1884,2269,5], Muldenlift:[1956,2106,5],
- Steinalmlift:[1955,2133,5], Dorfalmbahn:[1760,1958,4], Übungshang:[1762,1814,5],
- Spitzalmbahn:[1940,2271,3], Steinkopfbahn:[2080,2257,3], Hochkopflift:[2009,2189,4],
- Schartenlift:[2157,2303,4], Weltcup:[1760,2050,4], Kaiserfelsbahn:[1950,2150,4]
+ 'Kaisersteinbahn I':[1757,2056,8], 'Kaisersteinbahn II':[2056,2345,8], Jägerwaldbahn:[1884,2055,8],
+ Wettersteinbahn:[1884,2126,8], Kaiserbodenlift:[1884,2269,8], Muldenlift:[1956,2106,8],
+ Steinalmlift:[1955,2133,8], Dorfalmbahn:[1760,1958,8], Übungshang:[1762,1814,8],
+ Spitzalmbahn:[1940,2271,8], Steinkopfbahn:[2080,2257,8], Hochkopflift:[2009,2189,8],
+ Schartenlift:[2157,2303,8], Weltcup:[1752,1980,8], Kaiserfelsbahn:[1906,2040,8]
 };
 const key=n=>n==='Übungshanglift'?'Übungshang':n==='Weltcup-Lift'?'Weltcup':n;
 const finite=Number.isFinite, clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const profile=(name,s={})=>{
  const d=profiles[key(name)];if(!d)return null;
  const x=s.weatherProfiles?.[key(name)]||{};
- const min=finite(x.min)?clamp(x.min,1700,2500):d[0],max=finite(x.max)?clamp(x.max,1700,2500):d[1];
- const valid=v=>finite(v)&&v>=.5&&v<=20,limit=valid(x.limit)?x.limit:d[2];
- return {min:Math.min(min,max),max:Math.max(min,max),limit,talLimit:valid(x.talLimit)?x.talLimit:limit,bergLimit:valid(x.bergLimit)?x.bergLimit:limit,configured:finite(x.min)&&finite(x.max)};
+ const confirmed=['Weltcup','Kaiserfelsbahn'].includes(key(name)),oldHeight=confirmed&&x.stationHeightVersion!==2;
+ const min=!oldHeight&&finite(x.min)?clamp(x.min,1700,2500):d[0],max=!oldHeight&&finite(x.max)?clamp(x.max,1700,2500):d[1];
+ // Legacy values below the new extreme snowfall threshold were the old
+ // closure parameters. A deliberate edit after 3.4d has a version marker.
+ const valid=v=>finite(v)&&v>=.5&&v<=20&&(x.snowfallProfileVersion===2||v>=8),limit=valid(x.limit)?x.limit:d[2];
+ return {min:Math.min(min,max),max:Math.max(min,max),limit,talLimit:valid(x.talLimit)?x.talLimit:limit,bergLimit:valid(x.bergLimit)?x.bergLimit:limit,configured:!oldHeight&&finite(x.min)&&finite(x.max),confirmed};
 };
 function band(e,response){
  const h=response?.hourly;if(!Array.isArray(h?.time))return null;
@@ -48,9 +51,10 @@ function stationWeather(name,w,s,day,m){
  const sample=site=>{
   const model=point(w,site.elevation,day,m),values=[0,60,120].map(i=>{const t=previous(day,m-i);return finite(s.override?.snowfall)&&s.override.snowfall>=0?s.override.snowfall:point(w,site.elevation,t.day,t.minute)?.snowfall;});
   const value=finite(values[0])?values[0]:null,threeHours=values.every(finite)?values.reduce((a,b)=>a+b,0):null;
-  const strong=value!==null&&value>=site.limit,accumulated=threeHours!==null&&threeHours>=site.limit*2.5;
+  const strong=value!==null&&value>=site.limit,accumulated=threeHours!==null&&threeHours>=site.limit*3;
   const recovering=value!==null&&values.slice(1).some(v=>finite(v)&&v>=site.limit)&&!values.slice(0,2).every(v=>finite(v)&&v<site.limit*.75);
-  return {...model,...site,value,threeHours,bad:value===null?null:strong||accumulated||recovering,recovering:!strong&&!accumulated&&recovering};
+  const load=value===null?null:Math.max(value,(threeHours??0)/3),severity=load===null?'unknown':strong||accumulated?'extreme':load>=5?'support':load>=3?'intense':load>=1?'routine':'normal';
+  return {...model,...site,value,threeHours,severity,bad:value===null?null:strong||accumulated||recovering,recovering:!strong&&!accumulated&&recovering};
  };
  return sites.map(sample).concat(elevations.filter(e=>e>p.min&&e<p.max).map(e=>sample({station:'Streckenabschnitt',elevation:e,limit:p.talLimit+(p.bergLimit-p.talLimit)*(e-p.min)/(p.max-p.min)})));
 }
@@ -66,7 +70,7 @@ function restriction(name,w,s,day,m){
  const known=now.stations.filter(x=>finite(x.value)),blocked=known.filter(x=>x.bad);
  // Prefer the most severe threshold exceedance, rather than the absolute largest
  // snowfall (the two stations can have independent thresholds).
- const pick=rows=>rows.reduce((a,b)=>Math.max(b.value/b.limit,(b.threeHours??0)/(2.5*b.limit))>Math.max(a.value/a.limit,(a.threeHours??0)/(2.5*a.limit))?b:a);
+ const pick=rows=>rows.reduce((a,b)=>Math.max(b.value/b.limit,(b.threeHours??0)/(3*b.limit))>Math.max(a.value/a.limit,(a.threeHours??0)/(3*a.limit))?b:a);
  const critical=pick(blocked.length?blocked:known);
  return {...now,...critical,bad:blocked.length>0,blockedStations:blocked,complete:now.complete};
 }
@@ -115,5 +119,5 @@ function weatherWindow(name,w,s,from,end,setup=0){
  }
  return {known:true,viable:false};
 }
-g.OperationsWeather={quarterSeries,localGust,minimumRun,weatherWindow,elevations,profiles,profile,band,point,accumulation,stationWeather,intensity,restriction,assessment};
+g.OperationsWeather={key,quarterSeries,localGust,minimumRun,weatherWindow,elevations,profiles,profile,band,point,accumulation,stationWeather,intensity,restriction,assessment};
 })(globalThis);

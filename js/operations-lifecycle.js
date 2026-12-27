@@ -275,7 +275,7 @@ function stationOverview(live,lifts,rows,eveningCrew,now){
     const slot=slots.find(s=>s.person?.id===row.person.id),pausedAway=row.kind==='pause'&&!row.station;
     const actualTeam=pausedAway?slot?.team:row.team,actualStation=pausedAway?slot?.station:row.station;
     if(actualTeam!==team.id||actualStation!==station)continue;
-    const apprentice=row.person.role==='apprentice',qualified=P().canLiftWork(row.person,now.day),independent=qualified&&(!!slot||evening.some(c=>c.id===row.person.id));
+    const apprentice=row.person.role==='apprentice',qualified=P().canLiftWork(row.person,now.day),independent=qualified&&(!!slot||row.kind==='relief'||evening.some(c=>c.id===row.person.id));
     if(row.kind==='training'&&row.training?.kind!=='station')continue;
     if(!qualified&&!apprentice)continue;
     const member={id:row.person.id,name:row.person.name,role:row.person.role,roleLabel:P().roleLabel(row.person),kind:row.kind,label:row.label,until:row.until??null,detail:row.detail||'',additional:apprentice&&!independent,driveQualified:P().canDrive(row.person,team.id,now.day)};
@@ -316,7 +316,7 @@ function simulatedIncidents(model,now,items,settings,prior){
   if(n%5===0&&t>=start&&t<start+15){
    const open=items.filter(x=>x.type==='piste'&&x.status==='open'&&t<R().effectiveHours(x,{day},settings).end&&S().pisteArea(x));
    if(open.length){const x=open[Math.floor(n/100)%open.length],heli=Math.floor(n/500)%5===0,area=S().pisteArea(x),key=R().pisteKey?.(x)||String(x.name).match(/Piste\s+(\d+[a-z]?)/i)?.[1];
-    incidents.push({id:'sim-rescue-'+day,day,start:t,area,type:heli?'helicopter':'rescue',location:x.name,pisteId:x.id,priority:0,automatic:true,label:heli?'Hubschraubereinsatz (Simulation)':'Erste Hilfe (Simulation)',duration:heli?35:20,haltLift:heli?({'1':'Jägerwaldbahn','3':'Kaisersteinbahn I','3a':'Kaisersteinbahn I'}[key]||null):null,done:false});
+    incidents.push({id:'sim-rescue-'+day,day,start:t,area,type:heli?'helicopter':'rescue',location:x.name,pisteId:x.id,priority:0,automatic:true,label:heli?'Hubschrauberübung':'Erste-Hilfe-Übung',duration:heli?35:20,haltLift:heli?({'1':'Jägerwaldbahn','3':'Kaisersteinbahn I','3a':'Kaisersteinbahn I'}[key]||null):null,done:false});
    }
   }
  }
@@ -347,7 +347,7 @@ function patrolCycle(model,now,items,live,lifts,rows,prior,report,settings={},in
   // Exposure is deliberately selected by the administrator, not assumed from the warning.
   if(level>=3)for(const x of items.filter(x=>(avalanche.exposed||[]).includes(x.id))){
    const area=x.type==='piste'?S().pisteArea(x):lifts.find(l=>l.name===x.name)?.area;
-   const id='avalanche-'+x.id;enqueue(id,area,x.name,'Lawinensicherung / Freigabekontrolle (Simulation)',25,1);
+   const id='avalanche-'+x.id;enqueue(id,area,x.name,'Lawinensicherung / Freigabekontrolle',25,1);
    if(byId.has(id))Object.assign(byId.get(id),{itemId:x.id,action:'avalanche'});
   }
   for(const j of incidents.filter(j=>j.type==='helicopter'&&j.done)){
@@ -457,7 +457,7 @@ function build(model,now,items=[],report=null,settings={},previous=null){
   else if(h.end<=h.start){phase='off';reason='Kein Betriebszeitfenster.';}
   else if(closure&&!nightHours&&(midDay||closure.terminal)){
    if(closure.waiting||closure.garageAt===null){phase='weather';reason='Wetterbedingte Unterbrechung – Nachtstellung erst bei geeigneten Modellbedingungen.';}
-   else if(current<closure.finishedAt){phase=p.garage?(current<closure.garageAt+p.clearMinutes?'clearing':'garage'):'shutdown';reason='Längere Schließung – Anlage wird in sichere Abstellstellung gebracht (Simulation).';}
+   else if(current<closure.finishedAt){phase=p.garage?(current<closure.garageAt+p.clearMinutes?'clearing':'garage'):'shutdown';reason='Längere Schließung – Anlage wird in sichere Abstellstellung gebracht.';}
    else if(closure.terminal){phase=p.garage?'garaged':'finished';reason='Heute keine sinnvolle Wiederaufnahme – Tagesabschluss beendet.';}
    else if(closure.reloadAt!==null&&current<closure.readyAt){phase=p.garage?'loading':'preparation';reason='Erneute Vorbereitung nach Unterbrechung; frühestens '+time(closure.readyAt)+' Uhr bereit.';}
    else if(closure.readyAt!==null){phase='ready';reason='Anlage erneut vorbereitet – Freigabe und Stationsbesetzung prüfen.';}
@@ -467,7 +467,7 @@ function build(model,now,items=[],report=null,settings={},previous=null){
   else if(!seenOpen&&state.kind==='released'&&!(ev&&current>=h.end)){phase='off';reason=state.reason;}
   else if(mode==='closed'&&!seenOpen&&item.status==='closed'&&!(ev&&current>=h.end)){phase='off';reason='Betriebliche Schließung laut Vorplanung.';}
   else if(accessBlocked){phase='travel';reason='Personalfahrt nicht verfügbar – Anfahrt mit Skidoo als Ausweichtransport geplant.';}
-  else if(current<h.start||(plan.conflict&&current<plan.readyAt)){const step=plan.steps.find(x=>x.start<=current&&current<x.end);phase=step?.id||'ready';reason=plan.conflict?(delay?'Simulierte Personalverspätung um '+delay+' Minuten; frühestens '+time(plan.readyAt)+' Uhr betriebsbereit.':'Personalweg und Vorbereitung laut Planung; Betriebszeit und Einsatz prüfen.'):phase==='waiting'?'Stationsdienst beginnt planmäßig ab '+time(plan.arrival)+' Uhr.':phase==='waitTravel'?'Mannschaft wartet auf die geplante Weiterfahrt.':'Unsere Mannschaft bereitet die Anlage vor.';}
+  else if(current<h.start||(plan.conflict&&current<plan.readyAt)){const step=plan.steps.find(x=>x.start<=current&&current<x.end);phase=step?.id||'ready';reason=plan.conflict?(delay?'Personalverspätung um '+delay+' Minuten; frühestens '+time(plan.readyAt)+' Uhr betriebsbereit.':'Personalweg und Vorbereitung laut Planung; Betriebszeit und Einsatz prüfen.'):phase==='waiting'?'Stationsdienst beginnt planmäßig ab '+time(plan.arrival)+' Uhr.':phase==='waitTravel'?'Mannschaft wartet auf die geplante Weiterfahrt.':'Unsere Mannschaft bereitet die Anlage vor.';}
   else if(inHours){phase=item.status==='open'?'operation':'check';reason=item.status==='open'?'Öffnungsstatus laut Datenbank.':'Keine Öffnung bestätigt – keine abgeschlossene Personalfahrt ableiten.';}
   else if(ev&&current<ev.start&&current>=h.end){phase='eveningReady';reason='Abendbetrieb laut aktuellem Tagesbericht vorgesehen.';}
   else if(nightHours){phase=item.status==='open'||item.night_enabled?'evening':'check';reason=phase==='evening'?'Abendbetrieb läuft.':'Abendbetrieb noch nicht freigegeben.';}
@@ -514,7 +514,7 @@ function build(model,now,items=[],report=null,settings={},previous=null){
   const canTravel=['preparation','station','check','training','reserve'].includes(r.kind);
   if(journey&&canTravel&&current>=420&&current<arrival){
    const dest=lifts.find(l=>l.name===journey.destination),failed=dest?.accessBlocked||journey.segments.filter(seg=>seg.kind==='staffRide'&&seg.start<=current).some(seg=>{const l=lifts.find(x=>x.name===seg.lift);return !l||['weather','weatherHome','fault','off','check'].includes(l.phase);});
-   if(failed)return {...r,kind:'travel',label:'Mit Skidoo unterwegs',detail:'Personalfahrt nicht verfügbar – alternative Stationsanfahrt (Simulation).',assignmentLabel:journey.destination+' · '+journey.station,until:arrival,personnelRoute:[{kind:'travel',transport:'skidoo',lift:journey.destination,start:Math.max(420,journey.segments[0].start),end:arrival}]};
+   if(failed)return {...r,kind:'travel',label:'Mit Skidoo unterwegs',detail:'Personalfahrt nicht verfügbar – alternative Stationsanfahrt.',assignmentLabel:journey.destination+' · '+journey.station,until:arrival,personnelRoute:[{kind:'travel',transport:'skidoo',lift:journey.destination,start:Math.max(420,journey.segments[0].start),end:arrival}]};
    if(active?.kind==='staffRide'){
     const l=lifts.find(x=>x.name===active.lift);
     if(l?.phase==='staffRide')return {...r,kind:'staffRide',label:'Personalfahrt läuft',detail:'Weiter zur '+journey.station+' der '+journey.destination+'.',assignmentLabel:active.lift+' · Personalfahrt',until:active.end,personnelRoute:journey.segments};
@@ -550,21 +550,23 @@ function build(model,now,items=[],report=null,settings={},previous=null){
   else if(j.end!=null){j.remaining=Math.max(1,j.end-current);j.end=null;j.person=null;}
  }
  const patrol=patrolCycle(model,now,items,live,lifts,rows,prior,report,settings,incidents);
+ const snowClearing=g.OperationsClearing?.build(now,lifts,rows,prior,report,settings,patrol,manualEnd)||null;
  for(const r of rows){const j=patrol.active.find(j=>j.person===r.person.id);if(j&&r.kind==='patrol'&&!manualEnd){r.detail=j.label+' · '+j.location;r.assignmentLabel=j.area+' · '+j.location;r.patrolTask=j;r.until=j.end;}}
 
  const logOnce=(key,condition,source,body)=>{if(condition&&!logEvents.some(e=>e.key===key))logEvents.push({key,minute:current,source,kind:'summary',body});};
+ for(const t of snowClearing?.tasks||[])if(t.scope==='outdoor'&&t.depth>=5&&t.state==='active')logOnce('snow-support-'+t.site,true,t.lift,t.station+': Zusätzliche Schneeräumung eingeteilt.');
  const crossed=(n)=>current>=n&&(prior?prior.minute<n:current<n+5);
  logOnce('dienstbeginn',crossed(420),'Personal','Die Frühmannschaft hat ihren Dienst angetreten.');
- for(const lift of lifts)if(lift.delay>0&&current>=lift.hours.start&&current<lift.readyAt&&['waiting','waitTravel','travel','preparation','ready','accessRide','accessWait'].includes(lift.phase))logOnce('personalverspaetung-'+lift.name,true,lift.name,'Simulierte Personalverspätung. Betriebsaufnahme voraussichtlich ab '+time(lift.readyAt)+' Uhr.');
+ for(const lift of lifts)if(lift.delay>0&&current>=lift.hours.start&&current<lift.readyAt&&['waiting','waitTravel','travel','preparation','ready','accessRide','accessWait'].includes(lift.phase))logOnce('personalverspaetung-'+lift.name,true,lift.name,'Personal verspätet. Betriebsaufnahme voraussichtlich ab '+time(lift.readyAt)+' Uhr.');
  logOnce('mittag',current>=690&&current<840&&rows.some(r=>r.kind==='relief'),'Personal','Die Mittagsablösen laufen.');
  for(const r of live.pauses||[]){
-  if(r.away&&(r.uncovered||r.start>=810)&&current>=690)logOnce('ablöse-wartet-'+r.person.id+'-'+(r.start??'offen'),true,'Personal',r.person.name+': Mittagsablöse '+(r.uncovered?'noch nicht verfügbar – Stationsdienst bleibt besetzt.':'verspätet; geplant um '+time(r.start)+' Uhr.'));
-  if(r.away&&r.relief&&r.start<=current&&current<r.end)logOnce('ablöse-start-'+r.person.id+'-'+r.start,true,'Personal',r.relief.name+' übernimmt '+r.station+' von '+r.person.name+'.');
+  if(r.away&&rows.some(x=>x.person.id===r.person.id&&x.mealWaiting))logOnce('ablöse-wartet-'+r.person.id,true,'Personal',r.person.name+': Mittagsablöse noch unterwegs oder nicht verfügbar. Pause vorerst an der Station.');
+  if(r.away&&r.relief&&rows.some(x=>x.person.id===r.person.id&&x.kind==='pause'&&!x.station)&&rows.some(x=>x.person.id===r.relief.id&&x.kind==='relief'))logOnce('ablöse-start-'+r.person.id+'-'+r.start,true,'Personal',r.relief.name+' übernimmt '+r.station+' von '+r.person.name+'.');
  }
- for(const j of patrol.tasks.filter(j=>j.priority<=2)){if(j.priority===1)logOnce('pistendienst-auftrag-'+j.id,true,j.location,j.label+' – Auftrag eingetragen.');if(j.startedAt!=null)logOnce('pistendienst-start-'+j.id,true,j.location,j.label+' – '+(j.name||'Pistendienst')+' unterwegs.');if(j.done)logOnce('pistendienst-done-'+j.id,true,j.location,j.label+' – erledigt (Simulation).');}
- for(const j of live.patrolWork||[])if(j.type==='rescue')logOnce('erste-hilfe-'+j.id,true,j.location,'Erste-Hilfe-Einsatz gemeldet – Pistendienst übernimmt (Simulation).');
- for(const j of incidents.filter(j=>j.done))logOnce('rettung-fertig-'+j.id,true,j.location,'Simulierter Rettungseinsatz abgeschlossen – Pistendienst übernimmt die Nachkontrolle.');
- for(const j of live.patrolWork||[])if(j.type==='helicopter')logOnce('helikopter-'+j.id,true,j.location,'Hubschraubereinsatz gemeldet – Pistensperre und ggf. Anlagenhalt mit der Einsatzleitung abstimmen.');
+ for(const j of patrol.tasks.filter(j=>j.priority<=2)){if(j.priority===1)logOnce('pistendienst-auftrag-'+j.id,true,j.location,j.label+' – Auftrag eingetragen.');if(j.startedAt!=null)logOnce('pistendienst-start-'+j.id,true,j.location,j.label+' – '+(j.name||'Pistendienst')+' unterwegs.');if(j.done)logOnce('pistendienst-done-'+j.id,true,j.location,j.label+' – erledigt.');}
+ for(const j of live.patrolWork||[])if(j.type==='rescue')logOnce('erste-hilfe-'+j.id,true,j.location,'Interner Erste-Hilfe-Auftrag – Pistendienst übernimmt.');
+ for(const j of incidents.filter(j=>j.done))logOnce('rettung-fertig-'+j.id,true,j.location,'Interne Rettungsübung abgeschlossen – Pistendienst übernimmt die Nachkontrolle.');
+ for(const j of live.patrolWork||[])if(j.type==='helicopter')logOnce('helikopter-'+j.id,true,j.location,'Interner Hubschrauberauftrag – Pistensperre und ggf. Anlagenhalt mit der Einsatzleitung abstimmen.');
 
  const completed=lifts.length>0&&lifts.every(l=>['garaged','finished','off','weatherHome'].includes(l.phase));
  logOnce('nachtstellung',current>=840&&completed&&lifts.some(l=>l.seenOpen),'Betriebsleitung','Alle Anlagen sind in Nachtstellung oder heute außer Betrieb.');
@@ -572,12 +574,12 @@ function build(model,now,items=[],report=null,settings={},previous=null){
  if(manualEnd)logOnce('manuelles-dienstende-'+manualEnd.minute,true,'Personal','Die Mannschaft hat um '+time(manualEnd.minute)+' Uhr manuell Dienstende erhalten. Einen schönen Feierabend!');
  if(!manualEnd&&prior?.manualDutyEnd)logOnce('dienstende-aufgehoben-'+prior.manualDutyEnd.minute,true,'Personal','Das manuelle Dienstende wurde aufgehoben. Die normale Einsatzplanung gilt wieder.');
  logOnce('dienstende',!manualEnd&&current>=840&&!onDuty&&prior?.rows?.some(r=>!['off','free','home','sick','vacation'].includes(r.kind)),'Personal','Die Seilbahnmannschaft hat Dienstende. Einen schönen Feierabend!');
- for(const l of lifts){const incident=(model.patrolJobs||[]).find(j=>j.day===day&&j.type==='helicopter'&&!j.done&&j.start<=current&&j.haltLift===l.name);if(incident&&['operation','evening'].includes(l.phase)){l.phase='check';l.label='Kurzer Halt – Rettungseinsatz';l.reason='Simulierter Anlagenhalt auf Anforderung der Einsatzleitung. Öffentlicher Tagesstatus bleibt bei einer kurzen Unterbrechung unverändert.';logOnce('rettungshalt-'+incident.id+'-'+l.name,true,l.name,l.label);}}
+ for(const l of lifts){const incident=(model.patrolJobs||[]).find(j=>j.day===day&&j.type==='helicopter'&&!j.done&&j.start<=current&&j.haltLift===l.name);if(incident&&['operation','evening'].includes(l.phase)){l.phase='check';l.label='Kurzer Halt – Rettungseinsatz';l.reason='Interner Anlagenhalt auf Anforderung der Einsatzleitung. Öffentlicher Tagesstatus bleibt bei einer kurzen Unterbrechung unverändert.';logOnce('rettungshalt-'+incident.id+'-'+l.name,true,l.name,l.label);}}
  const stationGroups=stationOverview(live,lifts,rows,eveningCrew,now);
  for(const l of lifts){const group=stationGroups.find(g=>g.team===l.team);const needed=group?.stations.filter(s=>!s.name.includes('Förderband')&&(l.team!=='kaiser'||s.name==='Mittelstation'||(l.name==='Kaisersteinbahn I'?s.name==='Talstation':s.name==='Bergstation')))||[];
   if(['operation','evening'].includes(l.phase)&&(manualEnd||!needed.length||needed.some(s=>!s.required||!s.complete))){l.phase='check';l.label='Anlage steht – Besetzung fehlt';l.reason='Kein Betrieb ohne vollständige Stationsbesetzung.';logOnce('personalhalt-'+l.name+'-'+current,prior?.lifts?.find(x=>x.name===l.name)?.label!==l.label,l.name,l.label);}
  }
- return {version:8,day,minute:current,incidents,patrolLocations:patrol.locations,lifts,rows,stationGroups,manualDutyEnd:manualEnd,regularCrew:manualEnd?[]:regularCrew,eveningStaff:eveningCrew,lunchPlan:live.pauses||[],pisteStatuses:Object.fromEntries(items.filter(x=>x.type==='piste').map(x=>[x.id,x.status])),patrolTasks:patrol.tasks,patrolWork:[...(live.patrolWork||[]).map(j=>{const auto=incidents.find(k=>k.id===j.id);return auto?{...j,end:auto.end}:j;}),...patrol.active].map(j=>manualEnd?{...j,person:null,name:'Unbesetzt – Dienstende'}:j),closureChecks:live.closures||[],logEvents};
+ return {version:8,day,minute:current,snowClearing,incidents,patrolLocations:patrol.locations,lifts,rows,stationGroups,manualDutyEnd:manualEnd,regularCrew:manualEnd?[]:regularCrew,eveningStaff:eveningCrew,lunchPlan:live.pauses||[],pisteStatuses:Object.fromEntries(items.filter(x=>x.type==='piste').map(x=>[x.id,x.status])),patrolTasks:patrol.tasks,patrolWork:[...(live.patrolWork||[]).map(j=>{const auto=incidents.find(k=>k.id===j.id);return auto?{...j,end:auto.end}:j;}),...patrol.active].map(j=>manualEnd?{...j,person:null,name:'Unbesetzt – Dienstende'}:j),closureChecks:live.closures||[],logEvents};
 }
 g.OperationsLifecycle={phaseLabels,defaultProfile,minimumMinutes,routeGateway,accessPlan,profile,setProfile,schedule,plannedEvening,stationOverview,dutyEnd,setDutyEnd,readiness,pendingReadiness,simulatedDelay,simulatedIncidents,staffingBlock,neededStations,build,time};
 })(typeof window==='undefined'?globalThis:window);

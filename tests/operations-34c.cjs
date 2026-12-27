@@ -14,20 +14,20 @@ assert.equal(target('16a',{...base,code:71,snow:85},{...settings,main:false,week
 assert.equal(target('16a',{...base,code:71,snow:100},{...settings,main:false,weekend:false}),'open');
 assert.equal(target('3',{...base,code:71},settings),'closed');
 const legacy={weatherProfiles:{'Kaisersteinbahn I':{min:1760,max:1950,limit:4}}};
-assert.equal(W.profile('Kaisersteinbahn I',legacy).talLimit,4);assert.equal(W.profile('Kaisersteinbahn I',legacy).bergLimit,4);
-const specific={...settings,weatherProfiles:{'Kaisersteinbahn I':{min:1760,max:1950,limit:4,talLimit:3,bergLimit:7}}};
+assert.equal(W.profile('Kaisersteinbahn I',legacy).talLimit,8);assert.equal(W.profile('Kaisersteinbahn I',legacy).bergLimit,8);
+const specific={...settings,weatherProfiles:{'Kaisersteinbahn I':{min:1760,max:1950,limit:4,talLimit:3,bergLimit:7,snowfallProfileVersion:2}}};
 const bands=W.elevations.map(e=>({elevation:e,points:Array.from({length:24},(_,h)=>({t:day+'T'+String(h).padStart(2,'0')+':00',snowfall:h===11?(e===1760?4:e===1950?5:0):0,gust:10,temp:-5,visibility:2000}))}));
 let w={...base,weatherBands:bands};
 let q=W.restriction('Kaisersteinbahn I',w,specific,day,660);
 assert.equal(q.bad,true);assert.equal(q.station,'Talstation');assert.equal(q.stations[1].station,'Bergstation (Mittelstation)');assert.equal(q.stations[1].bad,false);
 let rec=R.evaluate(items,w,specific).find(r=>r.id==='Kaisersteinbahn I');
 assert.equal(rec.reason,'Starker Schneefall');assert.match(rec.detail,/Talstation/);assert.match(rec.detail,/Bergstation.*5 cm\/h/);
-const swapped={...specific,weatherProfiles:{'Kaisersteinbahn I':{min:1760,max:1950,talLimit:7,bergLimit:4}}};
+const swapped={...specific,weatherProfiles:{'Kaisersteinbahn I':{min:1760,max:1950,talLimit:7,bergLimit:4,snowfallProfileVersion:2}}};
 q=W.restriction('Kaisersteinbahn I',w,swapped,day,660);assert.equal(q.station,'Bergstation (Mittelstation)');assert.equal(q.stations[0].bad,false);
 const manual={...specific,override:{snowfall:4}};
 assert.equal(W.restriction('Kaisersteinbahn I',w,manual,day,660).stations[1].value,4);
 // Route peak remains assessed between stations, and missing values stay unknown.
-const route={...settings,weatherProfiles:{Wettersteinbahn:{min:1760,max:2345,talLimit:5,bergLimit:5}}};
+const route={...settings,weatherProfiles:{Wettersteinbahn:{min:1760,max:2345,talLimit:5,bergLimit:5,snowfallProfileVersion:2}}};
 const spike={...w,weatherBands:bands.map(b=>({...b,points:b.points.map(p=>({...p,snowfall:b.elevation===2150?9:0}))}))};
 assert.equal(W.restriction('Wettersteinbahn',spike,route,day,660).station,'Streckenabschnitt');
 const partial={...w,weatherBands:bands.map(b=>b.elevation===1950?{...b,points:b.points.map(p=>({...p,snowfall:null}))}:b)};

@@ -1,0 +1,19 @@
+PRÜFSTAND 3.4d
+Basis: vollständiges 3.4c-Komplettpaket.
+Lokale Prüfungen, kein Zugriff auf den produktiven Supabase-Server.
+
+55 Node.js-Testdateien erfolgreich, einschließlich:
+- neue Höhenwerte und getrennte Schneefallwerte, Migration alter Profile
+- neue Windprofile, Wetterfenster, manuell geschlossene neue Anlagen
+- parallele Räumungsaufträge, keine doppelten Zuordnungen,
+  gemeinsame Mittelstation, Teil-/Nichtverfügbarkeit von Wetterdaten
+- Mittagspausen mit Anfahrtszeit, Rückweg und Wartephase an der Station
+- bisherige Tages-/Abendplanung, Abhängigkeiten, Personalverwaltung,
+  Betriebsphasen, Saisonplanung, öffentliche Meldungen und mobile Navigation
+- unveränderte öffentlich zugängliche HTML-Seiten und lokale Konfiguration
+- Übereinstimmung der gemeinsam genutzten Client-/Server-Module
+
+Die Wetterwerte sind Planungswerte; die Stations- und Personalplanung ist
+keine tatsächliche Einsatztelemetrie. Die Anlagenachse der Kaiserfelsbahn
+ist nicht bekannt, ihre Windbewertung ist deshalb richtungsneutral.
+Installationsanleitung: START-HIER-3.4d.txt.

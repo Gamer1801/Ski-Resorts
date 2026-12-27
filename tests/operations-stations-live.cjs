@@ -39,8 +39,11 @@ assert.equal(lift(closed,'Weltcup').phase,'off');assert.equal(group(closed,'welt
 // Actual midday assignments, not original staffing labels: substitutes count,
 // staff away from their station do not, and apprentices are additional.
 let sawRelief=false,sawAway=false,sawAtStationPause=false,sawApprentice=false;
-for(const t of [700,730,760,790,830]){
- const s=snap(t),members=allMembers(s),byId=new Map(members.map(r=>[r.id,r]));
+const stationPerson=snap(600).rows.find(r=>r.kind==='station'&&r.person.role!=='apprentice').person;
+m.attendance.lunchRequests??={};m.attendance.lunchRequests[day]={[stationPerson.id]:false};
+let last=snap(600);
+for(const t of [690,700,730,760,790,830,860,900]){
+ const s=snap(t,{},items,last);last=s;const members=allMembers(s),byId=new Map(members.map(r=>[r.id,r]));
  assert.equal(byId.size,members.length,'Nobody can be present at two stations simultaneously');
  for(const g of s.stationGroups)for(const st of g.stations){
   assert.equal(st.occupied,st.staff.filter(x=>!x.additional).length);

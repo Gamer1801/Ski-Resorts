@@ -1,0 +1,71 @@
+KAISERSTEIN – UPDATE 3.4d (KOMPLETTPAKET)
+27. Dezember 2026
+
+Ausgangsbasis: installiertes, funktionsfähiges 3.4c-Komplettpaket.
+Keine neuen Pisten, keine Änderung des öffentlichen Pistenplans, der
+öffentlichen HTML-Seiten oder der Datenbankstruktur. Alle bisherigen Dateien
+und Migrationen sind zur Vollständigkeit weiterhin enthalten.
+
+INSTALLATION AB 3.4c
+1. Website und aktuelle Daten sichern. Eigene js/config.js und individuelle
+   Änderungen behalten.
+2. Automatik vorübergehend auf manuell stellen. Nur den minütlichen Cron-Job
+   kaiserstein-operations pausieren (nicht löschen), laufende Aufrufe abwarten.
+   Den täglichen Status-Job nicht verändern.
+3. KEINE neue SQL-Migration nötig. 3.4c muss bereits erfolgreich installiert sein.
+4. Den kompletten Ordner supabase/functions/operations ersetzen und die Edge
+   Function operations neu deployen. Die neue Datei operations-clearing.js ist
+   erforderlich. Bestehende Secrets und Cron-Einstellungen behalten.
+5. Website-Dateien veröffentlichen; admin.html mit Strg+F5 neu laden.
+6. Im manuellen Modus eine Bewertung auslösen. Wetterprofile, Wetterfenster,
+   Personal live und Pisten & Schnee > Schneeräumung prüfen. Nach erfolgreicher
+   Prüfung Cron wieder aktivieren, anschließend bei Bedarf Automatik einschalten.
+
+WETTER
+- Weltcup: 1752 m Tal, 1980 m Berg; Kaiserfelsbahn: 1906 m Tal, 2040 m Berg.
+- Beide Anlagen: Windgrenze 65 km/h, vorläufiger lokaler Faktor 0,65.
+  Weltcup nutzt die Achse der parallelen Kaisersteinbahn I. Kaiserfelsbahn
+  wird richtungsneutral bewertet, bis eine genaue Achse bekannt ist.
+- Beide Windprofile stehen im Wetterfenster. Geschlossene manuell geführte
+  Anlagen werden nicht einfach aufgrund guten Wetters zur Öffnung empfohlen.
+- Bei normaler Standardeinstellung: unter 1 cm/h normal, 1 bis unter 3
+  Räumungsbedarf, 3 bis unter 5 intensive Räumung, 5 bis unter 8
+  zusätzliche Unterstützung, ab 8 extremer Schneefall mit Betriebsbewertung.
+  Tal, Berg und Streckenabschnitte werden getrennt geprüft; zurückliegende
+  Stunden und Erholung ebenfalls. Andere Wetter-/Sicherheitsregeln bleiben.
+- Alte Grenzwerte unter 8 werden durch den neuen Standard ersetzt. Neu
+  gespeicherte individuelle Grenzwerte gelten ausdrücklich. Bestätigte Höhen
+  der zwei neuen Bahnen ersetzen alte Platzhalter. Neue individuelle
+  Profiländerungen werden weiterhin gespeichert.
+- Wetterwerte sind Planungswerte; keine Stationsmessungen oder technischen
+  Grenzwerte für tatsächlichen Seilbahnbetrieb.
+
+SCHNEERÄUMUNG
+- Pisten & Schnee > Schneeräumung: Aufträge nach Gebiet, Anlage und Station.
+- Geschätzter Neuschnee seit der letzten geplanten Räumung, über Nacht und
+  während des Tages. Fehlende Werte bleiben als unvollständig gekennzeichnet.
+- Stationsmannschaft räumt am Stationsplatz, ohne die Station zu verlassen.
+  Pisten- und Rettungsdienst sowie freie Mitarbeiter unterstützen außen,
+  sofern verfügbar. Rettung, Absperrung, Stationsbesetzung und Mittagsablöse
+  gehen vor. Bei Extremwetter keine neuen Außenarbeiten einteilen.
+- Mehrere unabhängige Aufträge können gleichzeitig laufen; die gemeinsame
+  Mittelstation der Kaisersteinbahn wird nicht doppelt geplant.
+
+MITTAGSPAUSE
+- Standard: möglichst viele Pausen abseits der Station, individuelle explizite
+  Wahl einer Pause an der Station bleibt erhalten.
+- Qualifizierte Ablösen auch aus freien Mannschaften geschlossener Bahnen,
+  bevorzugt im selben Gebiet; Rettungsreserve einplanen.
+- Anfahrt und Rückweg werden bei der Belegung berücksichtigt.
+- Bei verspä­teter Ablöse zunächst Pause an der Station, einsatzbereit.
+  Sobald Ablöse ankommt, reguläre 60 Minuten abseits der Station.
+- Funkbuch meldet wartende Ablösen, Beginn der Ablöse und größere
+  Räumungsunterstützung; keine unnötigen Einzelmeldungen.
+- Wenn eine erforderliche Position unbesetzt ist, ist die Anlage nicht bereit.
+
+SONSTIGES
+- Unnötige Begriffe wie Simulation im normalen Admin-Bereich entfernt.
+  Interne Rettungsübungen und modellierte Wetterwerte bleiben erkennbar.
+  Die öffentliche Kennzeichnung des fiktiven Projekts bleibt erhalten.
+- Die 3.4c-Lease, parallelen Abrufe und der vorhandene SQL-Stand bleiben erhalten.
+- Keine Live-Installation aus dem Entwicklungsstand vorgenommen.

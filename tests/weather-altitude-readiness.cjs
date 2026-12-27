@@ -6,7 +6,7 @@ m.attendance.since='2027-01-01';
 const items=[...Object.keys(R.lifts).map(name=>({id:name,name,type:'lift',status:'open',operating_hours:'09:00 – 16:00'})),...Object.keys(R.snow).map(name=>({id:name,name:'Piste '+name,type:'piste',status:'open'}))];
 const bands=W.elevations.map(e=>({elevation:e,points:Array.from({length:24},(_,i)=>({t:day+'T'+String(i).padStart(2,'0')+':00',snowfall:e<=1950?.2:i>=9&&i<=12?7:0,temp:2-(e-1760)/100,gust:10,visibility:2000,freezing:1950}))}));
 const w={day,hour:10,minute:0,gust:10,code:75,snow:200,valleySnow:100,direction:0,visibility:2000,weatherBands:bands,series:[]};
-const s={personnel:m,main:true,demand:'high',weekend:true,staffDelaySimulation:false,weatherProfiles:{'Kaisersteinbahn I':{min:1760,max:1950,limit:4},'Kaisersteinbahn II':{min:2150,max:2345,limit:3}}};
+const s={personnel:m,main:true,demand:'high',weekend:true,staffDelaySimulation:false,weatherProfiles:{'Kaisersteinbahn I':{min:1760,max:1950,limit:4,snowfallProfileVersion:2},'Kaisersteinbahn II':{min:2150,max:2345,limit:3,snowfallProfileVersion:2}}};
 assert.equal(W.point(w,2050,day,600).snowfall,3.6);assert.equal(W.restriction('Kaisersteinbahn I',w,s,day,600).bad,false);
 assert.equal(W.restriction('Kaisersteinbahn II',w,s,day,600).bad,true);
 assert.equal(W.restriction('Kaisersteinbahn II',w,s,day,780).bad,true);
