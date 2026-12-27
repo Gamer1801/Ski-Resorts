@@ -1,4 +1,6 @@
-> **Aktueller Stand 3.4f:** Vollständiges Projektpaket auf Basis 3.4e mit zusätzlicher Zugangsvoraussetzung für Piste 2b. [START-HIER-3.4f.txt](START-HIER-3.4f.txt). Ab 3.4d keine neue SQL-Migration nötig.
+> **Aktueller Stand 3.4h:** Automatische Öffnungsempfehlung für Piste 2b und gemeinsame Bewertung mit Piste 2, 4 und Kaiserfelshütte. Keine SQL-Migration.
+
+> **Aktueller Stand 3.4g:** Vollständiges Projektpaket auf Basis 3.4f. Piste 2b heißt Kaiserfelsabfahrt; überflüssiger Schwierigkeitsmarker entfernt. [START-HIER-3.4g.txt](START-HIER-3.4g.txt). Keine neue SQL-Migration.
 
 # Skigebietsplattform – GitHub Pages + Supabase
 

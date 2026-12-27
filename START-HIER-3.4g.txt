@@ -1,0 +1,23 @@
+KAISERSTEIN – UPDATE 3.4g (KOMPLETTPAKET)
+27. Dezember 2026
+
+Basis: 3.4f. Die bestehenden Zugangsregeln bleiben unverändert.
+
+- Piste 2b trägt jetzt den Namen Kaiserfelsabfahrt, wie im bestehenden
+  Admin-Datensatz "2b - Kaiserfelsabfahrt".
+- Die vorhandene Beschreibung "Oberer Abschnitt der Sennerabfahrt." bleibt.
+- Der zusätzliche runde Schwierigkeitsmarker (weißer Kreis auf der Karte,
+  schwarzer Kreis im Infofenster) wird bei Piste 2b ausgeblendet.
+  Ursache war das zusätzlich gewählte Kartensymbol für den Pistengrad.
+  Nummerierter Statuspunkt, rote Pistenlinie und Schwierigkeitsangabe bleiben.
+  Andere Kartenobjekte und besondere frei gewählte Symbole bleiben unverändert.
+- Keine Änderung am vorhandenen Datensatz oder sonstigen Einstellungen.
+
+INSTALLATION
+Wenn 3.4f schon vollständig installiert ist, reichen map.html und admin.html
+für die sichtbare Änderung. Der nummerierte bestehende Datensatz wird auch
+mit der 3.4f-Edge-Function erkannt. Das Komplettpaket enthält zusätzlich die
+einheitliche Namenszuordnung für die Betriebslogik (Frontend und Supabase).
+Bei vollständiger Installation Website-Dateien übernehmen und wie gewohnt
+den ganzen Ordner supabase/functions/operations neu deployen.
+Keine neue SQL-Migration und keine Cron-Pause nötig.

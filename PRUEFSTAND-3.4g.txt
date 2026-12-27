@@ -1,0 +1,7 @@
+PRÜFSTAND 3.4g
+57 lokale Testdateien erfolgreich, darunter eine neue Prüfung der
+Infofenster- und Kartensymbol-Funktionen (DOM-Mock): Name 2b Kaiserfelsabfahrt,
+Beschreibung unverändert, Schwierigkeitsangabe bleibt, kein zusätzliches
+Pistengrad-Symbol am Statuspunkt oder im Fenster. Andere benutzerdefinierte
+Symbole bleiben erhalten. Betriebsregeln und Nummernzuordnung geprüft.
+Kein Live-Browser-Test und kein Zugriff auf den produktiven Supabase-Server.

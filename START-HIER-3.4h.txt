@@ -1,0 +1,4 @@
+3.4h – Kaiserfelsabfahrt
+Website-Dateien übernehmen (eigene js/config.js beibehalten), gesamten supabase/functions/operations Ordner neu deployen. Keine SQL-Migration. Bestehenden Eintrag 2b behalten. Manuelle Bewertung auslösen.
+2b: 30 cm Tal-Schneehöhe als Standard wie Piste 2; individuelle Werte haben Vorrang, ansonsten Werte von Piste 2. Gleiche Extremwetterregeln. Zugang Kaiserfelsbahn oder Piste 2. Hütte benötigt 2b und einen der beiden Zugänge. Piste 4 benötigt weiterhin Piste 2. Empfehlungen bewerten den gemeinsamen Zielzustand; bestehende Sperren und Freigabeprüfungen bleiben erhalten.
+Lokale Tests: 57 Testdateien erfolgreich, darunter gemeinsame Öffnung aller vier Objekte, Schneegrenzen und 27 Zugangskombinationen. Live-Supabase nicht getestet.
