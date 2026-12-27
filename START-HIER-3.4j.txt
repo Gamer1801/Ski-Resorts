@@ -1,0 +1,13 @@
+KAISERSTEIN – UPDATE 3.4j
+
+Auf Basis des vollständigen Updates 3.4i.
+
+Änderungen:
+- Funkbuch: eigener Reiter Pistendienst. Routineaufträge erscheinen nicht mehr bei Wichtig, Mannschaft / Leitung oder in der Funkbuch-Vorschau der Betriebszentrale.
+- Rettungsmeldungen, Hubschraubereinsätze, Rettungshalte und Lawinensicherung bleiben bei Wichtig sichtbar.
+- Alle bisherigen Filter und Meldungen bleiben erhalten. Die Filterauswahl bleibt beim Aktualisieren erhalten.
+- Letzter separat gelieferter Pistenplan enthalten (Weltcup 1.485 Pers./h, Kaiserfelsbahn 2.062 Pers./h).
+
+Installation ab 3.4i:
+admin.html, js/operations.js, css/operations.css ersetzen. map.html ersetzen, falls noch nicht der zuletzt separat gelieferte Plan installiert ist.
+Keine neuen SQL-Befehle, kein Edge-Deployment, kein Pausieren des Cronjobs erforderlich.

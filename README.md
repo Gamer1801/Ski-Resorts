@@ -1,3 +1,5 @@
+> **Aktueller Stand 3.4j:** Eigener Funkbuch-Reiter für den Pisten- und Rettungsdienst. Routineaufträge werden aus den wichtigen Meldungen und der Betriebszentrale ausgefiltert; Rettungseinsätze und sicherheitskritische Meldungen bleiben sichtbar. Aktuellster Pistenplan enthalten. Keine neue SQL-Migration und kein Edge-Deployment.
+
 > **Aktueller Stand 3.4h:** Automatische Öffnungsempfehlung für Piste 2b und gemeinsame Bewertung mit Piste 2, 4 und Kaiserfelshütte. Keine SQL-Migration.
 
 > **Aktueller Stand 3.4g:** Vollständiges Projektpaket auf Basis 3.4f. Piste 2b heißt Kaiserfelsabfahrt; überflüssiger Schwierigkeitsmarker entfernt. [START-HIER-3.4g.txt](START-HIER-3.4g.txt). Keine neue SQL-Migration.

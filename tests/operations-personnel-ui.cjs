@@ -124,6 +124,26 @@ function change(dataset,value){for(const handler of handlers.change)handler({tar
  assert.doesNotMatch(recent,/Personalfahrt läuft/);assert.doesNotMatch(recent,/Betriebsvorbereitung/);assert.match(recent,/op-symbol/);
  vm.runInContext("radioKind='all'",context);
  assert.match(context.renderRadioLog(),/Personalfahrt läuft/);assert.equal(allRadio.length,6);
+ vm.runInContext(`staffLiveRow.snapshot.logEvents=[
+ {minute:480,key:'pistendienst-start-net-up-Testanlage',kind:'summary',source:'Testanlage',body:'Einstiegsnetze aufstellen'},
+ {minute:481,key:'helikopter-test',kind:'summary',source:'Piste 1',body:'Hubschraubereinsatz gemeldet'},
+ {minute:482,key:'ablöse-wartet-A',kind:'summary',source:'Personal',body:'Mittagsablöse noch unterwegs'}
+ ]`,context);
+ click({radioFilter:'important'});
+ assert.doesNotMatch(context.renderRadioLog(),/Einstiegsnetze aufstellen/);
+ assert.match(context.renderRadioLog(),/Hubschraubereinsatz gemeldet/);
+ assert.match(context.renderRadioLog(),/Mittagsablöse noch unterwegs/);
+ click({radioFilter:'patrol'});
+ assert.match(context.renderRadioLog(),/Einstiegsnetze aufstellen/);
+ assert.match(context.renderRadioLog(),/Hubschraubereinsatz gemeldet/);
+ assert.doesNotMatch(context.renderRadioLog(),/Mittagsablöse noch unterwegs/);
+ click({radioFilter:'all'});
+ assert.match(context.renderRadioLog(),/Einstiegsnetze aufstellen/);
+ assert.match(context.renderRadioLog(),/Mittagsablöse noch unterwegs/);
+ const newest=context.renderOverview().split('Betriebsfunkbuch')[1].split('</article>')[0];
+ assert.doesNotMatch(newest,/Einstiegsnetze aufstellen/);
+ assert.match(newest,/Hubschraubereinsatz gemeldet/);
+
  assert.match(context.renderPersonnelPreplan(),/op-symbol/);
  // The dangerous global action is no longer prominent. Test a completed day
  // snapshot and cancellation/confirmation without writing live data.

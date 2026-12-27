@@ -1,0 +1,1 @@
+Kartenupdate: map.html und admin.html ersetzen. Bestehende Anlagen bei Bedarf SVG-Kartenposition Weltcup / Kaiserfelsbahn zuweisen. Kein SQL oder Edge-Deployment. Förderleistungen noch nicht bekannt.

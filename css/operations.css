@@ -471,3 +471,10 @@
 #operations .op-duty-end .op-duty-end-button{white-space:normal;flex-shrink:0}
 #operations .op-duty-ended{border-color:#5e9f8b}
 @media(max-width:600px){#operations .op-duty-end .op-live-heading{align-items:flex-start;flex-direction:column}#operations .op-duty-end .op-duty-end-button{width:100%}}
+
+/* Funkbuch: compact, touch-friendly filter row. */
+#operations .op-radio-filters{display:flex;flex-wrap:wrap;gap:7px;margin:14px 0 10px}
+#operations .op-radio-filters button{margin:0;min-height:40px;padding:8px 13px;border:1px solid #416271;background:transparent;color:inherit;font-weight:600;white-space:normal}
+#operations .op-radio-filters button[aria-pressed="true"]{background:#086c92;border-color:#76c7e4;color:#fff}
+#operations .op-radio-filters button:focus-visible{outline:2px solid #76c7e4;outline-offset:2px}
+@media(max-width:600px){#operations .op-radio-filters{gap:6px}#operations .op-radio-filters button{min-height:44px;padding:8px 10px;font-size:.86rem}}
