@@ -1,0 +1,50 @@
+KAISERSTEIN – UPDATE 3.4e (KOMPLETTPAKET)
+27. Dezember 2026
+
+Basis: Kaiserstein 3.4d inklusive aller bisherigen Funktionen und
+Kartenänderung Piste 2 / 2b. Keine neue Datenbankstruktur.
+
+NEUE PISTENKARTE
+- Oberer Abschnitt: Piste 2b, rot, eigener Statuspunkt an der markierten Stelle.
+- Unterer Abschnitt: Piste 2, rot, ursprünglicher Statuspunkt.
+- Originaler Kurvenverlauf bleibt erhalten.
+- Kartenpositionsschlüssel für 2b: kaiserstein:piste:2b.
+- Piste 2b im Admin als Piste anlegen, sofern nicht bereits vorhanden, und die
+  neue SVG-Kartenposition wählen. Der Kartenname "Sennerabfahrt (oberer
+  Abschnitt)" ist vorläufig. Der bestehende Datensatz Piste 2 bleibt unverändert.
+
+NEUE BETRIEBSREGELN
+- Kaiserfelshütte: Piste 2b muss offen sein, zusätzlich entweder
+  Kaiserfelsbahn oder Piste 2.
+- Piste 4: einzige direkte Zugangs-Voraussetzung ist Piste 2. Piste 2b bzw.
+  Kaiserfelsbahn sind keine Voraussetzungen. Die sonstigen Schnee-,
+  Nachfrage- und Wetterbedingungen bleiben bestehen.
+- Piste 2b verwendet ihren eigenen gespeicherten/manuell gesetzten Status.
+  Keine erfundene Mindestschneehöhe oder automatische Öffnungsregel.
+  Allgemeine Extremwettersperren, technische Sperren und manuell
+  hinterlegte Sicherungsmaßnahmen bleiben berücksichtigt.
+- Die Empfehlung erläutert alle drei Voraussetzungen der Kaiserfelshütte
+  mit Ist- und Zielstatus. Fehlende/mehrdeutige Zuordnung von 2b
+  kann die Kaiserfelshütte nicht automatisch zur Öffnung freigeben.
+- Positionswerte für den Pistendienst wurden für beide Abschnitte angepasst.
+
+INSTALLATION AB 3.4d
+1. Eigene Website-Dateien und Einstellungen sichern. Automatik für die
+   kontrollierte Prüfung bei Bedarf vorübergehend auf manuell stellen.
+2. Website-Dateien übernehmen/veröffentlichen und Admin neu laden.
+3. Den Ordner supabase/functions/operations vollständig ersetzen und
+   Edge Function operations neu deployen. Keine neue SQL-Migration.
+   Pausieren des minütlichen Jobs ist optional, da die 3.4c-Lease
+   unverändert bleibt. Nicht den täglichen Job verändern.
+4. Piste 2b im Admin anlegen, falls sie noch fehlt. Die neue Kartenposition
+   zuordnen und gewünschten Status setzen. Piste 2 nicht umbenennen.
+5. Manuelle Bewertung auslösen, Empfehlungen für Kaiserfelshütte und Piste 4
+   kontrollieren. Danach bei Bedarf Automatik wieder aktivieren.
+
+Der vorherige Kartenpatch ist vollständig enthalten und muss nicht
+nochmals separat installiert werden. Alle vorhandenen SQL-Migrationen
+sind zur Vollständigkeit weiterhin enthalten; bei installiertem 3.4d
+nicht erneut ausführen.
+
+Lokale Prüfung: Testdateien inkl. 27 Varianten der neuen Zugangslogik.
+Kein Live-Supabase- oder Browser-Test in der produktiven Umgebung.

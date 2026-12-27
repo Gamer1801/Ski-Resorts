@@ -1,0 +1,9 @@
+PRÜFSTAND 3.4e
+56 lokale Node.js-Testdateien erfolgreich.
+Neu: 27 Varianten der Zugangsvoraussetzungen (offen/geschlossen/in Vorbereitung
+für Piste 2b, Piste 2, Kaiserfelsbahn), fehlende und doppelte Zuordnung,
+Piste 4 ohne direkte Abhängigkeit von 2b oder Kaiserfelsbahn, unabhängiger Status
+von 2b und allgemeine Extremwettersperre, Erklärungen und Client-/Server-Parität.
+SVG-Kurve und Kartenzuordnung bereits im Kartenpatch lokal geprüft.
+Alle übrigen 3.4d-Testdateien weiterhin erfolgreich; keine neue SQL-Migration.
+Kein Zugriff auf die produktive Supabase-Datenbank oder Live-Browser-Test.

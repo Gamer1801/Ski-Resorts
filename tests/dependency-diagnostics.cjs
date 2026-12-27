@@ -6,6 +6,6 @@ const renamed=items.map(x=>({...x,name:({'1':'Waldabfahrt','1a':'Kaiserhang','2'
 assert.equal(rec(renamed,w,s,'4'),undefined);assert.equal(rec(items,w,s,'16a'),undefined);
 assert.equal(rec(items,{...w,snow:90},s,'16a').to,'closed');assert.equal(rec(items,{...w,snow:90},{...s,weekend:true},'16a'),undefined);
 assert.equal(rec(items,{...w,snow:79},{...s,weekend:true},'16a').to,'closed');assert.equal(rec(items,{...w,visibility:500},s,'16a').to,'closed');
-const missing=renamed.filter(x=>x.name!=='Waldabfahrt');assert.match(rec(missing,w,s,'4').detail,/Piste 1: keine eindeutige Zuordnung/);
+const missing=renamed.filter(x=>x.name!=='Waldabfahrt');assert.match(rec(missing,w,s,'4').detail,/Piste 2: geöffnet → geschlossen/);
 assert.match(rec(items,w,{...s,snow:{'2':0}},'4').detail,/Piste 2: geöffnet → geschlossen/);
 console.log('Dependency diagnostics passed');

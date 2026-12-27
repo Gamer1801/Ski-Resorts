@@ -1,0 +1,6 @@
+PRÜFSTAND 3.4f
+56 lokale Testdateien erfolgreich, einschließlich aller 27 Status-Kombinationen
+für Piste 2b, Piste 2 und Kaiserfelsbahn. Neue Zugangsbedingung der Piste 2b,
+Statuskombinationen der Kaiserfelshütte, direkte Piste-4-Abhängigkeit, getrennte
+SVG-Kartenpositionen, ausführliche Begründungen und Client-/Server-Gleichheit
+geprüft. Keine SQL-Änderung. Kein Live-Supabase-Test.

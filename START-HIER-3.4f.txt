@@ -1,0 +1,24 @@
+KAISERSTEIN – UPDATE 3.4f (KOMPLETTPAKET)
+27. Dezember 2026
+
+Basis: 3.4e einschließlich Piste 2/2b im interaktiven Pistenplan.
+Ergänzung der Zugangslogik:
+- Piste 2b benötigt mindestens einen geöffneten Zugang: Kaiserfelsbahn ODER Piste 2.
+- Sind beide Zugänge nicht geöffnet, wird eine offene Piste 2b zur Schließung
+  empfohlen. Eine spätere Freigabe erfordert einen verfügbaren Zugang.
+- Eine manuell geschlossene Piste 2b wird nicht allein durch einen verfügbaren
+  Zugang automatisch zur Öffnung empfohlen. Noch keine neue individuelle
+  Schnee-/Saisonregel. Bestehende Statussperren bleiben berücksichtigt.
+- Kaiserfelshütte benötigt weiterhin Piste 2b UND (Kaiserfelsbahn ODER Piste 2).
+- Piste 4 benötigt weiterhin nur Piste 2 als direkte Pistenabhängigkeit;
+  Schnee-, Wetter- und Nachfragekriterien bleiben bestehen.
+- Empfehlungen erläutern die Zugänge mit Ist-/Zielstatus.
+
+INSTALLATION
+Website-Dateien übernehmen und den Ordner supabase/functions/operations
+komplett neu deployen. Keine neue SQL-Migration ab 3.4d. Cron-Pause optional.
+Der vorherige Kartenpatch ist vollständig enthalten. Falls Piste 2b im Admin
+noch fehlt, als eigenständige Piste mit Kartenposition kaiserstein:piste:2b anlegen.
+Bereits bestehende Datensätze bleiben unverändert.
+
+Lokal geprüft; kein Zugriff auf den produktiven Supabase-Server.
