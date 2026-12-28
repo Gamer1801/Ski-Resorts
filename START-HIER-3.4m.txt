@@ -1,0 +1,3 @@
+3.4m – Windmodell und Windfensteranzeige
+GitHub-Dateien aktualisieren, Supabase Edge Function operations neu deployen. Keine SQL-Migration.
+Viertelstundenmodell immer aktiv; fehlende Viertelstundenwerte aus verfügbaren Stundenwerten ergänzen. Keine Werte ohne Datengrundlage. Einheitliche Diagrammfarbe, allgemeiner Prognosehinweis. Windfensteranzeige unterscheidet laufenden Betrieb, Tagesende, 14-Uhr-Regel und Mindestrestbetriebszeit. Live-Abnahme steht aus.

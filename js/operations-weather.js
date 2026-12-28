@@ -82,22 +82,22 @@ function assessment(name,w,s,day,m,end){
 }
 // Deterministic sub-hour variation only for hourly/repeated gusts; preserve
 // genuine differing 15-minute model inputs and explicit manual overrides.
-function quarterSeries(series,step=60){
- const result=[],hash=t=>{let h=2166136261;for(const c of t)h=Math.imul(h^c.charCodeAt(0),16777619);return (h>>>0)%1000/999;};
- const groups=new Map();for(const x of series||[]){const k=x.t?.slice(0,13);if(k)groups.set(k,[...(groups.get(k)||[]),x]);}
+function quarterSeries(series,step=60,hourly=[]){
+ const result=[],groups=new Map(),fallback=new Map(hourly.map(x=>[x.t?.slice(0,13),x]));
+ for(const x of series||[]){const k=x.t?.slice(0,13);if(k)groups.set(k,[...(groups.get(k)||[]),x]);}
+ for(const k of fallback.keys())if(!groups.has(k))groups.set(k,[]);
  for(const [k,rows] of groups){
-  rows.sort((a,b)=>a.t.localeCompare(b.t));
-  const x=rows[0];if(!finite(x.g)){result.push(...rows);continue;}
-  const flat=step!==15||rows.length===4&&rows.every(y=>y.g===x.g);
-  const flatSpeed=step!==15||rows.length===4&&rows.every(y=>y.wind===x.wind);
-  if(!flat&&!flatSpeed||rows.every(y=>y.simulated)){result.push(...rows);continue;}
-  const amp=Math.min(5,x.g*.12),sign=hash(k)<.5?-1:1;
+  rows.sort((a,b)=>a.t.localeCompare(b.t));const base=fallback.get(k)||rows[0];if(!base)continue;
+  if(rows.length===4&&rows.every(y=>y.simulated)&&!hourly.length){result.push(...rows);continue;}
+  const flat=rows.length!==4||rows.every(y=>y.g===rows[0].g),flatSpeed=rows.length!==4||rows.every(y=>y.wind===rows[0].wind);
+  let hash=2166136261;for(const c of k)hash=Math.imul(hash^c.charCodeAt(0),16777619);const sign=(hash>>>0)%2?1:-1;
   for(let i=0;i<4;i++){
-   const t=k+':'+String(i*15).padStart(2,'0'),old=rows.find(y=>y.t===t);
-   if(step===15&&!old)continue;
-   const shift=sign*[-1,-.35,.35,1][i],g=flat?Math.max(0,Math.round((x.g+amp*shift)*10)/10):old.g;
-   const wind=flatSpeed&&finite(x.wind)?Math.max(0,Math.min(g,Math.round((x.wind+Math.min(3,x.wind*.1)*shift)*10)/10)):old?.wind??x.wind;
-   result.push({...old||x,t,g,wind,simulated:flat||flatSpeed&&finite(x.wind)||!!old?.simulated});
+   const t=k+':'+String(i*15).padStart(2,'0'),old=rows.find(y=>y.t===t),shift=sign*[-1,-.35,.35,1][i];
+   const gust=finite(old?.g)?old.g:base.g,speed=finite(old?.wind)?old.wind:base.wind;
+   const vary=(v,amp)=>finite(v)?Math.max(0,Math.round((v+amp*shift)*10)/10):null;
+   const g=flat||!finite(old?.g)?vary(gust,Math.min(5,gust*.12)):gust;
+   const wind=flatSpeed||!finite(old?.wind)?vary(speed,Math.min(3,speed*.1)):speed;
+   result.push({...base,...old,t,g,wind:finite(wind)&&finite(g)?Math.min(wind,g):wind,direction:finite(old?.direction)?old.direction:base.direction,simulated:flat||flatSpeed||!old||!!old.simulated});
   }
  }
  return result.sort((a,b)=>a.t.localeCompare(b.t));
@@ -129,7 +129,7 @@ function weatherWindow(name,w,s,from,end,setup=0){
  const min=finite(s.minimumRun?.[name])&&s.minimumRun[name]>=15?s.minimumRun[name]:minimumRun(name);
  const step=w.stepMinutes||60,day=w.day||w.series?.[0]?.t?.slice(0,10);
  const entries=(w.series||[]).filter(x=>x.t?.startsWith(day+'T')).map(x=>({...x,minute:+x.t.slice(11,13)*60+ +x.t.slice(14,16)}));
- if(!entries.length)return {known:false,viable:null};
+ if(!entries.length||!entries.some(x=>finite(x.g)&&x.minute+step>from&&x.minute<end))return {known:false,viable:null};
  let start=null,last=null;
  for(const x of entries){
   if(x.minute+step<=from||x.minute>=end)continue;
