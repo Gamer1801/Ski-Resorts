@@ -119,9 +119,9 @@ function change(dataset,value){for(const handler of handlers.change)handler({tar
  const allRadio=context.radioEntries(vm.runInContext('staffLiveRow.snapshot',context),'2026-12-23');
  const dashboard=context.renderOverview(),section=dashboard.slice(dashboard.indexOf('Betriebsfunkbuch'),dashboard.indexOf('Betriebsfunkbuch')+10000);
  const recent=section.slice(0,section.indexOf('</article>'));
- assert.ok((recent.match(/class="op-radio-row"/g)||[]).length<=5);
+ assert.ok((recent.match(/class="op-radio-row"/g)||[]).length<=8);
  assert.match(recent,/Beschickung läuft/);assert.match(recent,/In Betrieb/);
- assert.doesNotMatch(recent,/Personalfahrt läuft/);assert.doesNotMatch(recent,/Betriebsvorbereitung/);assert.match(recent,/op-symbol/);
+ assert.match(recent,/Personalfahrt läuft/);assert.match(recent,/Betriebsvorbereitung/);assert.match(recent,/op-symbol/);
  vm.runInContext("radioKind='all'",context);
  assert.match(context.renderRadioLog(),/Personalfahrt läuft/);assert.equal(allRadio.length,6);
  vm.runInContext(`staffLiveRow.snapshot.logEvents=[
@@ -138,7 +138,7 @@ function change(dataset,value){for(const handler of handlers.change)handler({tar
  assert.match(context.renderRadioLog(),/Hubschraubereinsatz gemeldet/);
  assert.doesNotMatch(context.renderRadioLog(),/Mittagsablöse noch unterwegs/);
  click({radioFilter:'all'});
- assert.match(context.renderRadioLog(),/Einstiegsnetze aufstellen/);
+ assert.doesNotMatch(context.renderRadioLog(),/Einstiegsnetze aufstellen/);
  assert.match(context.renderRadioLog(),/Mittagsablöse noch unterwegs/);
  const newest=context.renderOverview().split('Betriebsfunkbuch')[1].split('</article>')[0];
  assert.doesNotMatch(newest,/Einstiegsnetze aufstellen/);

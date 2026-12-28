@@ -481,3 +481,14 @@
 
 #operations .op-live-badge[data-live-kind="weatherGaraged"]{background:#805f26;color:#fff6dd}
 #operations .op-live-badge[data-live-kind="endWaiting"]{background:#8c3541;color:#fff4f4}
+
+/* 3.4l: compact, secondary emergency controls. */
+#operations .op-lift-orders{margin:8px 0 12px;padding:8px 10px;border:1px solid #7990a155;border-radius:8px}
+#operations .op-lift-orders summary{cursor:pointer;font-weight:600}
+#operations .op-lift-orders p{margin:8px 0}
+#operations .op-lift-order-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:6px 0 8px}
+#operations .op-lift-order-actions button{margin:0;white-space:normal;line-height:1.25;min-height:40px;padding:6px 8px}
+#operations .op-lift-order-actions button[data-lift-order="end"]{border-color:#e2a56d}
+#operations .op-radio-filters{gap:5px}
+#operations .op-radio-row{padding:7px 0}
+@media(max-width:600px){#operations .op-lift-order-actions{grid-template-columns:1fr}#operations .op-radio-row{padding:6px 0}}

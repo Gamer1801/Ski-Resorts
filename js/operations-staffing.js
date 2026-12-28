@@ -74,14 +74,14 @@ function operationalClosure(settings,day,name){
 // Forecasts are advisory; do not write weather into a permanent plan or infer a future opening.
 function weatherRisk(unit,day,now,report,settings){
  if(day===now.day&&settings.extreme===true)return 'Manuelle Extremwetterlage – Personal vorhalten, Öffnung nicht freigegeben.';
- const w=report?.weather;if(!w||!P().dayOK(day))return null;
+ const source=report?.weather,w=source?.windSlotVersion===2&&day===now.day?g.OperationsWeather.atMinute(source,day,now.minute,settings):source;if(!w||!P().dayOK(day))return null;
  const issued=localDay(w.at||report?.evaluatedAt);
  if(!issued||issued>now.day||Date.parse(now.day)-Date.parse(issued)>86400000||day<now.day)return null;
  const rules=g.OperationsRules;if(!rules)return null;
  const key=unit.name==='Übungshanglift'?'Übungshang':unit.name;
  const known=Object.hasOwn(rules.lifts,key);
  const hours=rules.effectiveHours(unit.item||{type:'lift',name:unit.name},{day,hour:9,minute:0},settings);
- const series=(w.planningSeries||w.series||[]).filter(x=>typeof x.t==='string'&&x.t.startsWith(day+'T')&&[x.g,x.direction,x.code].every(Number.isFinite));
+ const series=((day===now.day&&w.windSlotVersion===2?w.series:w.planningSeries)||w.series||[]).filter(x=>typeof x.t==='string'&&x.t.startsWith(day+'T')&&[x.g,x.direction,x.code].every(Number.isFinite));
  const slots=series.filter(x=>{const t=Number(x.t.slice(11,13))*60+Number(x.t.slice(14,16));return t>=hours.start&&t<hours.end&&(day!==now.day||t>=now.minute-60);});
  if(day===now.day&&now.minute<hours.end&&[w.gust,w.direction,w.code].every(Number.isFinite)&&now.minute>=hours.start)slots.push({g:w.gust,direction:w.direction,code:w.code});
  if(!slots.length)return null;
@@ -115,7 +115,14 @@ function forecastState(mode){
 }
 function unitState(item,now,report,settings,{manual=false,planned='full'}={}){
  if(!item)return {kind:'unknown',reason:'Anlage nicht eindeutig in der Datenbank gefunden – Personal vorhalten'};
- const priorLift=settings._liveSnapshot?.lifts?.find(l=>l.name===item.name),cycle=priorLift?.closure;
+ const priorLift=settings._liveSnapshot?.lifts?.find(l=>l.name===item.name||(l.name==='Übungshanglift'&&item.name==='Übungshang')),cycle=priorLift?.closure;
+ const order=g.OperationsLifecycle?.liftOrder(settings.personnel,now,priorLift?.name||item.name);
+ if(order?.type==='auto'&&priorLift?.manualOrder?.type==='start'&&cycle?.readyAt!=null&&cycle.readyAt<=now.minute&&item.status==='open')return {kind:'open',reason:'Automatik wieder aktiv – Anlagenstatus geöffnet'};
+ if(order&&order.type!=='auto'&&!(priorLift?.manualOrder?.id===order.id&&priorLift.manualOrder.completed)&&now.minute>=420&&now.minute<1020){
+  if((order.type==='end'||priorLift?.manualOrder?.effectiveType==='end')&&priorLift?.manualOrder?.id===order.id&&cycle?.terminal&&Number.isFinite(cycle.finishedAt)&&cycle.finishedAt<=now.minute)return {kind:'released',reason:'Manueller Tagesabschluss beendet'};
+  return {kind:order.type==='start'?(item.status==='open'&&priorLift?.manualOrder?.id===order.id&&['ready','operation'].includes(priorLift.phase)?'open':'unknown'):'closing',reason:'Manueller Anlagenauftrag – Stationsbesetzung vorhalten'};
+ }
+ if(report?.weather?.windSlotVersion===2)report={...report,weather:g.OperationsWeather.atMinute(report.weather,now.day,now.minute,settings)};
  const currentHours=g.OperationsRules?.effectiveHours(item,{...report?.weather,day:now.day,hour:Math.floor(now.minute/60),minute:now.minute%60},settings);
  if(item.type==='offer'&&currentHours&&now.minute>=currentHours.end)return {kind:'released',reason:'Reguläre Betriebszeit des Angebots beendet'};
  if(cycle?.terminal&&Number.isFinite(cycle.finishedAt)&&cycle.finishedAt<=now.minute)return {kind:cycle.weather?'home':'released',reason:cycle.weather?'Tagesabschluss beendet – Dienstende':'Anlage abgestellt – Reserve verfügbar'};

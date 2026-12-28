@@ -24,7 +24,7 @@ const profile=(name,s={})=>{
 function band(e,response){
  const h=response?.hourly;if(!Array.isArray(h?.time))return null;
  const val=(k,i)=>finite(h[k]?.[i])?h[k][i]:null;
- return {elevation:e,points:h.time.map((t,i)=>({t,snowfall:val('snowfall',i),temp:val('temperature_2m',i),gust:val('wind_gusts_10m',i),visibility:val('visibility',i),freezing:val('freezing_level_height',i)}))};
+ return {elevation:e,points:h.time.map((t,i)=>({t,snowfall:val('snowfall',i),temp:val('temperature_2m',i),gust:val('wind_gusts_10m',i),wind:val('wind_speed_10m',i),visibility:val('visibility',i),freezing:val('freezing_level_height',i)}))};
 }
 const stamp=(day,m)=>day+'T'+String(Math.floor(m/60)).padStart(2,'0')+':00';
 const indexes=new WeakMap();
@@ -37,7 +37,7 @@ function point(w,e,day,m){
  if(!bands.length){index.cache.set(cacheKey,null);return null;}
  const a=bands.filter(b=>b.e<=e).at(-1)||bands[0],b=bands.find(b=>b.e>=e)||bands.at(-1);
  const f=a.e===b.e?0:(e-a.e)/(b.e-a.e),out={elevation:e};
- for(const k of ['snowfall','temp','gust','visibility','freezing'])out[k]=finite(a.p[k])&&finite(b.p[k])?a.p[k]+(b.p[k]-a.p[k])*f:null;
+ for(const k of ['snowfall','temp','gust','wind','visibility','freezing'])out[k]=finite(a.p[k])&&finite(b.p[k])?a.p[k]+(b.p[k]-a.p[k])*f:null;
  index.cache.set(cacheKey,out);return out;
 }
 function previous(day,m){if(m>=0)return {day,minute:m};const d=new Date(day+'T12:00Z');d.setUTCDate(d.getUTCDate()-1);return {day:d.toISOString().slice(0,10),minute:m+1440};}
@@ -86,21 +86,44 @@ function quarterSeries(series,step=60){
  const result=[],hash=t=>{let h=2166136261;for(const c of t)h=Math.imul(h^c.charCodeAt(0),16777619);return (h>>>0)%1000/999;};
  const groups=new Map();for(const x of series||[]){const k=x.t?.slice(0,13);if(k)groups.set(k,[...(groups.get(k)||[]),x]);}
  for(const [k,rows] of groups){
-  if(step===15&&rows.length===4&&!rows.every(x=>x.g===rows[0].g)){result.push(...rows);continue;}
-  const x=rows[0];if(!Number.isFinite(x.g)){result.push(...rows);continue;}
-  const amp=Math.min(5,x.g*.12),direction=hash(k)<.5?-1:1;
-  for(let i=0;i<4;i++){const old=rows.find(y=>y.t.endsWith(':'+String(i*15).padStart(2,'0')))||x;result.push({...old,t:k+':'+String(i*15).padStart(2,'0'),g:Math.max(0,Math.round((x.g+amp*direction*[-1,-.35,.35,1][i])*10)/10),simulated:true});}
+  rows.sort((a,b)=>a.t.localeCompare(b.t));
+  const x=rows[0];if(!finite(x.g)){result.push(...rows);continue;}
+  const flat=step!==15||rows.length===4&&rows.every(y=>y.g===x.g);
+  const flatSpeed=step!==15||rows.length===4&&rows.every(y=>y.wind===x.wind);
+  if(!flat&&!flatSpeed||rows.every(y=>y.simulated)){result.push(...rows);continue;}
+  const amp=Math.min(5,x.g*.12),sign=hash(k)<.5?-1:1;
+  for(let i=0;i<4;i++){
+   const t=k+':'+String(i*15).padStart(2,'0'),old=rows.find(y=>y.t===t);
+   if(step===15&&!old)continue;
+   const shift=sign*[-1,-.35,.35,1][i],g=flat?Math.max(0,Math.round((x.g+amp*shift)*10)/10):old.g;
+   const wind=flatSpeed&&finite(x.wind)?Math.max(0,Math.min(g,Math.round((x.wind+Math.min(3,x.wind*.1)*shift)*10)/10)):old?.wind??x.wind;
+   result.push({...old||x,t,g,wind,simulated:flat||flatSpeed&&finite(x.wind)||!!old?.simulated});
+  }
  }
- return result;
+ return result.sort((a,b)=>a.t.localeCompare(b.t));
 }
-function localGust(name,w,s){
- if(s.altitudeWind===false||finite(s.override?.gust)||!w?.weatherBands?.length)return w.gust;
- const p=profile(name,s);if(!p)return w.gust;
+// Authoritative slot lookup for server, staffing and chart. Never use a previous
+// day's series or manufacture a value for a gap. Explicit corrections affect
+// the current operational slot, not the forecast of the remaining day.
+function atMinute(w,day,m,s={},override=true){
+ if(!w)return w;
+ const h=Math.floor(m/60),step=w.stepMinutes===15?15:60,t=day+'T'+String(h).padStart(2,'0')+':'+String(Math.floor(m%60/step)*step).padStart(2,'0');
+ const i=(w.series||[]).findIndex(x=>x.t===t),x=w.series?.[i];
+ const out={...w,day,hour:h,minute:m%60,slotKnown:!!x&&finite(x.g)};
+ if(x){Object.assign(out,{gust:x.g,wind:x.wind??w.wind,direction:x.direction??w.direction,code:x.code??w.code,nextGust:w.series[i+1]?.g??null});}
+ if(override)for(const k of ['gust','wind','direction','code','visibility'])if(finite(s.override?.[k]))out[k]=s.override[k];
+ return out;
+}
+function localWindField(name,w,s,field){
+ if(s.altitudeWind===false||finite(s.override?.[field])||!w?.weatherBands?.length)return w[field];
+ const p=profile(name,s);if(!p)return w[field];
  const day=w.day||w.series?.[0]?.t?.slice(0,10)||w.at?.slice(0,10),m=(w.hour??0)*60+(w.minute??0);
- const peak=point(w,2345,day,m)?.gust;
- const samples=[p.min,...elevations.filter(e=>e>p.min&&e<p.max),p.max].map(e=>point(w,e,day,m)?.gust);
- return finite(peak)&&samples.every(finite)?Math.max(0,Math.max(...samples)+(finite(w.gust)?w.gust-peak:0)):w.gust;
+ const peak=point(w,2345,day,m)?.[field];
+ const samples=[p.min,...elevations.filter(e=>e>p.min&&e<p.max),p.max].map(e=>point(w,e,day,m)?.[field]);
+ return finite(peak)&&samples.every(finite)?Math.max(0,Math.max(...samples)+(finite(w[field])?w[field]-peak:0)):w[field];
 }
+const localGust=(name,w,s)=>localWindField(name,w,s,'gust');
+const localSpeed=(name,w,s)=>localWindField(name,w,s,'wind');
 const minimumRun=name=>['Kaisersteinbahn I','Kaisersteinbahn II','Jägerwaldbahn','Wettersteinbahn','Dorfalmbahn','Spitzalmbahn','Steinkopfbahn'].includes(name)?120:['Weltcup','Kaiserfelsbahn'].includes(name)?60:45;
 function weatherWindow(name,w,s,from,end,setup=0){
  const min=finite(s.minimumRun?.[name])&&s.minimumRun[name]>=15?s.minimumRun[name]:minimumRun(name);
@@ -119,5 +142,5 @@ function weatherWindow(name,w,s,from,end,setup=0){
  }
  return {known:true,viable:false};
 }
-g.OperationsWeather={key,quarterSeries,localGust,minimumRun,weatherWindow,elevations,profiles,profile,band,point,accumulation,stationWeather,intensity,restriction,assessment};
+g.OperationsWeather={key,quarterSeries,atMinute,localGust,localSpeed,minimumRun,weatherWindow,elevations,profiles,profile,band,point,accumulation,stationWeather,intensity,restriction,assessment};
 })(globalThis);

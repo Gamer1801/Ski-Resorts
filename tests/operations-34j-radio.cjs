@@ -10,7 +10,7 @@ for(const k of routine){
  const e=msg(k);
  assert.equal(ctx.importantRadio(e),false,k);
  assert.equal(ctx.matchesRadioKind(e,'patrol'),true,k);
- assert.equal(ctx.matchesRadioKind(e,'all'),true,k);
+ assert.equal(ctx.matchesRadioKind(e,'all'),false,k);
  assert.equal(ctx.matchesRadioKind(e,'summary'),false,k);
 }
 for(const k of ['erste-hilfe-A','helikopter-A','rettung-fertig-A','rettungshalt-A-Weltcup','pistendienst-auftrag-avalanche-4','pistendienst-start-incident-release-A']){
@@ -32,6 +32,6 @@ assert.equal(writes['kaiserstein-radio-kind'],'patrol');
 assert.equal(renders,1);
 assert.match(ctx.renderRadioFilters(),/data-radio-filter="patrol" aria-pressed="true">Pistendienst/);
 ctx.setRadioKind('invalid');assert.equal(ctx.radioKind,'patrol');
-assert.match(source,/filter\(importantRadio\)\.slice\(0,5\)/);
+assert.match(source,/filter\(operationRadio\)\.slice\(0,8\)/);
 assert.match(source,/matchesRadioKind\(e,radioKind\)/);
 console.log('3.4j: Routine filtered, emergency retained, previous filters and stored selection intact');

@@ -1,0 +1,57 @@
+KAISERSTEIN – UPDATE 3.4l
+Vollständiges Paket, auf Basis von 3.4k.
+
+NEU
+- Windfenster: zentrale Viertelstundenreihe mit Windböen, Windgeschwindigkeit und Richtung.
+  Originalwerte und deterministisch ergänzte Werte bleiben unterscheidbar. Höhenprofile und
+  lokale Faktoren werden für die einzelnen Anlagen ebenso wie für die Betriebsempfehlungen
+  und die interne Anlagen-/Personalplanung angewendet. Rote Balken bei Grenzüberschreitung.
+  Fehlende Daten werden nicht als neue Messwerte ausgegeben. Die ergänzten Werte sind
+  Modellannahmen und keine Messung an einer Station.
+- Anlagenablauf: Anlage anklicken, Bereich „Manuelle Anlagenaufträge“ aufklappen.
+  Kuppelbar: Garagieren – Betriebsunterbrechung / Betriebsende / Bitte beschicken.
+  Sonstige: Abschalten – Standby / Feierabend / Bahn anwerfen.
+  Über „Zurück zur Automatik“ wird die manuelle Vorgabe aufgehoben. Ein bereits
+  vollendeter Tagesabschluss bleibt erhalten; erneute Beschickung ausdrücklich anfordern.
+  Nach bestätigter Betriebsaufnahme ist der Startauftrag erledigt und die Automatik übernimmt.
+  Wird eine begonnene Beschickung unterbrochen, bleibt ein Abstellauftrag bis zur sicheren
+  Abstellung bestehen; ein neuer Start muss ausdrücklich angefordert werden.
+  Die Aufträge gelten nur am aktuellen Tag und werden in den vorhandenen Personaleinstellungen
+  in Supabase gespeichert. Sie steuern ausschließlich das interne Betriebsmodell.
+  Vor dem Start werden Wetter, Technik und Stationsbesetzung geprüft. Eine Abstellung
+  im Gästebetrieb wartet auf die öffentliche Schließung. Ein Start ist keine öffentliche
+  Öffnungsfreigabe. Abendbetrieb bleibt separat. Ein expliziter Start vor regulärem
+  Betriebsschluss kann die automatische 14-Uhr-/Restzeit-/Wiederbeschickungsgrenze übergehen;
+  Standby endet weiterhin spätestens um 14 Uhr. Keine tatsächliche Anlagensteuerung.
+- Funkbuch: Betriebsablauf mit Personalfahrten, Beschickung, Betrieb, Abstellung,
+  Betriebsende und manuellen Aufträgen auf der Startseite. Routinemeldungen des
+  Pisten- und Rettungsdienstes erscheinen ausschließlich im Reiter „Pistendienst“,
+  auch nicht bei „Alle“. Rettungs- und sicherheitskritische Meldungen bleiben sichtbar.
+- Grußtext: Nachtstellung erst, wenn keine weitere Anlage im Tages-/Abendbetrieb
+  bzw. in einer noch möglichen Tagesbetriebsphase ist.
+- Skiverbindungen getrennt geprüft. Wettersteinbahn nur zwingend für Kaiserstein → St. Jakob.
+  Für St. Jakob → Kaiserstein sind weiterhin Spitzalmbahn inkl. Piste 12 oder Steinalmlift
+  möglich. Alle sonstigen Abhängigkeiten wurden beibehalten. In den Details einer
+  Verbindungsempfehlung werden die konkret fehlenden Voraussetzungen ausgewiesen.
+  Der isolierte Fehler war mit dem 3.4k-Regelwerk bei offenen übrigen Voraussetzungen
+  nicht reproduzierbar; getrennte Regressionstests und Diagnose sind ergänzt.
+- Öffentliche Karte, Pistenplan und Statusoberfläche unverändert. Bestehende
+  14-Uhr-Regel, maximal 30 Minuten Wetterunterbrechung vor vorgesehener Garagierung,
+  höchstens eine automatische Wiederbeschickung und Ende der Empfehlungen nach 16:30
+  bleiben erhalten (manueller Start als ausdrücklich angeforderte Ausnahme).
+
+INSTALLATION AB 3.4k
+1. GitHub: vollständiges Paket oder die folgenden Dateien ersetzen:
+   admin.html, css/operations.css, js/operations.js, js/operations-weather.js,
+   js/operations-rules.js, js/operations-staffing.js, js/operations-lifecycle.js.
+   Bestehende eigene Konfiguration (js/config.js) beibehalten.
+2. Supabase: kompletten Ordner supabase/functions/operations neu deployen,
+   einschließlich index.ts und aller importierten Dateien. Nur admin.html reicht nicht.
+3. KEINE neue SQL-Migration. Cron kaiserstein-operations unverändert aktiv lassen.
+   Falls während des Deployments pausiert, anschließend wieder aktivieren.
+4. Adminseite neu laden und nächsten Serverlauf abwarten. Bei Bedarf „Jetzt neu bewerten“.
+   Unter Wetter den Anlagenfilter wählen; unter Anlagenablauf eine Anlage anklicken.
+   Status, Funkbuch und Stationsbesetzung kontrollieren.
+
+Tests: 61 Testdateien inkl. operations-34l.cjs. Lokaler Test mit nachgebildeten Supabase-Diensten,
+keine Verbindung zur produktiven Datenbank und keine Änderungen an Live-Betriebsdaten.

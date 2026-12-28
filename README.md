@@ -1,3 +1,5 @@
+> **Aktueller Stand 3.4l:** Durchgängiges Viertelstunden-Windmodell, manuelle Anlagenaufträge, kompakteres Funkbuch, korrigierter Begrüßungstext und getrennte Verbindungsdiagnose. Edge Function operations neu deployen; keine neue SQL-Migration. [START-HIER-3.4l.txt](START-HIER-3.4l.txt).
+
 > **Aktueller Stand 3.4k:** 14-Uhr-Regel, maximal 30 Minuten Wetterunterbrechung mit FBM auf der Strecke bis zur vorgesehenen Garagierung, höchstens eine erneute Beschickung, getrennte Abstellphasen und Wetterbereitschaft, Winddiagramm und zeitlich begrenzte Betriebsempfehlungen. Edge Function operations neu deployen; keine neue SQL-Migration. [START-HIER-3.4k.txt](START-HIER-3.4k.txt).
 
 > **Aktueller Stand 3.4j:** Eigener Funkbuch-Reiter für den Pisten- und Rettungsdienst. Routineaufträge werden aus den wichtigen Meldungen und der Betriebszentrale ausgefiltert; Rettungseinsätze und sicherheitskritische Meldungen bleiben sichtbar. Aktuellster Pistenplan enthalten. Keine neue SQL-Migration und kein Edge-Deployment.
