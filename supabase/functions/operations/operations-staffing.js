@@ -119,7 +119,8 @@ function unitState(item,now,report,settings,{manual=false,planned='full'}={}){
  const currentHours=g.OperationsRules?.effectiveHours(item,{...report?.weather,day:now.day,hour:Math.floor(now.minute/60),minute:now.minute%60},settings);
  if(item.type==='offer'&&currentHours&&now.minute>=currentHours.end)return {kind:'released',reason:'Reguläre Betriebszeit des Angebots beendet'};
  if(cycle?.terminal&&Number.isFinite(cycle.finishedAt)&&cycle.finishedAt<=now.minute)return {kind:cycle.weather?'home':'released',reason:cycle.weather?'Tagesabschluss beendet – Dienstende':'Anlage abgestellt – Reserve verfügbar'};
- if(cycle&&(!Number.isFinite(cycle.finishedAt)||cycle.finishedAt>now.minute))return {kind:cycle.weather?'weather':'closing',reason:'Mannschaft für Abstellarbeiten an der Station'};
+ if(cycle&&(!Number.isFinite(cycle.finishedAt)||cycle.finishedAt>now.minute))return {kind:cycle.terminal?'closing':cycle.weather?'weather':'closing',reason:'Mannschaft für Abstellarbeiten an der Station'};
+ if(cycle?.weather&&!cycle.terminal&&item.status!=='open')return {kind:'weather',reason:'Wetterbedingte Unterbrechung – Mannschaft bleibt bis zur Freigabe eingeteilt'};
  if(item.status==='open')return {kind:'open',reason:'Anlagenstatus geöffnet'};
  const context={...report?.weather,day:now.day,hour:Math.floor(now.minute/60),minute:now.minute%60};
  const notice=g.OperationsRules?.activeNotice(item,context)||null;
@@ -141,7 +142,11 @@ function unitState(item,now,report,settings,{manual=false,planned='full'}={}){
  if(!item.technical_fault&&item.status==='closed'&&manual&&!opened&&!priorLift?.seenOpen&&!notice&&!rec&&now.minute>=hours.start)return {kind:'released',reason:'Manuell geführte Anlage geschlossen – Reserve verfügbar'};
  if(!item.technical_fault&&item.status==='closed'&&planned==='closed'&&!weatherRE.test(reason)&&(!opened||businessRE.test(reason)))return {kind:'released',reason:'Betriebliche Schließung laut Personalvorplanung; Anlage tatsächlich geschlossen'};
  if(!item.technical_fault&&(weatherRE.test(reason)||wind)){
-  if(now.minute>=840&&haveObservation&&observedFromStart&&!opened&&fresh&&['closed','preparing'].includes(item.status)&&(!cycle||Number.isFinite(cycle.finishedAt)&&cycle.finishedAt<=now.minute))return {kind:'home',reason:'Wetterbedingt bis 14:00 ohne Öffnung – Dienstende'};
+  // A complete all-day observation may establish no operation, but never
+  // release a crew with recorded loading or an unfinished closure.
+  const loaded=priorLift?.seenOpen||priorLift?.events?.some(e=>['loading','ready','operation','clearing','garage','endWaiting'].includes(e.phase));
+  if(now.minute>=Math.min(840,hours.end)&&haveObservation&&observedFromStart&&!opened&&!loaded&&!cycle&&fresh&&['closed','preparing'].includes(item.status))return {kind:'home',reason:'Wetterbedingt ohne Betrieb – keine Abstellarbeiten dokumentiert'};
+  if(now.minute>=Math.min(840,hours.end)&&item.type==='lift')return {kind:'closing',reason:'Wetterbedingtes Tagesende – Abstellzustand und Dienstende werden im Anlagenablauf geprüft'};
   return {kind:'weather',reason:opened?'Wetterunterbrechung nach Öffnung – Bereitschaft bleibt':'Wetterbereitschaft'+(now.minute<840?' bis 14:00 Uhr':' (Öffnungsverlauf nicht eindeutig/Anlage in Vorbereitung)')};
  }
  if(item.technical_fault)return {kind:'unknown',reason:'Technische Störung – Personal vorhalten'};

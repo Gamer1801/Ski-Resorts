@@ -7,7 +7,7 @@ const coupledNames=new Set(['Kaisersteinbahn I','Kaisersteinbahn II','Jägerwald
 const gateways=new Set(['Kaisersteinbahn I','Dorfalmbahn']);
 const valleyNames=new Set(['Weltcup','Übungshanglift']);
 const upperStJakob=new Set(['Schartenlift','Steinkopfbahn','Hochkopflift']);
-const phaseLabels={night:'Nachtruhe',off:'Heute außer Betrieb',weather:'Wetterbereitschaft',weatherHome:'Heute wetterbedingt außer Betrieb',check:'Betriebslage prüfen',fault:'Technische Störung',preparation:'Betriebsvorbereitung',accessRide:'Mannschaft auf Personalfahrt',accessWait:'Mannschaft wartet auf Personalfahrt',waitTravel:'Mannschaft wartet auf Weiterfahrt',waiting:'Personalankunft später geplant',travel:'Anfahrt zur Station',loading:'Beschickung läuft',staffRide:'Personalfahrt läuft',ready:'Betriebsbereit / Kontrollen',operation:'In Betrieb',eveningReady:'Vorbereitung Abendbetrieb',evening:'Abendbetrieb',clearing:'Betriebsschluss / Auslauf',garage:'Garagierung läuft',shutdown:'Anlage wird abgestellt',garaged:'Anlage garagiert',finished:'Anlage abgestellt'};
+const phaseLabels={night:'Nachtruhe',off:'Heute außer Betrieb',weather:'Wetterbereitschaft',weatherGaraged:'Garagiert · Wetterbereitschaft',endWaiting:'Betriebsende · Abstellung ausstehend',weatherHome:'Heute wetterbedingt außer Betrieb',check:'Betriebslage prüfen',fault:'Technische Störung',preparation:'Betriebsvorbereitung',accessRide:'Mannschaft auf Personalfahrt',accessWait:'Mannschaft wartet auf Personalfahrt',waitTravel:'Mannschaft wartet auf Weiterfahrt',waiting:'Personalankunft später geplant',travel:'Anfahrt zur Station',loading:'Beschickung läuft',staffRide:'Personalfahrt läuft',ready:'Betriebsbereit / Kontrollen',operation:'In Betrieb',eveningReady:'Vorbereitung Abendbetrieb',evening:'Abendbetrieb',clearing:'Betriebsschluss / Auslauf',garage:'Garagierung läuft',shutdown:'Anlage wird abgestellt',garaged:'Anlage garagiert',finished:'Anlage abgestellt'};
 const minute=v=>typeof v==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(v)?Number(v.slice(0,2))*60+Number(v.slice(3)):null;
 const time=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
 const stationLead=45;
@@ -183,7 +183,7 @@ function personnelJourneys(model,live,units,profiles,accessPlans,hours,delays=ne
  }
  return journeys;
 }
-const closingPhases=new Set(['operation','clearing','garage','shutdown']);
+const closingPhases=new Set(['operation','clearing','garage','shutdown','endWaiting']);
 function assignedLifts(lifts,slot){
  return lifts.filter(l=>l.team===slot.team&&(slot.team!=='kaiser'||(slot.station==='Bergstation'?l.name==='Kaisersteinbahn II':l.name==='Kaisersteinbahn I')));
 }
@@ -257,7 +257,7 @@ function stationOverview(live,lifts,rows,eveningCrew,now){
  const current=now.minute,groups=[],slots=live.plan.slots,states=live.plan.units;
  const active=lift=>lift&&!['night','off','weatherHome','garaged','finished'].includes(lift.phase);
  const forStation=(team,station)=>lifts.filter(l=>l.team===team&&(team!=='kaiser'||station==='Mittelstation'||(station==='Talstation'?l.name==='Kaisersteinbahn I':l.name==='Kaisersteinbahn II')));
- const onStation=new Set(['station','relief','pause','preparation','loading','garage','clearing','shutdown','wrapup','weather','evening','training']);
+ const onStation=new Set(['station','relief','pause','preparation','loading','garage','clearing','shutdown','wrapup','weather','weatherGaraged','endWaiting','evening','training']);
  const statusAllowed=new Set([...onStation,'awaiting','travel','staffRide','check','recall']);
  for(const team of P().teams.filter(t=>!t.support&&!t.planned)){
   const own=lifts.filter(l=>l.team===team.id),stationDefs=team.id==='uebung'?['Talstation','Talstation / Förderband','Bergstation']:team.stations.map(s=>s[0]);
@@ -425,29 +425,69 @@ function build(model,now,items=[],report=null,settings={},previous=null){
   // never retroactively invalidates a completed morning journey.
   const accessBlocked=feederUnavailable&&current<(access?.arrival||0);
   let closure=old?.closure?{...old.closure}:null;
+  let weatherReloads=old?.weatherReloads??(closure?.weather&&closure.reloadAt!=null&&p.garage?1:0);
   const midDay=current>=h.start&&current<h.end&&!nightHours;
   const localWind=report?.weather&&R().wind(u.name,{...report.weather,day,hour:Math.floor(current/60),minute:current%60},settings);
   const unsafe=!!(settings.extreme||report?.weather?.code>=95||localWind?.bad||g.OperationsWeather?.restriction(u.name,report?.weather,settings,day,current)?.bad);
-  const wasLoaded=seenOpen||old&&['loading','ready','operation'].includes(old.phase)||old&&old.events?.some(e=>['loading','ready','operation'].includes(e.phase));
-  if(!closure&&item&&(item.status==='closed'||state.kind==='home'&&item.status==='preparing')&&midDay&&(seenOpen||state.kind==='home'&&wasLoaded)){
-   const weather=state.kind==='weather'||state.kind==='home';
-   const window=weather?g.OperationsWeather?.weatherWindow(u.name,{...report?.weather,day},settings,current,h.end,p.garage?p.loadMinutes:p.preparationMinutes):null;
-   const min=settings.minimumRun?.[u.name]??g.OperationsWeather?.minimumRun(u.name)??45;
-   const terminal=!weather||state.kind==='home'||h.end-current<min+(p.garage?p.loadMinutes:p.preparationMinutes)||window?.viable===false||state.kind==='released';
-   closure={start:current,terminal,weather,waiting:unsafe,garageAt:null,finishedAt:null,reloadAt:null,readyAt:null};
+  const knownWeather=Number.isFinite(localWind?.gust)&&Number.isFinite(localWind?.limit)&&Number.isFinite(report?.weather?.code);
+  const wasLoaded=!!(seenOpen||old&&['loading','ready','operation','clearing','garage','endWaiting'].includes(old.phase)||old?.events?.some(e=>['loading','ready','operation','clearing','garage'].includes(e.phase)));
+  const cutoff=Math.min(840,h.end),setup=p.garage?p.loadMinutes:p.preparationMinutes;
+  const min=settings.minimumRun?.[u.name]??g.OperationsWeather?.minimumRun(u.name)??45;
+  const weatherState=['weather','home'].includes(state.kind)||state.kind==='closing'&&/Wetter/i.test(state.reason||'')||!!(old?.closure?.weather)||!!(old&&['weather','weatherGaraged','endWaiting'].includes(old.phase));
+  const nonOpen=item&&['closed','preparing'].includes(item.status);
+  const lateUnsafe=unsafe&&current>=h.end&&wasLoaded&&!!old&&!['garaged','finished','weatherHome','off','night'].includes(old.phase)&&!ev;
+  const weatherHold=(weatherState&&(nonOpen||old?.phase==='weather'&&unsafe)||lateUnsafe)&&(current>=h.start||wasLoaded)&&!nightHours;
+  // A dated end decision is independent of whether FBM can safely be moved.
+  // Never rely on a recorded opening to decide that a weather day has ended.
+  if(!closure&&item&&!nightHours&&(weatherHold||(item.status==='closed'&&midDay&&seenOpen))){
+   const weather=!!weatherHold;
+   const start=weather&&old?.phase==='weather'?old.events?.filter(e=>e.phase==='weather').at(-1)?.minute??current:current;
+   const alreadyStored=old?.phase==='garaged'||old?.phase==='weatherGaraged'||old?.phase==='weatherHome'&&!wasLoaded;
+   const loaded=p.garage?(wasLoaded&&!alreadyStored):true;
+   closure={start,terminal:!weather,weather,waiting:false,garageRequired:!weather||p.garage&&!loaded,garageAt:null,finishedAt:null,reloadAt:null,readyAt:null,hadLoaded:wasLoaded,alreadyStored};
+   // If the morning loading was never performed, there is nothing to garage.
+   if(weather&&p.garage&&!loaded){closure.garageAt=current;closure.finishedAt=current;}
   }
-  if(closure&&!closure.terminal&&current>=h.end)closure.terminal=true;
-  if(closure){
-   if(closure.terminal&&closure.reloadAt!==null){closure.reloadAt=null;closure.readyAt=null;}
-   if(closure.garageAt===null&&!unsafe){closure.garageAt=current;closure.finishedAt=current+(p.garage?p.clearMinutes+p.garageMinutes:p.shutdownMinutes);closure.waiting=false;}
-   if(closure.garageAt!==null&&unsafe&&current<closure.finishedAt){closure.garageAt=null;closure.finishedAt=null;closure.waiting=true;}
-   if(!closure.terminal&&closure.finishedAt!==null&&current>=closure.finishedAt){
-    const min=settings.minimumRun?.[u.name]??g.OperationsWeather?.minimumRun(u.name)??45,setup=p.garage?p.loadMinutes:p.preparationMinutes;
-    if(current+setup+min>h.end){closure.terminal=true;closure.readyAt=null;}
-    else if(!unsafe&&closure.reloadAt===null){closure.reloadAt=current;closure.readyAt=current+setup;}
-    else if(unsafe){closure.reloadAt=null;closure.readyAt=null;}
+  if(closure&&!nightHours){
+   if(closure.hadLoaded===undefined)closure.hadLoaded=wasLoaded;
+   if(closure.garageRequired===undefined)closure.garageRequired=closure.garageAt!=null||closure.waiting||closure.terminal;
+   const weather=closure.weather,canMove=!unsafe&&(!weather||knownWeather);
+   const stillClosed=nonOpen||old?.phase!=='operation';
+   const remainingSetup=closure.reloadAt!=null?Math.max(0,closure.readyAt-current):closure.garageRequired?setup:0;
+   const window=weather&&g.OperationsWeather?.weatherWindow(u.name,{...report?.weather,day},settings,current,h.end,remainingSetup);
+   const noWindow=window?.known&&(window.viable===false||window.readyAt>=cutoff);
+   // A reload interrupted by weather or the 14:00 deadline must be put away again.
+   if(weather&&closure.reloadAt!=null&&(unsafe||current>=cutoff&&stillClosed)){
+    closure.terminal=true;closure.garageRequired=true;closure.garageAt=null;closure.finishedAt=null;closure.reloadAt=null;closure.readyAt=null;closure.alreadyStored=false;
    }
-   if(!closure.terminal&&item?.status==='open'&&closure.readyAt!==null&&current>=closure.readyAt)closure=null;
+   if(weather&&((current>=cutoff&&stillClosed)||current>=h.end||current+remainingSetup+min>h.end)){
+    closure.terminal=true;closure.garageRequired=true;
+   }
+   if(closure.terminal&&closure.reloadAt!=null){closure.garageRequired=true;closure.garageAt=null;closure.finishedAt=null;closure.reloadAt=null;closure.readyAt=null;closure.alreadyStored=false;}
+   if(!weather&&current>=h.end)closure.terminal=true;
+   if(weather&&!closure.garageRequired&&(current-closure.start>=30||noWindow||window?.known&&window.viable&&window.start>=closure.start+30)){
+    closure.garageRequired=true;closure.readyAt=null;
+   }
+   if(weather&&p.garage&&weatherReloads>=1&&closure.garageRequired&&closure.reloadAt==null)closure.terminal=true;
+   if(closure.garageRequired&&closure.garageAt===null&&canMove){
+    closure.garageAt=current;closure.finishedAt=current+(p.garage?p.clearMinutes+p.garageMinutes:p.shutdownMinutes);closure.waiting=false;
+   }
+   if(closure.garageAt!==null&&!canMove&&current<closure.finishedAt){closure.garageAt=null;closure.finishedAt=null;closure.waiting=true;}
+   closure.waiting=closure.garageRequired&&closure.garageAt===null;
+   if(!closure.terminal&&weather){
+    if(!closure.garageRequired){
+     // Short interruption: no unnecessary unloading or second loading.
+     closure.readyAt=canMove?current:null;
+    }else if(closure.finishedAt!==null&&current>=closure.finishedAt&&closure.reloadAt==null){
+     if(current>=cutoff||current+setup+min>h.end||current+setup>=cutoff||p.garage&&weatherReloads>=1)closure.terminal=true;
+     else if(canMove&&window?.known&&window.viable&&window.start<=current){
+      closure.reloadAt=current;closure.readyAt=current+setup;
+      if(p.garage&&closure.hadLoaded)weatherReloads++;
+      closure.hadLoaded=true;
+     }
+    }
+   }
+   if(!closure.terminal&&item?.status==='open'&&closure.readyAt!==null&&current>=closure.readyAt&&!unsafe)closure=null;
   }
   let phase='check',reason='';
   if(current<420){phase='night';reason='Vor regulärem Dienstbeginn.';}
@@ -455,15 +495,16 @@ function build(model,now,items=[],report=null,settings={},previous=null){
   else if(!item){phase='check';reason='Keine eindeutige Anlage in Supabase.';}
   else if(item.technical_fault){phase='fault';reason='Technische Störung gemeldet.';}
   else if(h.end<=h.start){phase='off';reason='Kein Betriebszeitfenster.';}
-  else if(closure&&!nightHours&&(midDay||closure.terminal)){
-   if(closure.waiting||closure.garageAt===null){phase='weather';reason='Wetterbedingte Unterbrechung – Nachtstellung erst bei geeigneten Modellbedingungen.';}
-   else if(current<closure.finishedAt){phase=p.garage?(current<closure.garageAt+p.clearMinutes?'clearing':'garage'):'shutdown';reason='Längere Schließung – Anlage wird in sichere Abstellstellung gebracht.';}
-   else if(closure.terminal){phase=p.garage?'garaged':'finished';reason='Heute keine sinnvolle Wiederaufnahme – Tagesabschluss beendet.';}
+  else if(closure&&!nightHours&&(midDay||closure.terminal||closure.weather&&wasLoaded&&current<h.start)){
+   if(closure.terminal&&(closure.waiting||closure.garageAt===null)){phase='endWaiting';reason='Tagesbetrieb beendet – '+(p.garage?'Garagierung':'Abstellung')+' ausstehend. Mannschaft bleibt bis zum Abschluss eingeteilt.';}
+   else if(closure.waiting||closure.garageAt===null&&closure.readyAt===null){phase='weather';reason='Wetterunterbrechung – '+(closure.garageRequired?'Abstellung bei geeigneter Wetterlage ausstehend.':'FBM verbleiben höchstens 30 Minuten bis zur vorgesehenen Garagierung.');}
+   else if(closure.garageAt!==null&&current<closure.finishedAt){phase=p.garage?(current<closure.garageAt+p.clearMinutes?'clearing':'garage'):'shutdown';reason=closure.terminal?'Tagesabschluss: Anlage wird abgestellt.':'Wetterunterbrechung: Anlage wird abgestellt, Personal bleibt in Bereitschaft.';}
+   else if(closure.terminal){phase=p.garage?(closure.hadLoaded||closure.alreadyStored?'garaged':'weatherHome'):'finished';reason='Keine Wiederöffnung im Tagesbetrieb – Tagesabschluss beendet.';}
    else if(closure.reloadAt!==null&&current<closure.readyAt){phase=p.garage?'loading':'preparation';reason='Erneute Vorbereitung nach Unterbrechung; frühestens '+time(closure.readyAt)+' Uhr bereit.';}
-   else if(closure.readyAt!==null){phase='ready';reason='Anlage erneut vorbereitet – Freigabe und Stationsbesetzung prüfen.';}
-   else {phase=p.garage?'garaged':'weather';reason='Anlage abgestellt – Mannschaft bleibt für mögliche Wiederaufnahme in Bereitschaft.';}
+   else if(closure.readyAt!==null){phase='ready';reason='Anlage bereit – Freigabe und Stationsbesetzung prüfen.';}
+   else {phase=p.garage?'weatherGaraged':'weather';reason='Anlage abgestellt – Mannschaft bleibt für mögliche Wiederaufnahme in Bereitschaft.';}
   }
-  else if((state.kind==='weather'||state.kind==='home')&&current<plan.end){phase=state.kind==='home'||old?.phase==='weatherHome'?'weatherHome':'weather';reason='Wetterbedingte Bereitschaft.';}
+  else if((state.kind==='weather'||state.kind==='home')&&current<plan.end){phase=current>=cutoff||state.kind==='home'||old?.phase==='weatherHome'?'weatherHome':'weather';reason=phase==='weatherHome'?'Tagesbetrieb beendet.':'Wetterbedingte Bereitschaft.';}
   else if(!seenOpen&&state.kind==='released'&&!(ev&&current>=h.end)){phase='off';reason=state.reason;}
   else if(mode==='closed'&&!seenOpen&&item.status==='closed'&&!(ev&&current>=h.end)){phase='off';reason='Betriebliche Schließung laut Vorplanung.';}
   else if(accessBlocked){phase='travel';reason='Personalfahrt nicht verfügbar – Anfahrt mit Skidoo als Ausweichtransport geplant.';}
@@ -474,14 +515,15 @@ function build(model,now,items=[],report=null,settings={},previous=null){
   else if(current>=plan.end&&(seenOpen||mode==='full'&&current>=plan.finish&&state.kind!=='weather'&&state.kind!=='home'&&state.kind!=='released'&&!['Weltcup','Kaiserfelsbahn'].includes(u.name)&&!observed.some(o=>o.status!=='outside'))){const s=plan.steps.find(x=>x.start<=current&&current<x.end);phase=current>=plan.finish?(p.garage?'garaged':'finished'):s?.id||'check';reason=seenOpen?'Tagesabschluss gemäß Betriebszeiten.':'Tagesabschluss laut Dienst- und Betriebsplan (kein früherer Öffnungsverlauf vorhanden).';}
   else {phase=state.kind==='weather'||state.kind==='home'?'weatherHome':'off';reason=phase==='weatherHome'?'Heute wetterbedingt außer Betrieb.':'Heute kein Betrieb verzeichnet.';}
   const proposedRiders=p.staffRide?[...journeys.values()].filter(j=>j.segments.some(seg=>seg.kind==='staffRide'&&seg.lift===u.name)).map(j=>({id:j.id,name:j.name,station:j.station,destination:j.destination,team:j.team})):[];
-  const events=(old?.events||[]).map(e=>({...e,label:phaseLabels[e.phase]||e.label}));
-  if(events.at(-1)?.phase!==phase)events.push({phase,minute:current,label:phaseLabels[phase],initial:!events.length,...(phase==='staffRide'?{riders:proposedRiders,routingVersion:4}: {})});
+  const label=phase==='weather'&&closure?.waiting?'Wetterbereitschaft · '+(p.garage?'Garagierung':'Abstellung')+' ausstehend':phase==='endWaiting'?'Betriebsende · '+(p.garage?'Garagierung':'Abstellung')+' ausstehend':phase==='garage'&&closure?.weather?'Garagierung + '+(closure.terminal?'Betriebsende':'Wetterbereitschaft'):phase==='shutdown'&&closure?.weather?'Abstellung + '+(closure.terminal?'Betriebsende':'Wetterbereitschaft'):phaseLabels[phase];
+  const events=(old?.events||[]).map(e=>({...e,label:e.label||phaseLabels[e.phase]}));
+  if(events.at(-1)?.phase!==phase||events.at(-1)?.label!==label)events.push({phase,minute:current,label,initial:!events.length,...(phase==='staffRide'?{riders:proposedRiders,routingVersion:4}: {})});
   // Retain the morning's proposed passenger list; later reallocations must not rewrite it.
   const recordedRide=events.find(e=>e.phase==='staffRide'&&[3,4].includes(e.routingVersion)&&Array.isArray(e.riders));
   const riders=recordedRide?.riders||proposedRiders;
   const step=closure&&['clearing','garage','shutdown','loading','preparation'].includes(phase)?{id:phase,label:phaseLabels[phase],start:closure.reloadAt??closure.garageAt,end:closure.reloadAt!==null?closure.readyAt:closure.finishedAt}:plan.steps.find(x=>x.id===phase&&x.start<=current&&current<x.end);
   const next=['off','weatherHome','fault','garaged','finished'].includes(phase)?null:plan.steps.find(x=>x.start>current);
-  return {name:u.name,team:u.team,area:u.area,profile:p,hours:h,closure,minute:current,warning:plan.conflict?(delay?'Personal verspätet – voraussichtlich bereit um '+time(plan.readyAt)+' Uhr':'Zeitkonflikt im Profil'):'',delay,phase,label:phaseLabels[phase],reason,steps:plan.steps,firstRide:p.staffRide?minute(p.firstRide):null,access,accessBlocked,arrival:plan.arrival,targetArrival:plan.target,readyAt:plan.readyAt,finish:closure?.terminal&&closure.finishedAt!==null?closure.finishedAt:plan.finish,step:step||null,next:next||null,riders,seenOpen,eveningSeen,evening:ev,events:events.slice(-100)};
+  return {name:u.name,team:u.team,area:u.area,profile:p,hours:h,closure,weatherReloads,minute:current,warning:plan.conflict?(delay?'Personal verspätet – voraussichtlich bereit um '+time(plan.readyAt)+' Uhr':'Zeitkonflikt im Profil'):'',delay,phase,label,reason,steps:plan.steps,firstRide:p.staffRide?minute(p.firstRide):null,access,accessBlocked,arrival:plan.arrival,targetArrival:plan.target,readyAt:plan.readyAt,finish:closure?.terminal&&closure.finishedAt!==null?closure.finishedAt:plan.finish,step:step||null,next:next||null,riders,seenOpen,eveningSeen,evening:ev,events:events.slice(-100)};
  });
  // Add planned personnel ride / loading / garage to the computed individual display.
  const regularCrew=regularAssignments(live,now,prior);
@@ -504,8 +546,8 @@ function build(model,now,items=[],report=null,settings={},previous=null){
   // actual planned closing phases, without extending everyone else's shift.
   if(current>=1020&&r.person.status==='duty'){
    const assigned=regularCrew.find(x=>x.id===r.person.id);
-   const activeLift=assigned&&assignedLifts(lifts,assigned).find(l=>closingPhases.has(l.phase)&&current<l.finish);
-   if(activeLift&&!activeLift.evening)return {...r,team:assigned.team,station:assigned.station,kind:activeLift.phase==='operation'?'station':activeLift.phase,label:activeLift.phase==='operation'?'Stationsdienst':activeLift.label,detail:'Nach Tagesablauf an der Anlage eingeteilt · Überstunden',assignmentLabel:activeLift.name+' · '+assigned.station,until:activeLift.step?.end||activeLift.finish};
+   const activeLift=assigned&&assignedLifts(lifts,assigned).find(l=>closingPhases.has(l.phase)&&(l.phase==='endWaiting'||current<l.finish));
+   if(activeLift&&!activeLift.evening)return {...r,team:assigned.team,station:assigned.station,kind:activeLift.phase==='operation'?'station':activeLift.phase,label:activeLift.phase==='operation'?'Stationsdienst':activeLift.label,detail:'Nach Tagesablauf an der Anlage eingeteilt · Überstunden',assignmentLabel:activeLift.name+' · '+assigned.station,until:activeLift.phase==='endWaiting'?null:activeLift.step?.end||activeLift.finish};
   }
   const relevant=assignedLifts(lifts,r);
   const active=journey?.segments.find(seg=>seg.start<=current&&current<seg.end);
@@ -535,9 +577,11 @@ function build(model,now,items=[],report=null,settings={},previous=null){
    if(trainingLift&&['loading','garage','clearing','shutdown'].includes(trainingLift.phase))return {...r,detail:r.detail+' · '+trainingLift.label,until:trainingLift.step?.end};
    if(trainingLift&&['garaged','finished'].includes(trainingLift.phase)&&current>=trainingLift.finish)return {...r,kind:'off',label:'Dienstende',detail:'Ausbildungstag beendet – Anlage in Nachtstellung.',station:'',assignmentLabel:''};
   }
+  const waitingEnd=relevant.find(l=>l.phase==='endWaiting');
+  if(waitingEnd&&r.station&&['preparation','wrapup','station','check','weather','training'].includes(r.kind))return {...r,kind:'endWaiting',label:waitingEnd.label,detail:'Tagesbetrieb beendet, Mannschaft bleibt bis zur Abstellung an der Station.',assignmentLabel:waitingEnd.name+' · '+r.station};
   const activity=relevant.find(l=>['loading','garage','clearing','shutdown'].includes(l.phase));
   if(activity&&['preparation','wrapup','station','check','weather'].includes(r.kind))return {...r,kind:activity.phase,label:activity.label,detail:'Nach Tagesablauf an der Anlage eingeteilt.',assignmentLabel:activity.name+' · '+(r.station||'Stationsdienst'),until:activity.step?.end};
-  if(r.station&&relevant.length&&relevant.every(l=>['garaged','finished'].includes(l.phase)&&(!l.closure||l.closure.terminal))&&['wrapup','station','check','weather'].includes(r.kind)&&current>=Math.max(...relevant.map(l=>l.finish)))return {...r,kind:'off',label:'Dienstende',detail:'Anlage in Nachtstellung. Für heute Feierabend.',station:'',assignmentLabel:''};
+  if(r.station&&relevant.length&&relevant.every(l=>['garaged','finished','weatherHome'].includes(l.phase)&&(!l.closure||l.closure.terminal))&&['wrapup','station','check','weather','endWaiting'].includes(r.kind)&&current>=Math.max(...relevant.map(l=>l.finish)))return {...r,kind:'off',label:'Dienstende',detail:'Anlage in Nachtstellung. Für heute Feierabend.',station:'',assignmentLabel:''};
   if(r.kind==='check'&&r.station&&relevant.some(l=>['ready','check'].includes(l.phase)&&current>=l.readyAt)&&!relevant.some(l=>l.accessBlocked||l.phase==='fault'))return {...r,kind:'station',label:'Bereit an der Station',detail:'Mannschaft an der Station – wartet auf die Betriebsfreigabe.'};
   if(r.kind==='off')return {...r,label:current<420?'Dienstbeginn um 07:00':'Dienstende',detail:current<420?'Ein guter Start in den Skitag ab 07:00 Uhr.':'Für heute Feierabend.'};
   return r;

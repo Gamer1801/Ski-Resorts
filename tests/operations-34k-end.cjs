@@ -1,0 +1,48 @@
+const assert=require('node:assert/strict'),fs=require('node:fs');
+for(const f of ['operations-weather','operations-personnel','operations-attendance','operations-rules','operations-staffing','operations-lifecycle','operations-evening','operations-planner'])require('../js/'+f);
+const P=OperationsPersonnel,A=OperationsAttendance,L=OperationsLifecycle,R=OperationsRules;
+const day='2026-12-28',m=A.upgrade(P.initialize({type:'winter',start:'2026-12-01',end:'2027-04-30'},day),day,'34k');m.attendance.since='2027-01-01';
+const name='Wettersteinbahn',id=name,items=P.teams.flatMap(t=>t.units.map(name=>({id:name,name,type:'lift',status:'open',operating_hours:'09:00 – 16:30'})));
+const settings={personnel:m,main:true,demand:'high',weekend:true,staffDelaySimulation:false,rescueSimulation:false,minimumRun:{[name]:45}};
+const weather=(minute,gust,series=[])=>({day,hour:Math.floor(minute/60),minute:minute%60,gust,code:0,visibility:20000,direction:0,snow:200,valleySnow:100,series,stepMinutes:15});
+const list=(status)=>items.map(x=>x.id===id?{...x,status,...(status==='open'?{}:{operation_notice:{kind:'Windverhältnisse',status}})}:x);
+const at=(minute,status='closed',g=150,prior=null,series=[])=>L.build(m,{day,minute},list(status),{weather:weather(minute,g,series),evaluatedAt:day+'T'+L.time(minute)+':00+01:00'},settings,prior);
+const lift=s=>s.lifts.find(x=>x.name===name);
+let snap=at(720,'open',10);
+snap=at(721,'closed',150,snap);assert.equal(lift(snap).phase,'weather');assert.equal(lift(snap).closure.terminal,false);
+snap=at(750,'closed',150,snap);assert.equal(lift(snap).closure.garageRequired,false);
+snap=at(751,'closed',150,snap);assert.equal(lift(snap).closure.garageRequired,true);assert.equal(lift(snap).closure.garageAt,null);
+snap=at(840,'closed',150,snap);assert.equal(lift(snap).phase,'endWaiting');assert.equal(lift(snap).closure.terminal,true);
+snap=at(1010,'closed',150,snap);assert.equal(lift(snap).phase,'endWaiting');assert.match(lift(snap).label,/Betriebsende/);
+snap=at(1030,'closed',150,snap);assert.equal(lift(snap).phase,'endWaiting');assert.ok(snap.rows.some(r=>r.team==='wetter'&&r.kind==='endWaiting'),'retain station crew after 17:00');
+snap=at(1031,'closed',10,snap);assert.equal(lift(snap).phase,'clearing');
+snap=at(1045,'closed',10,snap);assert.equal(lift(snap).phase,'garage');assert.match(lift(snap).label,/Betriebsende/);
+snap=at(1070,'closed',10,snap);assert.equal(lift(snap).phase,'garaged');assert.ok(lift(snap).closure.terminal);
+snap=at(1080,'open',10,snap);assert.equal(lift(snap).phase,'garaged','tomorrow statuses do not reopen today');
+const forecast=(start,end,g)=>Array.from({length:(end-start)/15},(_,i)=>({t:day+'T'+L.time(start+i*15),g,direction:0,code:0}));
+// Second run: close, weather-park, replenish once, open, then never replenish again.
+snap=at(600,'open',10);
+snap=at(601,'closed',150,snap);
+snap=at(631,'closed',150,snap);
+snap=at(632,'closed',10,snap);
+assert.equal(lift(snap).phase,'clearing');
+snap=at(646,'closed',10,snap);assert.match(lift(snap).label,/Wetterbereitschaft/);
+snap=at(662,'closed',150,snap); // completion at exactly 662, weather bad thereafter
+assert.equal(lift(snap).phase,'weatherGaraged');
+snap=at(663,'closed',10,snap,forecast(660,990,10));
+assert.equal(lift(snap).phase,'loading');assert.equal(lift(snap).weatherReloads,1);
+snap=at(684,'open',10,snap,forecast(675,990,10));assert.equal(lift(snap).phase,'operation');assert.equal(lift(snap).weatherReloads,1);
+snap=at(685,'closed',150,snap);
+snap=at(715,'closed',150,snap);
+assert.equal(lift(snap).closure.terminal,true);
+snap=at(716,'closed',10,snap);assert.equal(lift(snap).phase,'clearing');
+snap=at(750,'closed',10,snap);assert.equal(lift(snap).phase,'garaged');assert.equal(lift(snap).weatherReloads,1);
+// Closed all morning with no recorded loading: no invented garage or further readiness after 14.
+snap=at(550,'closed',150);snap=at(840,'closed',150,snap);assert.equal(lift(snap).phase,'weatherHome');assert.equal(lift(snap).closure.terminal,true);
+assert.equal(R.dayRecommendationsAllowed(settings,{day,hour:16,minute:31}),false);
+assert.equal(R.dayRecommendations(list('open'),weather(1010,150),settings).length,0);
+assert.deepEqual(R.dayRecommendations(list('open'),weather(1010,150),settings).connections,[null,null]);
+assert.equal(R.dayRecommendationsAllowed(settings,{day,hour:6,minute:0}),true);
+assert.equal(R.dayRecommendationsAllowed({...settings,dayHours:{[day]:{end:'14:00'}}},{day,hour:14,minute:1}),false);
+for(const f of ['operations-lifecycle.js','operations-staffing.js','operations-rules.js'])assert.equal(fs.readFileSync('js/'+f,'utf8'),fs.readFileSync('supabase/functions/operations/'+f,'utf8'));
+console.log('3.4k: 30 minutes, terminal 14:00, late garaging, retain crew, one reload, no daytime recommendations after closing');

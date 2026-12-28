@@ -16,6 +16,8 @@ function noticeConstraint(x,w){const n=activeNotice(x,w);if(!n)return null;if(n.
 function hours(x,w={}){const n=activeNotice(x,w),day=evaluationDay(w);if(n?.hours==='custom'&&n.day===day&&/^([01]\d|2[0-3]):[0-5]\d$/.test(n.start)&&/^([01]\d|2[0-3]):[0-5]\d$/.test(n.end)){const a=Number(n.start.slice(0,2))*60+Number(n.start.slice(3,5)),b=Number(n.end.slice(0,2))*60+Number(n.end.slice(3,5));if(a<b)return {start:a,end:b,source:'Abweichende Betriebszeit'};}const name=x?.name||'';const m=String(x?.operating_hours||'').match(/(?:^|\s)([01]?\d|2[0-3])[:.]([0-5]\d)\s*(?:–|—|-|bis)\s*([01]?\d|2[0-3])[:.]([0-5]\d)/i);if(m){const a=+m[1]*60+ +m[2],b=+m[3]*60+ +m[4];if(a<b)return {start:a,end:b,source:'Datenbank'};}const late=Object.keys(lifts).some(k=>norm(k)===norm(name)||k==='Übungshang'&&norm(name)==='übungshanglift')&&!early.includes(name);return {start:late?540:510,end:late?960:990,source:'Standard'};}
 const timeMinute=t=>typeof t==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(t)?Number(t.slice(0,2))*60+Number(t.slice(3)):null;
 function dayHours(s={},day){const c=s.dayHours?.[day];if(!c)return null;const start=timeMinute(c.start),end=timeMinute(c.end);if((c.start&&start===null)||(c.end&&end===null)||(start===null&&end===null)||(start!==null&&end!==null&&start>=end))return null;return {start,end,startTime:c.start||null,endTime:c.end||null};}
+function dayRecommendationsAllowed(s,w){const h=dayHours(s,evaluationDay(w)),t=(w.hour??0)*60+(w.minute??0);return t>=360&&t<=Math.min(990,h?.end??990);}
+function dayRecommendations(items,w,s){if(dayRecommendationsAllowed(s,w))return evaluate(items,w,s);const result=[];result.connections=[null,null];return result;}
 function dayOutside(s,w){const h=dayHours(s,evaluationDay(w)),t=(w.hour??0)*60+(w.minute??0);return !!h&&((h.start!==null&&t<h.start)||(h.end!==null&&t>=h.end));}
 function effectiveHours(x,w,s){const base=hours(x,w),h=dayHours(s,evaluationDay(w));if(!h)return base;const start=Math.max(base.start,h.start??0),end=Math.min(base.end,h.end??1440);return {...base,start,end:Math.max(start,end),special:start!==base.start||end!==base.end};}
 function dayHoursNotice(s,day){const h=dayHours(s,day);if(!h)return '';return h.startTime&&h.endTime?'Heute gilt für den Tagesbetrieb ein abweichender Betriebszeitraum: frühestens ab '+h.startTime+' Uhr und spätestens bis '+h.endTime+' Uhr.':h.endTime?'Heute endet der Tagesbetrieb spätestens um '+h.endTime+' Uhr.':'Heute beginnt der Tagesbetrieb frühestens um '+h.startTime+' Uhr.';}
@@ -62,6 +64,7 @@ function evaluateBase(items,w,s){
  const task=(lifecycle.patrolTasks||[]).filter(j=>j.pisteId===by.get(k).id&&j.action==='secure'&&j.transition).at(-1);
  if(task&&!(lifecycle.patrolTasks||[]).some(j=>j.id==='release-'+task.id&&j.done)){v='preparing';r='Pistenkontrolle vor Wiederöffnung';}
  }if(plannedClosed(k)&&v!=='closed'){v='closed';if(r!=='Wind / Wetter')r='Betriebliche Vorplanung';}
+ if(lifecycle?.lifts?.some(l=>l.name===(k==='Übungshang'?'Übungshanglift':k)&&l.closure?.terminal)){v='closed';r='Dienstende / Betriebsende';}
  if(v==='open'&&Object.hasOwn(lifts,k)){
   const item=by.get(k),h=effectiveHours(item,w,s),now=(w.hour??10)*60+(w.minute??0),day=evaluationDay(w),m=Math.max(now,h.start);
   if(s._forecastAt&&(now<h.start||now>=h.end)){v='closed';r='Außerhalb Betriebszeit';}
@@ -255,5 +258,5 @@ function connectionDescription(id,to){const east=Number(id)===1;return {explanat
 function testWindSeries(day,start,values,direction,code){
  const result=[];for(let m=start;m<1440;m+=15){const offset=(m-start)/60,i=Math.min(3,Math.floor(offset)),f=i===3?0:offset-i;const gust=values[i]+(i===3?0:(values[i+1]-values[i])*f);result.push({t:day+'T'+String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'),g:Math.round(gust*10)/10,direction,code});}return result;
 }
-g.OperationsRules={dayHours,dayOutside,effectiveHours,dayHoursNotice,pisteKey,publicNoticeLines,cleanNoticeText,snowWeather,noticeSnapshot,mergeNoticeSnapshots,evaluationDay,faultDue,activeNotice,noticeConstraint,weatherWindows,testWindSeries,connectionDescription,schedule,greeting,axes,lifts,factors,wind,hours,snow,evaluate,notice,text};
+g.OperationsRules={dayHours,dayRecommendationsAllowed,dayRecommendations,dayOutside,effectiveHours,dayHoursNotice,pisteKey,publicNoticeLines,cleanNoticeText,snowWeather,noticeSnapshot,mergeNoticeSnapshots,evaluationDay,faultDue,activeNotice,noticeConstraint,weatherWindows,testWindSeries,connectionDescription,schedule,greeting,axes,lifts,factors,wind,hours,snow,evaluate,notice,text};
 })(typeof window==='undefined'?globalThis:window);

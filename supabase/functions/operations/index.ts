@@ -139,16 +139,16 @@ Deno.serve(async(req)=>{if(req.method==='OPTIONS')return new Response(null,{stat
  if(currentStaff)fallbackStaff=()=>publishStaffLive(candidate,now,day,currentStaff);
  const operationalSettings={...s,_liveSnapshot:currentStaff};
  const ruleSettings={...operationalSettings,weekend:[0,6].includes(weekday)};
- const initial=rules.evaluate(items,w,ruleSettings);
+ const initial=rules.dayRecommendations(items,w,ruleSettings);
  let changedLocks=false;
  for(const r of initial)if(!ignoredLocks[r.id]&&old?.report?.recs?.some((o:any)=>o.id===r.id&&o.from===r.from&&o.to===r.to&&o.reason===r.reason&&o.decision==='Ignoriert')){ignoredLocks[r.id]=true;changedLocks=true;}
- const recs=changedLocks?rules.evaluate(items,w,{...ruleSettings,locks:ignoredLocks}):initial;
+ const recs=changedLocks?rules.dayRecommendations(items,w,{...ruleSettings,locks:ignoredLocks}):initial;
  if(changedLocks)for(const r of initial)if(ignoredLocks[r.id]&&!s.locks?.[r.id])recs.push(r);
  console.info('[OPERATIONS] Empfehlungen berechnet',recs.length);
  
  stage='Tagesplanung';
  const report={publishedNotice:old?.report?.publishedNotice??null,ack:old?.report.ack||old?.acknowledged||false,created:old?.report.created||now.toISOString(),weather:w,recs:recs.map((r:any)=>({...r,decision:old?.report.recs?.find((o:any)=>o.id===r.id&&o.table===r.table&&o.from===r.from&&o.to===r.to&&o.reason===r.reason&&o.decision==='Ignoriert')?.decision||null})),history:old?.report.history||[]};
- for(const x of links){const to=recs.connections[Number(x.id)-1];if(hour*60+minute<=990&&to&&to!==x.status)report.recs.push({id:x.id,table:'ski_connections',name:Number(x.id)===1?'Kaiserstein → St. Jakob':'St. Jakob → Kaiserstein',from:x.status,to,reason:rules.dayOutside(s,{day,hour,minute})?'Abweichende Tagesbetriebszeit':'Skiverbindung',description:rules.connectionDescription(x.id,to),decision:null});}
+ for(const x of links){const to=recs.connections[Number(x.id)-1];if(rules.dayRecommendationsAllowed(s,w)&&to&&to!==x.status)report.recs.push({id:x.id,table:'ski_connections',name:Number(x.id)===1?'Kaiserstein → St. Jakob':'St. Jakob → Kaiserstein',from:x.status,to,reason:rules.dayOutside(s,{day,hour,minute})?'Abweichende Tagesbetriebszeit':'Skiverbindung',description:rules.connectionDescription(x.id,to),decision:null});}
  const plan=(globalThis as any).OperationsPlanner.plan({now:{day,hour,minute,weekday},items,recs:report.recs,settings:operationalSettings,weather:w,previous:old?.report.plan||{}});
  stage='Tagesbericht und Statusmeldungen';
  const observedAt=now.toISOString();

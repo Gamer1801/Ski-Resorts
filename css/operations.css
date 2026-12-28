@@ -478,3 +478,6 @@
 #operations .op-radio-filters button[aria-pressed="true"]{background:#086c92;border-color:#76c7e4;color:#fff}
 #operations .op-radio-filters button:focus-visible{outline:2px solid #76c7e4;outline-offset:2px}
 @media(max-width:600px){#operations .op-radio-filters{gap:6px}#operations .op-radio-filters button{min-height:44px;padding:8px 10px;font-size:.86rem}}
+
+#operations .op-live-badge[data-live-kind="weatherGaraged"]{background:#805f26;color:#fff6dd}
+#operations .op-live-badge[data-live-kind="endWaiting"]{background:#8c3541;color:#fff4f4}

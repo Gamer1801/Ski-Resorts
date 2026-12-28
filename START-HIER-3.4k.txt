@@ -1,0 +1,35 @@
+KAISERSTEIN – UPDATE 3.4k
+Auf Basis von 3.4j (inkl. korrigierter Karte und Funkbuch-Reiter).
+
+WICHTIG: Dies ist die interne Betriebs- und Personalplanung, keine technische Anlagensteuerung.
+Die angezeigte Garagierung, Wetterlage und Bereitschaft werden im Betriebsmodell berechnet.
+Eine tatsächliche Anlagenbewegung oder Betriebsfreigabe wird dadurch nicht bestätigt.
+
+NEU
+- Wetterbedingt nicht betriebene Anlagen ab 14:00 Uhr (oder früherem Tagesende) für diesen Tagesbetrieb endgültig schließen; keine Wiederöffnung nach Wetterbesserung.
+- Wetterbedingte Unterbrechung mit FBM auf der Strecke: nach spätestens 30 Minuten Garagierung vorsehen, bei absehbar langer Unterbrechung früher. Wenn die modellierten Bedingungen ungeeignet sind: Abstellung ausstehend; nicht fälschlich als fertig markieren.
+- Garagierung mit Wetterbereitschaft und Garagierung mit Betriebsende getrennt angezeigt. Wenn bereits garagiert, kein erneuter Abstellvorgang. Bei fehlendem Nachweis einer morgendlichen Beschickung wird nicht fälschlich behauptet, FBM seien draußen gewesen.
+- Höchstens eine erneute Beschickung nach wetterbedingter Garagierung pro Betriebstag; morgendliche Erstbeschickung zählt nicht. Persistenz im bisherigen Tages-Snapshot (kein neues Schema).
+- Neue Beschickung nur vor der 14-Uhr-Grenze und bei ausreichend langem Wetterfenster inkl. Vorbereitung und Mindestrestbetriebszeit. Nach endgültiger Schließung Mannschaft bis zum Tagesabschluss eingeteilt, bei ausstehendem Abstellen auch nach 17:00.
+- Reguläre Empfehlungen ab 06:00 bis zum Tagesende (spätestens 16:30); danach eigene Abendplanung. Bereits gespeicherte Tagesempfehlungen werden nach Ende ausgeblendet.
+- Winddiagramm: 96 Viertelstundenplätze, Berg oder einzelne Anlage auswählbar, Windgrenze und Unterscheidung der ergänzten Viertelstundenwerte. Dieselbe serverseitige Windreihe; fehlende Werte bleiben leer, bei Stundenquelle wird der Stundenwert bis zur nächsten Stunde gehalten. Keine Stationsmessung.
+- Öffentliche Karte und bestehende Statusanzeige unverändert.
+
+INSTALLATION AB 3.4j
+1. GitHub: admin.html, css/operations.css und js/operations.js,
+   js/operations-lifecycle.js, js/operations-staffing.js,
+   js/operations-rules.js, js/operations-symbols.js ersetzen.
+   Alternativ vollständiges Paket übernehmen. Eigene Konfiguration beibehalten.
+2. Supabase: den vollständigen Ordner supabase/functions/operations aus
+   diesem Paket als Edge Function operations deployen (einschließlich index.ts
+   und importierter Dateien). Nur admin.html ersetzen reicht NICHT.
+   Bestehende Secrets und Cron-Einstellungen beibehalten.
+3. KEINE neue SQL-Migration. Cron muss für dieses Update nicht dauerhaft pausiert werden.
+   Nach dem Deployment nächsten Cronlauf abwarten oder im Adminbereich
+   "Jetzt neu bewerten" ausführen. Bei laufender Bewertung den Abschluss abwarten.
+4. Adminseite neu laden. Unter Anlagenablauf und Personal live den aktuellen
+   Serverstand kontrollieren. Für bereits laufende Betriebstage werden die
+   bisherigen Ereignisse übernommen. Ein nicht dokumentierter früherer
+   Beschickungsvorgang kann nicht zuverlässig rekonstruiert werden.
+
+Tests: tests/operations-34k-end.cjs und tests/operations-34k-wind.cjs.
