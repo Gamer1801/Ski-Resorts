@@ -93,7 +93,7 @@ function quarterSeries(series,step=60,hourly=[]){
   let hash=2166136261;for(const c of k)hash=Math.imul(hash^c.charCodeAt(0),16777619);const sign=(hash>>>0)%2?1:-1;
   for(let i=0;i<4;i++){
    const t=k+':'+String(i*15).padStart(2,'0'),old=rows.find(y=>y.t===t),shift=sign*[-1,-.35,.35,1][i];
-   const gust=finite(old?.g)?old.g:base.g,speed=finite(old?.wind)?old.wind:base.wind;
+   const gust=finite(old?.g)?old.g:base.g,speed=finite(old?.wind)?old.wind:finite(base.wind)?base.wind:rows.find(y=>finite(y.wind))?.wind;
    const vary=(v,amp)=>finite(v)?Math.max(0,Math.round((v+amp*shift)*10)/10):null;
    const g=flat||!finite(old?.g)?vary(gust,Math.min(5,gust*.12)):gust;
    const wind=flatSpeed||!finite(old?.wind)?vary(speed,Math.min(3,speed*.1)):speed;
@@ -101,6 +101,22 @@ function quarterSeries(series,step=60,hourly=[]){
   }
  }
  return result.sort((a,b)=>a.t.localeCompare(b.t));
+}
+// Older reports contain speed in the hourly mountain weather band, but
+// their quarter-hour rows (and sometimes the entire series) omit it.
+// Keep all available per-slot speeds, fill gaps from same-hour source data.
+// Do not use gusts as a proxy for wind speed or borrow a different day's data.
+function windSpeedSeries(w,day){
+ const rows=(w?.series||[]).filter(x=>x.t?.startsWith(day+'T')).map(x=>({...x,t:x.t.slice(0,16)}));
+ const hourly=new Map();
+ for(const x of w?.planningSeries||[])if(x.t?.startsWith(day+'T')&&finite(x.wind))hourly.set(x.t.slice(0,13),{t:x.t.slice(0,13)+':00',wind:x.wind});
+ const mountain=w?.weatherBands?.find(b=>b.elevation===2345);
+ for(const x of mountain?.points||[])if(x.t?.startsWith(day+'T')&&finite(x.wind))hourly.set(x.t.slice(0,13),{t:x.t.slice(0,13)+':00',wind:x.wind});
+ // The stored series itself is a valid fallback for other slots of its hour.
+ for(const x of rows)if(finite(x.wind)&&!hourly.has(x.t.slice(0,13)))hourly.set(x.t.slice(0,13),{...x,t:x.t.slice(0,13)+':00'});
+ const known=new Map(rows.filter(x=>finite(x.wind)).map(x=>[x.t,x.wind]));
+ const derived=quarterSeries(rows,w?.stepMinutes||60,[...hourly.values()]);
+ return new Map(derived.map(x=>[x.t,known.get(x.t)??x.wind??null]));
 }
 // Authoritative slot lookup for server, staffing and chart. Never use a previous
 // day's series or manufacture a value for a gap. Explicit corrections affect
@@ -110,7 +126,7 @@ function atMinute(w,day,m,s={},override=true){
  const h=Math.floor(m/60),step=w.stepMinutes===15?15:60,t=day+'T'+String(h).padStart(2,'0')+':'+String(Math.floor(m%60/step)*step).padStart(2,'0');
  const i=(w.series||[]).findIndex(x=>x.t===t),x=w.series?.[i];
  const out={...w,day,hour:h,minute:m%60,slotKnown:!!x&&finite(x.g)};
- if(x){Object.assign(out,{gust:x.g,wind:x.wind??w.wind,direction:x.direction??w.direction,code:x.code??w.code,nextGust:w.series[i+1]?.g??null});}
+ if(x){Object.assign(out,{gust:x.g,wind:finite(x.wind)?x.wind:windSpeedSeries(w,day).get(t)??null,direction:x.direction??w.direction,code:x.code??w.code,nextGust:w.series[i+1]?.g??null});}
  if(override)for(const k of ['gust','wind','direction','code','visibility'])if(finite(s.override?.[k]))out[k]=s.override[k];
  return out;
 }
@@ -142,5 +158,5 @@ function weatherWindow(name,w,s,from,end,setup=0){
  }
  return {known:true,viable:false};
 }
-g.OperationsWeather={key,quarterSeries,atMinute,localGust,localSpeed,minimumRun,weatherWindow,elevations,profiles,profile,band,point,accumulation,stationWeather,intensity,restriction,assessment};
+g.OperationsWeather={key,quarterSeries,windSpeedSeries,atMinute,localGust,localSpeed,minimumRun,weatherWindow,elevations,profiles,profile,band,point,accumulation,stationWeather,intensity,restriction,assessment};
 })(globalThis);

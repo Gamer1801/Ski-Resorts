@@ -112,14 +112,14 @@ function seasonEditor(){const list=seasonDraft??=JSON.parse(JSON.stringify(setti
 let windChartLift='',windChartSeries=[];
 function windChartData(w,name){
  const d=w.day||w.series?.[0]?.t?.slice(0,10)||date(),source=w.series||[],byTime=new Map(source.map(x=>[x.t.slice(0,16),x]));
- const n=attendanceNow(),slot=Math.floor(n.minute/15)*15,hourly=(w.stepMinutes||60)===60;
+ const n=attendanceNow(),slot=Math.floor(n.minute/15)*15,hourly=(w.stepMinutes||60)===60,speeds=OperationsWeather.windSpeedSeries(w,d);
  return Array.from({length:96},(_,i)=>{
   const t=d+'T'+attendanceTime(i*15),hour=d+'T'+attendanceTime(Math.floor(i/4)*60),x=byTime.get(t)||(hourly?byTime.get(hour):null);
   const manual=['gust','direction','wind'].some(k=>Number.isFinite(settings.override?.[k]))&&d===n.day&&i*15===slot;
   const raw=manual&&Number.isFinite(settings.override?.gust)?settings.override.gust:x?.g;
-  const local={...w,day:d,hour:Math.floor(i/4),minute:i%4*15,gust:raw,wind:manual&&Number.isFinite(settings.override?.wind)?settings.override.wind:x?.wind,direction:manual&&Number.isFinite(settings.override?.direction)?settings.override.direction:x?.direction??w.direction,code:x?.code??w.code};
-  const v=name&&Number.isFinite(raw)?OperationsRules.wind(name,local,settings):null;
-  return {t,g:Number.isFinite(raw)?v?v.gust:raw:null,speed:v?v.speed:Number.isFinite(local.wind)?local.wind:null,direction:Number.isFinite(raw)?local.direction:null,limit:v?.limit,bad:v?.bad,simulated:!!x?.simulated,manual,hourly:!manual&&hourly,source:manual?'Manuelle Korrektur':'Windprognose'};
+  const local={...w,day:d,hour:Math.floor(i/4),minute:i%4*15,gust:raw,wind:manual&&Number.isFinite(settings.override?.wind)?settings.override.wind:speeds.get(t)??x?.wind,direction:manual&&Number.isFinite(settings.override?.direction)?settings.override.direction:x?.direction??w.direction,code:x?.code??w.code};
+  const v=name&&(Number.isFinite(raw)||Number.isFinite(local.wind))?OperationsRules.wind(name,local,settings):null;
+  return {t,g:Number.isFinite(raw)?v?v.gust:raw:null,speed:Number.isFinite(local.wind)?v?v.speed:local.wind:null,direction:Number.isFinite(raw)?local.direction:null,limit:v?.limit,bad:v?.bad,simulated:!!x?.simulated,manual,hourly:!manual&&hourly,source:manual?'Manuelle Korrektur':'Windprognose'};
  });
 }
 function windSelectionValue(x){return x?esc(x.t.slice(11,16))+' Uhr · Böen: '+(x.g==null?'Keine Daten':fmtWeather(x.g)+' km/h')+(Number.isFinite(x.speed)?' · Wind '+fmtWeather(x.speed)+' km/h':' · Windgeschwindigkeit nicht verfügbar')+(Number.isFinite(x.direction)?' · '+['N','NO','O','SO','S','SW','W','NW'][Math.round(x.direction/45)%8]+' ('+fmtWeather(x.direction)+'°)':'')+(Number.isFinite(x.limit)?' · Grenze '+fmtWeather(x.limit)+' km/h':'')+(x.bad?' · Grenze erreicht':'')+' · '+esc(x.source):'Säule antippen, um Uhrzeit und Windböen anzuzeigen.';}

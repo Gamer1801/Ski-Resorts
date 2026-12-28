@@ -1,0 +1,20 @@
+Update 3.4n – Windgeschwindigkeit im Diagramm
+
+Installation:
+1. GitHub: admin.html, js/operations.js und js/operations-weather.js ersetzen.
+   Alternativ vollständiges Projektpaket übernehmen (eigene js/config.js behalten).
+2. Supabase: Edge Function operations mit allen Dateien aus
+   supabase/functions/operations neu deployen, damit auch künftige
+   Wetterberichte die Zusatzdaten dauerhaft enthalten.
+3. Adminseite neu laden (Strg+F5).
+Keine SQL-Migration, kein Pausieren des Cronjobs erforderlich.
+
+Die Anzeige kann jetzt vorhandene Stundenwerte älterer Berichte verwenden,
+auch ohne einen neuen Wetterabruf in der Nachtruhe. Vorhandene
+Viertelstundenwerte bleiben unverändert; fehlende Geschwindigkeiten werden
+aus dem passenden Stundenwert im Höhenwetter (2345 m), der Stundenprognose
+oder vorhandenen Werten derselben Stunde ergänzt. Keine Ableitung aus Böen,
+keine Daten vom Vortag, kein Ersetzen fehlender Werte durch Null.
+Die Nachtruhe und die Regeln für Betriebsstatus bleiben unverändert.
+Bei wirklich fehlenden Ausgangsdaten bleibt die Geschwindigkeitsanzeige
+unverfügbar. Lokale Tests decken den Fehlerfall ab; Live-Prüfung steht aus.

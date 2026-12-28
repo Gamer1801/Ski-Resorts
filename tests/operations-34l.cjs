@@ -55,7 +55,7 @@ assert.deepEqual(W.quarterSeries(series,15),series);
 const w={...wx(600),windSlotVersion:2,series,wind:30};
 const slot=W.atMinute(w,day,645,{});assert.equal(slot.gust,series[3].g);assert.equal(slot.wind,series[3].wind);assert.equal(slot.direction,90);
 assert.equal(W.atMinute(w,day,645,{override:{gust:99,direction:180}}).gust,99);
-const src=fs.readFileSync('js/operations.js','utf8'),ctx={settings:{},OperationsRules:R,attendanceTime:L.time,attendanceNow:()=>({day,minute:645}),date:()=>day,esc:String,fmtWeather:String,root:{addEventListener(){}},selectedWind:null};
+const src=fs.readFileSync('js/operations.js','utf8'),ctx={settings:{},OperationsWeather,OperationsRules:R,attendanceTime:L.time,attendanceNow:()=>({day,minute:645}),date:()=>day,esc:String,fmtWeather:String,root:{addEventListener(){}},selectedWind:null};
 vm.createContext(ctx);vm.runInContext(src.slice(src.indexOf('let windChartLift='),src.indexOf("root.addEventListener('change',e=>{if(e.target.dataset?.windLift")),ctx);
 const chart=ctx.windChartData(w,name)[43],local=R.wind(name,slot,{});
 assert.equal(chart.g,local.gust);assert.equal(chart.speed,local.speed);assert.equal(chart.direction,slot.direction);

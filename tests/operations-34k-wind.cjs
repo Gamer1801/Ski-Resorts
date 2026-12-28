@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 require('../js/operations-weather');require('../js/operations-rules');
 const src=fs.readFileSync('js/operations.js','utf8'),day='2026-12-28',fmt=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
-const ctx={settings:{},OperationsRules,attendanceTime:fmt,attendanceNow:()=>({day,minute:840}),date:()=>day,esc:String,fmtWeather:String,root:{addEventListener(){}},selectedWind:null};
+const ctx={settings:{},OperationsWeather,OperationsRules,attendanceTime:fmt,attendanceNow:()=>({day,minute:840}),date:()=>day,esc:String,fmtWeather:String,root:{addEventListener(){}},selectedWind:null};
 vm.createContext(ctx);
 vm.runInContext(src.slice(src.indexOf('let windChartLift='),src.indexOf("root.addEventListener('change',e=>{if(e.target.dataset?.windLift")),ctx);
 const raw=Array.from({length:24},(_,i)=>({t:day+'T'+fmt(i*60),g:40,direction:0,code:0}));
