@@ -1,0 +1,55 @@
+Update 3.4o – Wind, Wiederaufnahme und Tagesplanung
+
+INSTALLATION
+1. GitHub: vollständiges Projektpaket übernehmen (eigene js/config.js behalten).
+   Wenn nur die Änderungen übernommen werden: admin.html, css/operations.css,
+   js/operations.js, js/operations-weather.js, js/operations-rules.js,
+   js/operations-planner.js, js/operations-staffing.js, js/operations-lifecycle.js.
+2. Supabase: Edge Function operations mit dem gesamten Ordner
+   supabase/functions/operations neu deployen. Keine zusätzliche SQL-Migration.
+3. Adminseite neu laden (Strg+F5) und einmal neu bewerten.
+Cronjob kann aktiv bleiben. Update der Website und Function sind beide nötig.
+
+WIND
+Die Viertelstundenprognose wird für sämtliche verfügbaren Stunden ausgerechnet.
+Vorhandene unterschiedliche Viertelstundenwerte bleiben erhalten; bei identischen
+oder fehlenden Viertelstundenwerten werden anhand der vorhandenen Stundenwerte
+gleichmäßig modellierte Zwischenwerte ergänzt. Keine erfundenen Messwerte bei
+fehlenden Ausgangsdaten. Die Modellwerte sind keine eigenen Wetterstationsmessungen.
+Ältere Berichte werden beim Lesen aufbereitet. Manuelle Korrekturen bleiben
+auf den aktuellen Slot begrenzt.
+
+WIEDERAUFNAHME
+Kaisersteinbahn II: 60 km/h lokale Schwelle, Wiederaufnahme unter 57 km/h
+(sofern im Profil nicht abweichend eingestellt). Danach gilt wieder 60 km/h.
+Eine fehlende ausreichend lange Betriebsprognose allein löst nicht sofort
+Garagierung aus. Max. 30 min Wetterunterbrechung mit FBM auf der Bahn; bei
+nachgewiesen durchgängiger längerfristiger Sperre kann das Abstellen früher
+vorgemerkt werden. Keine Bewegung bei unzulässigen Wetterbedingungen. Sobald
+die Wiederaufnahme vor dem Beginn der Abstellung wieder geeignet ist, wird der
+vorgemerkte Vorgang verworfen. Laufende Abstellung wird nicht einfach umgekehrt.
+Die Mindestrestbetriebszeit, der Wetter-Tagesabschluss um 14:00 Uhr und höchstens
+eine wetterbedingte erneute Beschickung bleiben bestehen. Die Betriebsfreigabe
+unterliegt weiter Personal-, Wetter- und Betriebsbedingungen. Bereits laufende
+Garagierungen werden nicht rückwirkend als beendet ausgegeben.
+Alte fälschlich früh gesetzte terminale Wetterzustände können vor 14 Uhr unter
+den genannten Bedingungen zurückgenommen werden (keine bestätigten manuellen
+Abstellaufträge, keine betrieblichen Schließungen, kein ausgeschöpfter Wiederanlauf).
+
+TAGESPLANUNG
+Unter Seilbahnen > Tagesplanung lassen sich einzelne und mehrere nicht überlappende
+Unterbrechungen pro Anlage und Datum eintragen und aufheben. Optionales
+Abstellen/erneutes Vorbereiten wird nur bei genügend Zeit angeboten. Eine
+geplante Wiederaufnahme erfolgt nach Zeitplan, tatsächlicher Vorbereitung,
+Wetter und Stationsbesetzung; geplante Pause ist kein wetterbedingtes Tagesende.
+Geplante Zeiten und Gründe sind nur intern; für diese Anlagen werden keine
+öffentlichen Wiederöffnungszeitprognosen erzeugt. Normale öffentliche
+Statusübernahmen folgen weiterhin der eingestellten Automatik/Freigabe
+und den öffentlichen Betriebszeiten. Öffentliche Wetterhinweise aus einem
+älteren Bericht können bis zur nächsten automatischen Bewertung/ihrem Ablauf
+sichtbar sein. Nacht- und Abendbetrieb bleiben getrennt.
+
+Die Prüfung erfolgte lokal mit reproduzierbaren Testfällen inkl. nachgestelltem
+Supabase Edge-Aufruf. Keine Live-Installation oder Prüfung am Nutzerprojekt.
+
+Prüfstand: 65 lokale Testdateien erfolgreich, darunter 3.4o-Regressionsfälle.

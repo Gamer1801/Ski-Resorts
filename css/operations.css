@@ -492,3 +492,5 @@
 #operations .op-radio-filters{gap:5px}
 #operations .op-radio-row{padding:7px 0}
 @media(max-width:600px){#operations .op-lift-order-actions{grid-template-columns:1fr}#operations .op-radio-row{padding:6px 0}}
+
+.dp-pause{background:#e5a528;z-index:3;opacity:.95}.dp-pause-text{color:#ffcb60}.dp-track .dp-pause{min-width:2px}

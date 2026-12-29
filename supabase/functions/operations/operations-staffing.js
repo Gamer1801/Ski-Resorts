@@ -125,6 +125,7 @@ function unitState(item,now,report,settings,{manual=false,planned='full'}={}){
  if(report?.weather?.windSlotVersion===2)report={...report,weather:g.OperationsWeather.atMinute(report.weather,now.day,now.minute,settings)};
  const currentHours=g.OperationsRules?.effectiveHours(item,{...report?.weather,day:now.day,hour:Math.floor(now.minute/60),minute:now.minute%60},settings);
  if(item.type==='offer'&&currentHours&&now.minute>=currentHours.end)return {kind:'released',reason:'Reguläre Betriebszeit des Angebots beendet'};
+ if(!item.technical_fault&&currentHours&&now.minute<currentHours.end&&!cycle?.terminal&&planned!=='closed'&&(cycle?.planned||g.OperationsRules?.activeInterruption(settings,now.day,item.name,now.minute)))return {kind:'weather',reason:'Geplante Betriebsunterbrechung – Mannschaft bleibt eingeteilt'};
  if(cycle?.terminal&&Number.isFinite(cycle.finishedAt)&&cycle.finishedAt<=now.minute)return {kind:cycle.weather?'home':'released',reason:cycle.weather?'Tagesabschluss beendet – Dienstende':'Anlage abgestellt – Reserve verfügbar'};
  if(cycle&&(!Number.isFinite(cycle.finishedAt)||cycle.finishedAt>now.minute))return {kind:cycle.terminal?'closing':cycle.weather?'weather':'closing',reason:'Mannschaft für Abstellarbeiten an der Station'};
  if(cycle?.weather&&!cycle.terminal&&item.status!=='open')return {kind:'weather',reason:'Wetterbedingte Unterbrechung – Mannschaft bleibt bis zur Freigabe eingeteilt'};

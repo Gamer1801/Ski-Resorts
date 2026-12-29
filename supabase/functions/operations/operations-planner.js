@@ -19,7 +19,8 @@ function plan({now,items,recs,settings,weather,previous={}}){
  const key=(r.table||'resort_items')+':'+r.id;
  if(r.to==='open'&&r.from!=='open'){
  const first=previous.holds?.[key]??minute;holds[key]=first;
- if(!r.faultReopen&&minute-first<15&&!(custom&&(r.ruleReason||r.reason)!=='Wind / Wetter'))continue;
+ const runtime=settings._liveSnapshot?.lifts?.find(l=>l.name===r.name),confirmedReady=(runtime?.closure?.planned||runtime?.closure?.weather)&&!runtime.closure.terminal&&Number.isFinite(runtime.closure.readyAt)&&runtime.closure.readyAt<=minute;
+ if(!confirmedReady&&!r.faultReopen&&minute-first<15&&!(custom&&(r.ruleReason||r.reason)!=='Wind / Wetter'))continue;
  }else delete holds[key];
  actions.push({...r,minute});
  }

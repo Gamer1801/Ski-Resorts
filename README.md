@@ -1,4 +1,4 @@
-> **Aktueller Stand 3.4n:** Windgeschwindigkeit aus vorhandenen Stundenwerten auch bei älteren Wetterberichten ergänzen. Keine SQL-Migration. [START-HIER-3.4n.txt](START-HIER-3.4n.txt).
+> **Aktueller Stand 3.4o:** Durchgängige Viertelstunden-Windprognose, kurze Wetterunterbrechungen ohne voreilige Garagierung, interne Tagesunterbrechungen. Keine SQL-Migration. [START-HIER-3.4o.txt](START-HIER-3.4o.txt).
 
 > **Aktueller Stand 3.4l:** Durchgängiges Viertelstunden-Windmodell, manuelle Anlagenaufträge, kompakteres Funkbuch, korrigierter Begrüßungstext und getrennte Verbindungsdiagnose. Edge Function operations neu deployen; keine neue SQL-Migration. [START-HIER-3.4l.txt](START-HIER-3.4l.txt).
 

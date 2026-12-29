@@ -10,6 +10,6 @@ const data=ctx.windChartData(w,'');assert.equal(data.length,96);assert.equal(dat
 const local=ctx.windChartData(w,'Wettersteinbahn');assert.equal(local[20].g,OperationsRules.wind('Wettersteinbahn',{...w,hour:5,minute:0,gust:series[20].g},ctx.settings).gust);
 assert.equal(local[20].limit,OperationsRules.lifts.Wettersteinbahn);
 assert.match(ctx.renderWind(w),/data-wind-lift/);assert.equal((ctx.renderWind(w).match(/data-wind="\d+"/g)||[]).length,96);
-const hourly=ctx.windChartData({...w,stepMinutes:60,series:raw},'');assert.ok(hourly.every(x=>x.hourly&&!x.simulated));assert.equal(hourly[3].g,40);
+const hourly=ctx.windChartData({...w,stepMinutes:60,series:raw},'');assert.ok(hourly.every(x=>!x.hourly&&x.simulated));assert.ok(Array.from({length:24},(_,i)=>new Set(hourly.slice(i*4,i*4+4).map(x=>x.g)).size>1).every(Boolean));
 const empty=ctx.windChartData({...w,series:[]},'');assert.ok(empty.every(x=>x.g===null));
 console.log('3.4k wind: 96 slots, same server inputs, local wind and limit, no fake values for missing data');

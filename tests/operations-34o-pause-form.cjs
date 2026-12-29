@@ -1,0 +1,21 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+require('../js/operations-rules');
+const src=fs.readFileSync('js/operations.js','utf8'),day='2026-12-29',name='Kaisersteinbahn II';
+const items=[{id:'one',name,type:'lift',operating_hours:'08:30 – 16:30'}];
+let db={mode:'auto',dayHours:{'2026-12-30':{end:'14:00'}},liftInterruptions:{'2026-12-30':[{id:'old',name,start:540,end:600}]}};
+const ctx={settings:structuredClone(db),items,OperationsRules,root:{addEventListener(){}},date:()=>day,attendanceNow:()=>({day,minute:480}),validEveningDay:d=>/^\d{4}-\d{2}-\d{2}$/.test(d),eveningDayLabel:d=>d,esc:String,OperationsStaffing:{planningUnits:()=>[{name}]},OperationsLifecycle:{profile:()=>({garage:true,clearMinutes:10,garageMinutes:20,loadMinutes:20})},q:async p=>(await p).data,successMessage:'',sb:{from(){return {select(){return {eq(){return {single:async()=>({data:{settings:structuredClone(db)}})}}}},update({settings}){return {eq:()=>({select:()=>({single:async()=>{db=structuredClone(settings);return {data:{settings:structuredClone(db)}}}})})}}}}}};
+vm.createContext(ctx);vm.runInContext(src.slice(src.indexOf('let interruptionDraft='),src.indexOf('let personnelDay=')),ctx);
+(async()=>{
+ assert.match(ctx.renderInterruptions(),/Geplante Betriebsunterbrechungen/);
+ await ctx.saveInterruption({date:day,name,start:'09:00',end:'09:10',reason:'Kontrolle',garage:false});
+ assert.equal(db.liftInterruptions[day][0].start,540);assert.equal(db.liftInterruptions[day][0].end,550);
+ assert.match(ctx.renderInterruptions(),/09:00–09:10/);
+ await assert.rejects(ctx.saveInterruption({date:day,name,start:'09:05',end:'09:15'}),/überschneiden/);
+ await assert.rejects(ctx.saveInterruption({date:day,name,start:'10:00',end:'10:20',garage:true}),/reicht/);
+ await assert.rejects(ctx.saveInterruption({date:day,name,start:'16:00',end:'16:30'}),/innerhalb/);
+ await ctx.saveInterruption({date:day,name,start:'10:00',end:'11:00',garage:true,reason:'Kontrolle'});
+ assert.equal(db.liftInterruptions[day].length,2);
+ await ctx.saveInterruption({date:day},db.liftInterruptions[day][0].id);
+ assert.equal(db.liftInterruptions[day].length,1);assert.equal(db.liftInterruptions['2026-12-30'][0].id,'old');assert.equal(db.dayHours['2026-12-30'].end,'14:00');
+ console.log('3.4o pause form: save, overlap, duration, operating hours, delete, preserve existing settings');
+})().catch(e=>{console.error(e);process.exitCode=1;});
