@@ -215,10 +215,22 @@ function evaluateBase(items,w,s){
 function schedule(items,w,s,recs){
  const targets=new Map(recs.filter(r=>r.table!=='ski_connections'&&r.decision!=='Ignoriert').map(r=>[r.id,r.to]));
  const now=w.hour*60+(w.minute||0), slots=new Map(),end=Math.max(now,...items.map(x=>effectiveHours(x,w,s).end));
- for(const x of (w.series||[])){const t=slotMinute(x);if(t<now||t>=end||!Number.isFinite(x.g))continue;const rr=evaluate(items,{...w,hour:Math.floor(t/60),minute:t%60,gust:x.g,direction:x.direction??w.direction,code:x.code??w.code,series:[],nextGust:null},{...s,override:{...s.override,gust:null,wind:null,direction:null,code:null,visibility:null},_temporaryPass:true,_forecastAt:true,_stateOnly:true});const map=new Map(items.map(y=>[y.id,y.status]));for(const r of rr)map.set(r.id,r.to);slots.set(t,map);}
- return items.map(x=>{const h=effectiveHours(x,w,s),status=targets.get(x.id)||x.status;let start=status==='open'?Math.max(h.start,now):null;let end=start===null?null:h.end; if(status==='preparing'&&!x.technical_fault&&!(activeNotice(x,w)?.lock||activeNotice(x,w)?.kind==='Technische Störung'||['closed','preparing'].includes(activeNotice(x,w)?.status))){const ts=[...slots.keys()].filter(t=>t>=h.start&&t<h.end);start=ts.find(t=>slots.get(t)?.get(x.id)==='open'&&slots.get(t+(w.stepMinutes||60))?.get(x.id)==='open'&&t+(w.stepMinutes||60)<h.end)??null;end=start===null?null:h.end;}if(start!==null){for(const [t,map] of slots){if(t>start&&t<h.end&&map.get(x.id)!=='open'){end=t;break;}}if(start>=h.end){start=null;end=null;}}const pauses=x.type==='lift'?interruptions(s,evaluationDay(w),x.name).filter(p=>p.start<h.end&&p.end>h.start):[];
+ // The graph uses daily availability, not the lift's regular opening clock.
+ // Every row is clipped to its own hours below. Confirmed terminal closures
+ // and outstanding manual shutdown orders remain unavailable to the graph.
+ const forecastLocks={...s.locks};
+ const forecastItems=items.map(x=>{
+  const l=s._liveSnapshot?.lifts?.find(v=>v.name===x.name||(v.name==='Übungshanglift'&&x.name==='Übungshang'));
+  const order=l?.manualOrder;
+  if(x.type==='lift'&&!x.technical_fault&&(l?.closure?.terminal||s._liveSnapshot?.manualDutyEnd||order&&!order.completed&&['end','standby'].includes(order.effectiveType||order.type))){
+   forecastLocks[x.id]=true;return {...x,status:'closed'};
+  }
+  return x;
+ });
+ for(const x of (w.series||[])){const t=slotMinute(x);if(t<now||t>=end||!Number.isFinite(x.g))continue;const rr=evaluate(forecastItems,{...w,hour:Math.floor(t/60),minute:t%60,gust:x.g,direction:x.direction??w.direction,code:x.code??w.code,series:[],nextGust:null},{...s,locks:forecastLocks,override:{...s.override,gust:null,wind:null,direction:null,code:null,visibility:null},_temporaryPass:true,_stateOnly:true});const map=new Map(forecastItems.map(y=>[y.id,y.status]));for(const r of rr)map.set(r.id,r.to);slots.set(t,map);}
+ return items.map(x=>{const h=effectiveHours(x,w,s),status=targets.get(x.id)||x.status;let start=status==='open'?Math.max(h.start,now):null;let end=start===null?null:h.end; if(status==='preparing'&&!x.technical_fault&&!(activeNotice(x,w)?.lock||activeNotice(x,w)?.kind==='Technische Störung'||['closed','preparing'].includes(activeNotice(x,w)?.status))){const ts=[...slots.keys()].filter(t=>t>=h.start&&t<h.end);start=ts.find(t=>slots.get(t)?.get(x.id)==='open'&&slots.get(t+(w.stepMinutes||60))?.get(x.id)==='open'&&t+(w.stepMinutes||60)<h.end)??null;end=start===null?null:h.end;}if(start!==null){for(const [t,map] of slots){if(t>=start&&t<h.end&&map.get(x.id)!=='open'){end=t;break;}}if(start>=h.end){start=null;end=null;}}const pauses=x.type==='lift'?interruptions(s,evaluationDay(w),x.name).filter(p=>p.start<h.end&&p.end>h.start):[];
  const segments=start!==null&&end>start?[{start,end}]:[];
- if(x.type==='lift'&&!x.technical_fault&&!s.locks?.[x.id]&&!noticeConstraint(x,w)&&!s._liveSnapshot?.lifts?.some(l=>l.name===x.name&&l.closure?.terminal)){
+ if(['lift','piste'].includes(x.type)&&!x.technical_fault&&!s.locks?.[x.id]&&!noticeConstraint(x,w)&&!s._liveSnapshot?.lifts?.some(l=>l.name===x.name&&l.closure?.terminal)){
   const ts=[...slots.keys()].filter(t=>t>=Math.max(now,h.start,end??now)&&t<h.end).sort((a,b)=>a-b),step=w.stepMinutes||60;
   for(let i=0;i<ts.length;i++){
    const t=ts[i];if(slots.get(t)?.get(x.id)!=='open'||slots.get(t+step)?.get(x.id)!=='open')continue;
@@ -227,7 +239,7 @@ function schedule(items,w,s,recs){
   }
  }
  const split=segments.flatMap(seg=>{let remainder=[seg];for(const p of pauses)remainder=remainder.flatMap(q=>p.end<=q.start||p.start>=q.end?[q]:[{start:q.start,end:Math.min(q.end,p.start)},{start:Math.max(q.start,p.end),end:q.end}].filter(y=>y.start<y.end));return remainder;});
- return {id:x.id,name:x.name,type:x.type,regular:hours(x,w),effectiveHours:h,start,end,status,estimated:status==='preparing',evaluatedAt:w.at||null,segments:split,interruptions:pauses};});
+ return {id:x.id,name:x.name,type:x.type,regular:hours(x,w),effectiveHours:h,start:split[0]?.start??null,end:split[0]?.end??null,status,estimated:status==='preparing',evaluatedAt:w.at||null,segments:split,interruptions:pauses};});
 }
 // Public forecast: compare the full dependency graph with weather-neutral operation.
 function weatherWindows(items,w,s){

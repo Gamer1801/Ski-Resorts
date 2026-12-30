@@ -1,0 +1,27 @@
+Update 3.4p – Tagesplanung und Pistenprognose
+
+Installation ab vollständig installiertem 3.4o:
+1. Auf GitHub admin.html und js/operations-rules.js ersetzen.
+   Alternativ vollständiges Paket übernehmen (eigene js/config.js behalten).
+2. In Supabase Edge Function operations mit dem Ordner
+   supabase/functions/operations neu deployen. Seit 3.4o hat sich dort
+   lediglich operations-rules.js geändert.
+3. Betriebszentrale neu laden (Strg+F5), neu bewerten, Tagesplan prüfen.
+   Ein vorhandener serverseitiger Tagesbericht wird erst durch neue Bewertung
+   aktualisiert. Keine SQL-Migration, kein Pausieren des Cronjobs notwendig.
+
+Korrekturen:
+- Reguläre unterschiedliche Betriebszeiten einzelner Bahnen wirken sich nicht
+  als vorübergehende Sperre auf Pisten aus. Die Zeitleiste jeder Anlage
+  berücksichtigt weiterhin ihre eigenen Betriebszeiten.
+- Bei tatsächlichen vorübergehenden Einschränkungen werden weitere
+  Prognosefenster jetzt auch für Pisten dargestellt.
+- Geplante Unterbrechungen, wetterbedingte Einschränkungen, technische
+  Sperren, manuelle Sperren und bestätigte Tagesabschlüsse bleiben berücksichtigt.
+- Wettermodellierung, Statusautomatik und Personalablauf aus 3.4o unverändert.
+- Prognosezeiten sind keine bestätigten Öffnungszeiten.
+
+Prüfstand: 66 lokale Testdateien erfolgreich. Der konkrete Fall der Pisten
+15-19 mit regulärem Liftstart 09:00 wurde nachgestellt und korrigiert.
+Auch echte Unterbrechungen, Wiederaufnahme und dauerhafte Sperren geprüft.
+Live-Prüfung im Supabase-Projekt steht aus.
