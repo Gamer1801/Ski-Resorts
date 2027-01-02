@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs');
 for(const f of ['operations-personnel','operations-attendance','operations-weather','operations-rules','operations-staffing','operations-lifecycle'])require('../js/'+f);
 const P=OperationsPersonnel,A=OperationsAttendance,S=OperationsStaffing,L=OperationsLifecycle,R=OperationsRules,W=OperationsWeather;
-const name='Dorfbahn St. Jakob',day='2027-01-02',season={type:'winter',start:'2026-12-01',end:'2027-04-30'},settings={seasons:[season]},m=A.upgrade(P.initialize(season,day),day,'dorfbahn');
+const name='Jakobsstein',day='2027-01-02',season={type:'winter',start:'2026-12-01',end:'2027-04-30'},settings={seasons:[season]},m=A.upgrade(P.initialize(season,day),day,'dorfbahn');
 m.attendance.since='2027-01-15';
 const team=m.employees.filter(e=>e.team==='dorfbahn');assert.equal(team.length,6);assert.ok(team.every(e=>e.employment==='permanent'&&P.canDrive(e,'dorfbahn',day)));
 for(let i=0;i<6;i++)for(const st of ['Talstation','Bergstation'])assert.equal(team.filter(e=>e.home===st&&P.duty(m,e,P.nextDay(day,i))==='duty').length,2);
@@ -24,6 +24,6 @@ const closed=items.map(x=>x.name===name?{...x,status:'closed'}:x);
 snapshot=L.build(m,{day,minute:445},closed,null,settings);assert.equal(get('Dorfalmbahn').profile.staffRide,true);assert.equal(get('Spitzalmbahn').access.legs[0].lift,'Dorfalmbahn');
 const planned=S.setPreplan(m,day,{[name]:'closed'},day,settings);assert.equal(S.planMode(planned,day,name,settings),'closed');
 const active=new Set([name,'Kaisersteinbahn I','Jägerwaldbahn','1','2','8','8a','11','11b']);assert.deepEqual(R.connectionStates(n=>active.has(n)),['closed','open']);active.delete(name);assert.deepEqual(R.connectionStates(n=>active.has(n)),['closed','closed']);
-const map=fs.readFileSync('map.html','utf8');assert.equal((map.match(/data-name="Dorfbahn St\. Jakob"/g)||[]).length,1);assert.match(map,/"Dorfbahn St\. Jakob":\[1760,2100,2835\]/);assert.match(map,/"11b": \[611\.90, 527\.21\]/);assert.match(map,/\[526,529\]/);
+const map=fs.readFileSync('map.html','utf8');assert.equal((map.match(/data-name="Jakobsstein"/g)||[]).length,1);assert.match(map,/"Jakobsstein":\[1760,2100,2835\]/);assert.match(map,/"11b": \[611\.90, 527\.21\]/);assert.match(map,/\[526,529\]/);
 for(const f of ['operations-personnel','operations-attendance','operations-weather','operations-rules','operations-staffing','operations-lifecycle'])assert.equal(fs.readFileSync('js/'+f+'.js','utf8'),fs.readFileSync('supabase/functions/operations/'+f+'.js','utf8'));
 console.log('Dorfbahn: 6 permanent positions, 4:2 coverage, additive migration, profiles, preferred and fallback rides, west connection, map and server parity passed.');

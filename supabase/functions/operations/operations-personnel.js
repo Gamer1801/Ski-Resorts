@@ -19,7 +19,7 @@ const teams=[
  two('mulde','Muldenlift','Talstation'),
  two('steinalm','Steinalmlift','Bergstation'),
  {id:'dorf',name:'Dorfalmbahn',units:['Dorfalmbahn'],minimum:4,drive:'Talstation',stations:[['Talstation',2],['Bergstation',2]],slots:[...pool('Talstation',trio),...pool('Bergstation',[M,S,S]),{role:M,home:'Wechselbesetzung',phase:1}]},
- {id:'dorfbahn',name:'Dorfbahn St. Jakob',units:['Dorfbahn St. Jakob'],minimum:4,drive:'Bergstation',stations:[['Talstation',2],['Bergstation',2]],slots:[...pool('Talstation',[M,M,M]),...pool('Bergstation',[M,M,M])]},
+ {id:'dorfbahn',name:'Jakobsstein',units:['Jakobsstein'],minimum:4,drive:'Bergstation',stations:[['Talstation',2],['Bergstation',2]],slots:[...pool('Talstation',[M,M,M]),...pool('Bergstation',[M,M,M])]},
  two('spitz','Spitzalmbahn','Talstation',true),
  two('steinkopf','Steinkopfbahn','Bergstation',true),
  two('hochkopf','Hochkopflift','Talstation'),
@@ -79,7 +79,7 @@ const leadership=[
  ['Jägerwaldbahn','Kaiserfelsbahn'],
  ['Wettersteinbahn','Muldenlift'],
  ['Kaiserbodenlift','Weltcup'],
- ['Dorfbahn St. Jakob','Dorfalmbahn','Übungshanglift'],
+ ['Jakobsstein','Dorfalmbahn','Übungshanglift'],
  ['Spitzalmbahn','Steinkopfbahn','Steinalmlift'],
  ['Hochkopflift','Schartenlift']
 ];
@@ -134,9 +134,9 @@ function restructure(model,settings,day){
   if(!out.employees.some(e=>e.team==='dorfbahn'))for(const slot of teamById('dorfbahn').slots)addPerson(out,{...slot,team:'dorfbahn',employment:'permanent',start:day});
   const leader=out.employees.find(e=>e.role==='leader'&&e.units?.includes('Dorfalmbahn'));
   const other=out.employees.find(e=>e.role==='leader'&&e.units?.includes('Spitzalmbahn'));
-  if(leader&&!leader.units.includes('Dorfbahn St. Jakob')){
+  if(leader&&!leader.units.includes('Jakobsstein')){
    if(other&&leader.units.includes('Steinalmlift')&&!other.units.includes('Steinalmlift')){leader.units=leader.units.filter(n=>n!=='Steinalmlift');other.units.push('Steinalmlift');}
-   leader.units.push('Dorfbahn St. Jakob');
+   leader.units.push('Jakobsstein');
   }
   out.structureVersion=STRUCTURE_VERSION;return out;
  }

@@ -1,0 +1,26 @@
+Update 3.4s – Jakobsstein
+
+Installation ab vollständig installiertem 3.4r:
+1. Admin-Tabs schließen, Cronjob kaiserstein-operations vorübergehend
+   deaktivieren und eine ggf. laufende Betriebsprüfung abwarten.
+   Den daily-update-Job unverändert lassen.
+2. Supabase SQL Editor: supabase/update-3.4s-jakobsstein.sql komplett ausführen.
+   Das Ergebnis muss genau eine Anlage "Jakobsstein" zeigen.
+   Falls ein Fehler auftritt, nicht weitere Änderungen vornehmen.
+3. Vollständigen Ordner supabase/functions/operations neu deployen.
+4. Website-Dateien ersetzen (eigene js/config.js behalten).
+5. Sobald das neue Frontend und die Edge Function aktiv sind,
+   kaiserstein-operations wieder aktivieren, Admin neu laden und neu bewerten.
+
+Die Anlage behält ihre UUID, Status, Öffnungszeiten, Personalzuordnungen
+und Betriebsdaten. Name und Kartenkennung werden in bestehenden Planungen,
+Profilen, Berichten, Live-Personalständen und Funkbuchtexten angepasst.
+Interne Mitarbeiter-Team-ID bleibt identisch. Keine Neueinstellungen.
+Alle technischen Daten, Windgrenzen und Verbindungsregeln bleiben gleich.
+Kartenkorrektur: Piste 8a liegt in der Zeichenreihenfolge unter Piste 8.
+Ältere SQL-Migrationen und historische Installationsanleitungen bleiben
+als Archiv enthalten; bei installiertem 3.4r nicht erneut ausführen.
+
+Prüfstand: 69 lokale Testdateien erfolgreich, darunter Anlagenplanung,
+Personal, Verbindungen und Kartenstruktur. SQL-Migration strukturell
+geprüft, nicht gegen die produktive Supabase-Datenbank ausgeführt.

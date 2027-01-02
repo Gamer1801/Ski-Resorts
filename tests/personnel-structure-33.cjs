@@ -41,7 +41,7 @@ assert.ok(!lunch.some(x=>x.relief?.id===jobs[0].person&&live.rows.find(r=>r.pers
 const start= L.build(m,{day,minute:445},items,null,settings),ki=start.lifts.find(x=>x.name==='Kaisersteinbahn I');
 assert.equal(ki.phase,'staffRide');assert.equal(ki.profile.staffCabins,4);assert.equal(ki.profile.garageLocation,'Mittelstation');
 assert.ok(ki.steps.find(s=>s.id==='loading').start>=ki.steps.find(s=>s.id==='staffRide').end);
-const dorf=start.lifts.find(x=>x.name==='Dorfbahn St. Jakob');assert.ok(dorf.steps.find(s=>s.id==='loading').end<=dorf.steps.find(s=>s.id==='staffRide').start);
+const dorf=start.lifts.find(x=>x.name==='Jakobsstein');assert.ok(dorf.steps.find(s=>s.id==='loading').end<=dorf.steps.find(s=>s.id==='staffRide').start);
 const sat='2026-12-26',nights=L.plannedEvening(m,sat,now,items,null,settings);
 assert.deepEqual(nights.map(n=>n.lift),['Kaisersteinbahn I','Jägerwaldbahn']);const crew=nights.flatMap(n=>n.crew);assert.equal(crew.length,6);assert.ok(crew.every(c=>c.id));assert.equal(new Set(crew.map(c=>c.id)).size,6);
 assert.ok(crew.filter(c=>c.drive).every(c=>P.canDrive(employees.find(e=>e.id===c.id),c.team,sat)));

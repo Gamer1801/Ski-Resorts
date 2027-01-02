@@ -2,9 +2,9 @@
 'use strict';
 // Internal model only; neither starting a lift nor confirming a real machine state.
 const P=()=>g.OperationsPersonnel,S=()=>g.OperationsStaffing,R=()=>g.OperationsRules;
-const rideNames=new Set(['Kaisersteinbahn I','Dorfalmbahn','Dorfbahn St. Jakob','Spitzalmbahn']);
-const coupledNames=new Set(['Kaisersteinbahn I','Kaisersteinbahn II','Jägerwaldbahn','Wettersteinbahn','Dorfalmbahn','Dorfbahn St. Jakob','Spitzalmbahn','Steinkopfbahn']);
-const gateways=new Set(['Kaisersteinbahn I','Dorfalmbahn','Dorfbahn St. Jakob']);
+const rideNames=new Set(['Kaisersteinbahn I','Dorfalmbahn','Jakobsstein','Spitzalmbahn']);
+const coupledNames=new Set(['Kaisersteinbahn I','Kaisersteinbahn II','Jägerwaldbahn','Wettersteinbahn','Dorfalmbahn','Jakobsstein','Spitzalmbahn','Steinkopfbahn']);
+const gateways=new Set(['Kaisersteinbahn I','Dorfalmbahn','Jakobsstein']);
 const valleyNames=new Set(['Weltcup','Übungshanglift']);
 const upperStJakob=new Set(['Schartenlift','Steinkopfbahn','Hochkopflift']);
 const phaseLabels={night:'Nachtruhe',off:'Heute außer Betrieb',weather:'Wetterbereitschaft',weatherGaraged:'Garagiert · Wetterbereitschaft',endWaiting:'Betriebsende · Abstellung ausstehend',weatherHome:'Heute wetterbedingt außer Betrieb',check:'Betriebslage prüfen',fault:'Technische Störung',preparation:'Betriebsvorbereitung',accessRide:'Mannschaft auf Personalfahrt',accessWait:'Mannschaft wartet auf Personalfahrt',waitTravel:'Mannschaft wartet auf Weiterfahrt',waiting:'Personalankunft später geplant',travel:'Anfahrt zur Station',loading:'Beschickung läuft',staffRide:'Personalfahrt läuft',ready:'Betriebsbereit / Kontrollen',operation:'In Betrieb',eveningReady:'Vorbereitung Abendbetrieb',evening:'Abendbetrieb',clearing:'Betriebsschluss / Auslauf',garage:'Garagierung läuft',shutdown:'Anlage wird abgestellt',garaged:'Anlage garagiert',finished:'Anlage abgestellt'};
@@ -25,14 +25,14 @@ function simulatedDelay(day,name,settings={}){
 
 const minimumMinutes=name=>name==='Spitzalmbahn'?25:coupledNames.has(name)?20:1;
 function routeGateway(u,preferred=false){
- if(preferred&&u.name==='Dorfalmbahn')return 'Dorfbahn St. Jakob';
+ if(preferred&&u.name==='Dorfalmbahn')return 'Jakobsstein';
  if(gateways.has(u.name)||valleyNames.has(u.name))return null;
- return u.area==='St. Jakob'?(preferred?'Dorfbahn St. Jakob':'Dorfalmbahn'):'Kaisersteinbahn I';
+ return u.area==='St. Jakob'?(preferred?'Jakobsstein':'Dorfalmbahn'):'Kaisersteinbahn I';
 }
 function defaultProfile(u){
  const rail=coupledNames.has(u.name),ride=rideNames.has(u.name),min=minimumMinutes(u.name);
  const spitz=u.name==='Spitzalmbahn';
- return {preparationMinutes:P().dragTeams.has(u.team)?15:45,garage:rail,staffRide:ride,loadAfterRide:u.name==='Kaisersteinbahn I',staffCabins:u.name==='Kaisersteinbahn I'?4:null,garageLocation:u.name==='Kaisersteinbahn I'?'Mittelstation':null,transport:spitz?'ski':'mixed',travelMinutes:spitz?1:15,firstRide:u.name==='Dorfbahn St. Jakob'?'07:35':gateways.has(u.name)?'07:25':spitz?'08:06':rail?'08:15':'07:15',rideMinutes:10,loadMinutes:rail?min:10,clearMinutes:10,garageMinutes:rail?min:20,shutdownMinutes:10};
+ return {preparationMinutes:P().dragTeams.has(u.team)?15:45,garage:rail,staffRide:ride,loadAfterRide:u.name==='Kaisersteinbahn I',staffCabins:u.name==='Kaisersteinbahn I'?4:null,garageLocation:u.name==='Kaisersteinbahn I'?'Mittelstation':null,transport:spitz?'ski':'mixed',travelMinutes:spitz?1:15,firstRide:u.name==='Jakobsstein'?'07:35':gateways.has(u.name)?'07:25':spitz?'08:06':rail?'08:15':'07:15',rideMinutes:10,loadMinutes:rail?min:10,clearMinutes:10,garageMinutes:rail?min:20,shutdownMinutes:10};
 }
 const fields=[['travelMinutes',1,60],['rideMinutes',1,60],['loadMinutes',1,60],['clearMinutes',0,60],['garageMinutes',1,90],['shutdownMinutes',1,60]];
 function basicProfile(model,u){
@@ -43,7 +43,7 @@ function basicProfile(model,u){
  if(u.name==='Spitzalmbahn'){x.transport='ski';x.travelMinutes=1;}
  if(x.garage){x.loadMinutes=Math.max(x.loadMinutes,minimumMinutes(u.name));x.garageMinutes=Math.max(x.garageMinutes,minimumMinutes(u.name));}
  if(minute(x.firstRide)===null||minute(x.firstRide)<420||minute(x.firstRide)>720)x.firstRide=d.firstRide;
- if(x.garage&&!x.loadAfterRide)x.firstRide=time(Math.max(minute(x.firstRide),420+x.loadMinutes+(u.name==='Dorfbahn St. Jakob'?x.travelMinutes:0)));
+ if(x.garage&&!x.loadAfterRide)x.firstRide=time(Math.max(minute(x.firstRide),420+x.loadMinutes+(u.name==='Jakobsstein'?x.travelMinutes:0)));
  return x;
 }
 function accessPlan(model,u,p=basicProfile(model,u),hours=null,delay=0,preferred=false){
@@ -146,15 +146,15 @@ function pendingReadiness(name,w,s){
  if(['Weltcup','Kaiserfelsbahn'].includes(n))return null;
  const day=R().evaluationDay(w),now=(w.hour??10)*60+(w.minute??0),h=R().effectiveHours(w._readinessItem||{name:n,type:'lift'},w,s);
  let c=readinessCache.get(s.personnel);if(!c){c=new Map();readinessCache.set(s.personnel,c);}
- const preferred=preferDorfbahn(w._readinessItems||[],{'Dorfbahn St. Jakob':S().planMode(s.personnel,day,'Dorfbahn St. Jakob',s)},null);
+ const preferred=preferDorfbahn(w._readinessItems||[],{'Jakobsstein':S().planMode(s.personnel,day,'Jakobsstein',s)},null);
  const key=[n,day,h.start,h.end,s.staffDelaySimulation===false,preferred].join('|');
  if(!c.has(key)){const u=S().planningUnits().find(x=>x.name===n);if(!u)return null;const r=readiness(s.personnel,u,h,day,s,null,preferred);c.set(key,{readyAt:r.plan.readyAt,delay:r.delay});}
  const r=c.get(key);
  return r.readyAt>h.start&&now<r.readyAt&&now<h.end?r:null;
 }
 function preferDorfbahn(items,chosen={},report=null,now=null,settings={}){
- const item=items.find(x=>x.type==='lift'&&x.name==='Dorfbahn St. Jakob');
- if(!item||['closed','weather'].includes(chosen['Dorfbahn St. Jakob'])||item.technical_fault)return false;
+ const item=items.find(x=>x.type==='lift'&&x.name==='Jakobsstein');
+ if(!item||['closed','weather'].includes(chosen['Jakobsstein'])||item.technical_fault)return false;
  return item.status==='open'&&(!now||!['weather','home','released','closing'].includes(S().unitState(item,now,report,settings,{planned:chosen[item.name]||'full'}).kind));
 }
 function personnelDestination(team,station,units){
@@ -170,7 +170,7 @@ function personnelJourneys(model,live,units,profiles,accessPlans,hours,delays=ne
   if(access&&!(name==='Dorfalmbahn'&&station==='Talstation')){
    segments.push(...access.legs.map(leg=>({...leg})));
    if(name==='Spitzalmbahn'&&station==='Bergstation')ride(name,minute(p.firstRide),minute(p.firstRide)+p.rideMinutes);
-  }else if(name==='Dorfbahn St. Jakob'&&station==='Bergstation'&&drive){
+  }else if(name==='Jakobsstein'&&station==='Bergstation'&&drive){
    const arrival=minute(p.firstRide)-p.loadMinutes;segments.push({kind:'travel',lift:name,start:arrival-p.travelMinutes,end:arrival,transport:'skidoo'});
   }else if(gateways.has(name)&&station!=='Talstation'){
    ride(name,minute(p.firstRide),minute(p.firstRide)+p.rideMinutes);
@@ -508,7 +508,7 @@ function build(model,now,items=[],report=null,settings={},previous=null){
  const hours=new Map(units.map(u=>[u.name,R().effectiveHours(u.item||{name:u.name,type:'lift'},context,settings)]));
  const delays=new Map(units.map(u=>[u.name,simulatedDelay(day,u.name,settings)]));
  const previousGateway=prior?.day===day&&current>=510?prior?.lifts?.find(l=>l.name==='Dorfalmbahn')?.access?.via:null;
- const preferred=current>=510&&prior?.day===day&&prior?.minute>=455?Boolean(previousGateway==='Dorfbahn St. Jakob'):preferDorfbahn(items,chosen,report,now,settings);
+ const preferred=current>=510&&prior?.day===day&&prior?.minute>=455?Boolean(previousGateway==='Jakobsstein'):preferDorfbahn(items,chosen,report,now,settings);
  const profiles=new Map(units.map(u=>[u.name,profile(model,u,preferred)])),accessPlans=new Map(units.map(u=>[u.name,accessPlan(model,u,profiles.get(u.name),hours.get(u.name),delays.get(u.name),preferred)]));
  const journeys=personnelJourneys(model,live,units,profiles,accessPlans,hours,delays);
  const seasons=Array.isArray(settings.seasons)?settings.seasons:[],validSeasons=seasons.filter(s=>P().dayOK(s.start)&&P().dayOK(s.end)&&s.start<=s.end),notWinter=validSeasons.length>0&&!validSeasons.some(s=>s.type==='winter'&&s.start<=day&&day<=s.end);

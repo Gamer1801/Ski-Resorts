@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs');
 for(const f of ['operations-rules','operations-personnel','operations-attendance','operations-staffing'])require('../js/'+f);
 const R=OperationsRules,S=OperationsStaffing,A=OperationsAttendance;
-const lift='Dorfbahn St. Jakob',piste={id:'8a',type:'piste',name:'8a - Steineralm',map_key:'kaiserstein:piste:8a',status:'closed'};
+const lift='Jakobsstein',piste={id:'8a',type:'piste',name:'8a - Steineralm',map_key:'kaiserstein:piste:8a',status:'closed'};
 assert.equal(R.pisteKey(piste),'8a');assert.equal(R.pisteKey({...piste,map_key:null}),'8a');assert.equal(S.pisteArea(piste),'St. Jakob');
 assert.deepEqual(A.patrolMap[piste.name],[665,285.9]);
 assert.equal(R.snow['8a'],50);

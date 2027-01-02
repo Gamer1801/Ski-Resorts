@@ -1,3 +1,5 @@
+> **Aktueller Stand 3.4s:** Jakobsstein (bisher Dorfbahn St. Jakob) – Umbenennung ohne neue Anlage oder neues Personal, Kartenkorrektur 8a enthalten. [START-HIER-3.4s.txt](START-HIER-3.4s.txt).
+
 > **Aktueller Stand 3.4r:** Piste 8a Steineralm, Anschluss Piste 11, Kartenbezeichnung Dorfbahn. [START-HIER-3.4r.txt](START-HIER-3.4r.txt).
 
 > **Aktueller Stand 3.4q:** Dorfbahn St. Jakob, Pistenplan 11b / Seppl’s Gaudi, sechs neue Festangestellte, Personalfahrt mit Vorrang, Betriebs- und Verbindungsplanung. [START-HIER-3.4q.txt](START-HIER-3.4q.txt).

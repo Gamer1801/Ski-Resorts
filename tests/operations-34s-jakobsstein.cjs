@@ -1,0 +1,15 @@
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const map=fs.readFileSync('map.html','utf8'),admin=fs.readFileSync('admin.html','utf8');
+assert.equal((map.match(/data-name="Jakobsstein"/g)||[]).length,1);
+assert.match(map,/"Jakobsstein":\[1760,2100,2835\]/);
+assert.match(map,/"Jakobsstein":"Einseilumlaufbahn"/);
+assert.ok(map.indexOf('data-number="8a"')<map.indexOf('data-number="8"'));
+assert.match(admin,/value="kaiserstein:lift:jakobsstein">Jakobsstein<\/option>/);
+for(const p of ['map.html','admin.html','js/content.js','js/operations-rules.js','js/operations-weather.js','js/operations-personnel.js','js/operations-lifecycle.js','js/operations-attendance.js']) assert.doesNotMatch(fs.readFileSync(p,'utf8'),/Dorfbahn St\. Jakob|kaiserstein:lift:dorfbahnstjakob/);
+const sql=fs.readFileSync('supabase/update-3.4s-jakobsstein.sql','utf8');
+assert.match(sql,/UPDATE public\.resort_items SET name='Jakobsstein',map_key='kaiserstein:lift:jakobsstein'/);
+assert.doesNotMatch(sql,/INSERT INTO public\.resort_items|DELETE FROM public\.resort_items/);
+assert.match(sql,/UPDATE public\.operations_state SET settings=pg_temp\.ks_rename\(settings\)/);
+assert.match(sql,/UPDATE public\.operations_staff_live SET snapshot=pg_temp\.ks_rename\(snapshot\)/);
+assert.match(sql,/UPDATE public\.operations_reports SET report=pg_temp\.ks_rename\(report\)/);
+console.log('Jakobsstein: map, 8a layer order, public names, map key and non-destructive SQL migration structure passed.');
