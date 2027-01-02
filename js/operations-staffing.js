@@ -366,7 +366,7 @@ function pisteArea(x){
  // Steineralm/Almspitz transition: Piste 11a belongs to the access from Kaiserstein;
  // 11b/c are the village approaches. Explicit map area takes precedence.
  if(/^(stjakob|st-jakob):/.test(k))return 'St. Jakob';
- if(['11b','11c','12','13','13a','14','15','16','16a','17','18','19','20'].includes(n))return 'St. Jakob';
+ if(['8a','11b','11c','12','13','13a','14','15','16','16a','17','18','19','20'].includes(n))return 'St. Jakob';
  if(n||k.startsWith('kaiserstein:'))return 'Kaiserstein';return null;
 }
 function closureChecks(items,now,report){

@@ -1,0 +1,27 @@
+Update 3.4r – Piste 8a Steineralm
+
+Installation ab vollständig installiertem 3.4q:
+1. Supabase SQL Editor: supabase/update-3.4r-piste-8a.sql ausführen.
+   Die Piste wird geschlossen angelegt; bestehende Status bleiben erhalten.
+2. Website-Dateien ersetzen (eigene js/config.js behalten).
+3. Edge Function operations mit dem vollständigen Ordner
+   supabase/functions/operations neu deployen.
+4. Admin neu laden, neu bewerten, Pistenplan und Status prüfen.
+   Keine Änderungen am Cronjob oder Personalstamm.
+
+Änderungen:
+- Dorfbahn St. Jakob: im Kartenfenster nur „Einseilumlaufbahn“.
+- Rote Piste 11 reicht bis zur Bergstation der Dorfbahn.
+- 8a - Steineralm: schwarze Piste, von der Bergstation der Dorfbahn
+  zur Piste 8, nach Screenshot gezeichnet. Eigener Status, Kartenpunkt,
+  Filter, Schneegrenze, Empfehlungen, Tagesplanung und Pistendienst.
+- Vorläufige Mindestschneehöhe 50 cm (änderbar), Zuordnung Pistendienst St. Jakob.
+- 8a benötigt die Dorfbahn und Piste 8. Nur wenn 8a offen ist, kann die
+  Dorfbahn allein die Piste 8 erschließen; bisherige Zugänge bleiben erhalten.
+- Verbindung St. Jakob → Kaiserstein über Dorfbahn benötigt 8a und 8,
+  die bestehende alternative Route bleibt möglich.
+- Linienfarbe entspricht der Schwierigkeit (11 rot, 8a schwarz);
+  Markierungsfarben zeigen den jeweiligen Live-Status.
+
+Prüfstand: 68 lokale Testdateien erfolgreich, inklusive 8a-Abhängigkeiten.
+Kartenanschlüsse geometrisch und Inline-Skripte strukturell geprüft; keine Live-Supabase- oder Browser-Sichtprüfung.

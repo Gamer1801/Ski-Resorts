@@ -1,0 +1,25 @@
+const assert=require('node:assert/strict'),fs=require('node:fs');
+for(const f of ['operations-rules','operations-personnel','operations-attendance','operations-staffing'])require('../js/'+f);
+const R=OperationsRules,S=OperationsStaffing,A=OperationsAttendance;
+const lift='Dorfbahn St. Jakob',piste={id:'8a',type:'piste',name:'8a - Steineralm',map_key:'kaiserstein:piste:8a',status:'closed'};
+assert.equal(R.pisteKey(piste),'8a');assert.equal(R.pisteKey({...piste,map_key:null}),'8a');assert.equal(S.pisteArea(piste),'St. Jakob');
+assert.deepEqual(A.patrolMap[piste.name],[665,285.9]);
+assert.equal(R.snow['8a'],50);
+const items=[...Object.keys(R.lifts).map(name=>({id:name,name,type:'lift',status:'closed'})),...Object.keys(R.snow).map(n=>n==='8a'?piste:{id:n,name:'Piste '+n,type:'piste',status:'closed'})];
+const weather={day:'2027-01-02',hour:10,gust:14,direction:0,code:0,visibility:30000,snow:200,valleySnow:150,nextGust:14};
+const settings={main:true,demand:'veryhigh',weekend:true};
+function state(locks={},snow={}){const data=R.evaluate(items,weather,{...settings,locks,snow});return Object.fromEntries(items.map(x=>[x.id,data.find(r=>r.id===x.id)?.to||x.status]));}
+assert.equal(state()['8a'],'open');
+assert.equal(state({[lift]:true})['8a'],'closed');
+assert.equal(state({'8':true})['8a'],'closed');
+assert.equal(state({}, {'8a':10})['8a'],'closed');
+assert.equal(state({Wettersteinbahn:true,Spitzalmbahn:true,Steinalmlift:true})['8'],'open');
+assert.equal(state({Wettersteinbahn:true,Spitzalmbahn:true,Steinalmlift:true,'8a':true})['8'],'closed');
+const active=new Set([lift,'Kaisersteinbahn I','Jägerwaldbahn','1','2','8','8a','11','11b']);
+assert.equal(R.connectionStates(n=>active.has(n))[1],'open');active.delete('8a');assert.equal(R.connectionStates(n=>active.has(n))[1],'closed');
+active.add('Dorfalmbahn');active.add('Steinalmlift');assert.equal(R.connectionStates(n=>active.has(n))[1],'open');
+const map=fs.readFileSync('map.html','utf8');
+assert.equal((map.match(/data-number="8a"/g)||[]).length,1);assert.match(map,/data-name="Piste 8a" data-number="8a" style="--line:#000000"/);assert.match(map,/"8a": "Steineralm"/);assert.doesNotMatch(map,/10er-Einseilumlaufbahn/);
+for(const m of map.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g))if(m[1].trim())new Function(m[1]);
+for(const name of ['operations-rules','operations-staffing','operations-attendance'])assert.equal(fs.readFileSync('js/'+name+'.js','utf8'),fs.readFileSync('supabase/functions/operations/'+name+'.js','utf8'));
+console.log('8a: black map, correct key, patrol, snow rule, lift and downstream dependencies, alternate route, server parity and map script syntax passed.');
