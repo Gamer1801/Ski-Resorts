@@ -1,3 +1,5 @@
+> **Aktueller Stand 3.4q:** Dorfbahn St. Jakob, Pistenplan 11b / Seppl’s Gaudi, sechs neue Festangestellte, Personalfahrt mit Vorrang, Betriebs- und Verbindungsplanung. [START-HIER-3.4q.txt](START-HIER-3.4q.txt).
+
 > **Aktueller Stand 3.4p:** Tagesplanung: reguläre Liftöffnungszeiten ohne fälschliche Pistensperrung; mehrere Prognosefenster auch für Pisten. [START-HIER-3.4p.txt](START-HIER-3.4p.txt).
 
 > **Aktueller Stand 3.4l:** Durchgängiges Viertelstunden-Windmodell, manuelle Anlagenaufträge, kompakteres Funkbuch, korrigierter Begrüßungstext und getrennte Verbindungsdiagnose. Edge Function operations neu deployen; keine neue SQL-Migration. [START-HIER-3.4l.txt](START-HIER-3.4l.txt).

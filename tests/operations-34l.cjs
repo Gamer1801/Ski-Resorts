@@ -3,7 +3,7 @@ for(const f of ['operations-weather','operations-personnel','operations-attendan
 const P=OperationsPersonnel,A=OperationsAttendance,L=OperationsLifecycle,R=OperationsRules,W=OperationsWeather;
 const day='2026-12-28',name='Wettersteinbahn';
 let model=A.upgrade(P.initialize({type:'winter',start:'2026-12-01',end:'2027-04-30'},day),day,'34l');model.attendance.since='2027-01-01';
-const items=[...Object.keys(R.lifts).map(n=>({id:n,name:n,type:'lift',status:'open',operating_hours:'09:00 – 16:30'})),...Object.keys(R.snow).map(k=>({id:k,name:'Piste '+k,type:'piste',status:'open'}))];
+const items=[...Object.keys(R.lifts).filter(n=>n!=='Dorfbahn St. Jakob').map(n=>({id:n,name:n,type:'lift',status:'open',operating_hours:'09:00 – 16:30'})),...Object.keys(R.snow).map(k=>({id:k,name:'Piste '+k,type:'piste',status:'open'}))];
 const settings={main:true,demand:'high',weekend:true,staffDelaySimulation:false,rescueSimulation:false};
 const wx=(m,gust=10)=>({day,hour:Math.floor(m/60),minute:m%60,gust,code:0,visibility:20000,direction:0,snow:200,valleySnow:100,series:[],stepMinutes:15});
 const list=(status)=>items.map(x=>x.id===name?{...x,status}:x);

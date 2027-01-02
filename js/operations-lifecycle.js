@@ -2,9 +2,9 @@
 'use strict';
 // Internal model only; neither starting a lift nor confirming a real machine state.
 const P=()=>g.OperationsPersonnel,S=()=>g.OperationsStaffing,R=()=>g.OperationsRules;
-const rideNames=new Set(['Kaisersteinbahn I','Dorfalmbahn','Spitzalmbahn']);
-const coupledNames=new Set(['Kaisersteinbahn I','Kaisersteinbahn II','Jägerwaldbahn','Wettersteinbahn','Dorfalmbahn','Spitzalmbahn','Steinkopfbahn']);
-const gateways=new Set(['Kaisersteinbahn I','Dorfalmbahn']);
+const rideNames=new Set(['Kaisersteinbahn I','Dorfalmbahn','Dorfbahn St. Jakob','Spitzalmbahn']);
+const coupledNames=new Set(['Kaisersteinbahn I','Kaisersteinbahn II','Jägerwaldbahn','Wettersteinbahn','Dorfalmbahn','Dorfbahn St. Jakob','Spitzalmbahn','Steinkopfbahn']);
+const gateways=new Set(['Kaisersteinbahn I','Dorfalmbahn','Dorfbahn St. Jakob']);
 const valleyNames=new Set(['Weltcup','Übungshanglift']);
 const upperStJakob=new Set(['Schartenlift','Steinkopfbahn','Hochkopflift']);
 const phaseLabels={night:'Nachtruhe',off:'Heute außer Betrieb',weather:'Wetterbereitschaft',weatherGaraged:'Garagiert · Wetterbereitschaft',endWaiting:'Betriebsende · Abstellung ausstehend',weatherHome:'Heute wetterbedingt außer Betrieb',check:'Betriebslage prüfen',fault:'Technische Störung',preparation:'Betriebsvorbereitung',accessRide:'Mannschaft auf Personalfahrt',accessWait:'Mannschaft wartet auf Personalfahrt',waitTravel:'Mannschaft wartet auf Weiterfahrt',waiting:'Personalankunft später geplant',travel:'Anfahrt zur Station',loading:'Beschickung läuft',staffRide:'Personalfahrt läuft',ready:'Betriebsbereit / Kontrollen',operation:'In Betrieb',eveningReady:'Vorbereitung Abendbetrieb',evening:'Abendbetrieb',clearing:'Betriebsschluss / Auslauf',garage:'Garagierung läuft',shutdown:'Anlage wird abgestellt',garaged:'Anlage garagiert',finished:'Anlage abgestellt'};
@@ -24,14 +24,15 @@ function simulatedDelay(day,name,settings={}){
 }
 
 const minimumMinutes=name=>name==='Spitzalmbahn'?25:coupledNames.has(name)?20:1;
-function routeGateway(u){
+function routeGateway(u,preferred=false){
+ if(preferred&&u.name==='Dorfalmbahn')return 'Dorfbahn St. Jakob';
  if(gateways.has(u.name)||valleyNames.has(u.name))return null;
- return u.area==='St. Jakob'?'Dorfalmbahn':'Kaisersteinbahn I';
+ return u.area==='St. Jakob'?(preferred?'Dorfbahn St. Jakob':'Dorfalmbahn'):'Kaisersteinbahn I';
 }
 function defaultProfile(u){
  const rail=coupledNames.has(u.name),ride=rideNames.has(u.name),min=minimumMinutes(u.name);
  const spitz=u.name==='Spitzalmbahn';
- return {preparationMinutes:P().dragTeams.has(u.team)?15:45,garage:rail,staffRide:ride,loadAfterRide:u.name==='Kaisersteinbahn I',staffCabins:u.name==='Kaisersteinbahn I'?4:null,garageLocation:u.name==='Kaisersteinbahn I'?'Mittelstation':null,transport:spitz?'ski':'mixed',travelMinutes:spitz?1:15,firstRide:gateways.has(u.name)?'07:25':spitz?'08:06':rail?'08:15':'07:15',rideMinutes:10,loadMinutes:rail?min:10,clearMinutes:10,garageMinutes:rail?min:20,shutdownMinutes:10};
+ return {preparationMinutes:P().dragTeams.has(u.team)?15:45,garage:rail,staffRide:ride,loadAfterRide:u.name==='Kaisersteinbahn I',staffCabins:u.name==='Kaisersteinbahn I'?4:null,garageLocation:u.name==='Kaisersteinbahn I'?'Mittelstation':null,transport:spitz?'ski':'mixed',travelMinutes:spitz?1:15,firstRide:u.name==='Dorfbahn St. Jakob'?'07:35':gateways.has(u.name)?'07:25':spitz?'08:06':rail?'08:15':'07:15',rideMinutes:10,loadMinutes:rail?min:10,clearMinutes:10,garageMinutes:rail?min:20,shutdownMinutes:10};
 }
 const fields=[['travelMinutes',1,60],['rideMinutes',1,60],['loadMinutes',1,60],['clearMinutes',0,60],['garageMinutes',1,90],['shutdownMinutes',1,60]];
 function basicProfile(model,u){
@@ -42,11 +43,11 @@ function basicProfile(model,u){
  if(u.name==='Spitzalmbahn'){x.transport='ski';x.travelMinutes=1;}
  if(x.garage){x.loadMinutes=Math.max(x.loadMinutes,minimumMinutes(u.name));x.garageMinutes=Math.max(x.garageMinutes,minimumMinutes(u.name));}
  if(minute(x.firstRide)===null||minute(x.firstRide)<420||minute(x.firstRide)>720)x.firstRide=d.firstRide;
- if(x.garage&&!x.loadAfterRide)x.firstRide=time(Math.max(minute(x.firstRide),420+x.loadMinutes));
+ if(x.garage&&!x.loadAfterRide)x.firstRide=time(Math.max(minute(x.firstRide),420+x.loadMinutes+(u.name==='Dorfbahn St. Jakob'?x.travelMinutes:0)));
  return x;
 }
-function accessPlan(model,u,p=basicProfile(model,u),hours=null,delay=0){
- const via=routeGateway(u);if(!via)return null;
+function accessPlan(model,u,p=basicProfile(model,u),hours=null,delay=0,preferred=false){
+ const via=routeGateway(u,preferred);if(!via)return null;
  const gateway=S().planningUnits().find(x=>x.name===via),gp=basicProfile(model,gateway);
  const start=minute(gp.firstRide),end=start+gp.rideMinutes;
  const first={kind:'staffRide',lift:via,start,end};
@@ -56,7 +57,7 @@ function accessPlan(model,u,p=basicProfile(model,u),hours=null,delay=0){
   // Everyone assigned to the upper area uses both feeder rides. The one-minute
   // ski transfer is already the enforced Spitzalmbahn profile; the final
   // approach uses the destination's configurable travel time and transport.
-  const spitz=S().planningUnits().find(x=>x.name==='Spitzalmbahn'),sp=profile(model,spitz);
+  const spitz=S().planningUnits().find(x=>x.name==='Spitzalmbahn'),sp=profile(model,spitz,preferred);
   const transferEnd=end+sp.travelMinutes,secondStart=minute(sp.firstRide),secondEnd=secondStart+sp.rideMinutes,arrival=finalArrival(secondEnd);
   return {via:via+' → Spitzalmbahn',start,end:secondEnd,arrival,transport:p.transport,legs:[first,
    {kind:'travel',lift:'Spitzalmbahn',start:end,end:transferEnd,transport:'ski'},
@@ -66,8 +67,9 @@ function accessPlan(model,u,p=basicProfile(model,u),hours=null,delay=0){
  const arrival=finalArrival(end);
  return {via,start,end,arrival,transport:p.transport,legs:[first,{kind:'travel',lift:u.name,start:arrival-p.travelMinutes,end:arrival,transport:p.transport}]};
 }
-function profile(model,u){
- const p=basicProfile(model,u),access=accessPlan(model,u,p);
+function profile(model,u,preferred=false){
+ const p=basicProfile(model,u),access=accessPlan(model,u,p,null,0,preferred);
+ if(preferred&&u.name==='Dorfalmbahn')p.staffRide=false;
  // A feeder arrives first, then the team reaches the next lift and prepares it.
  if(access&&p.garage)p.firstRide=time(Math.max(u.name==='Spitzalmbahn'&&!model?.lifecycleProfiles?.[u.name]?.firstRide?0:minute(p.firstRide),access.arrival+5+p.loadMinutes));
  return p;
@@ -133,8 +135,8 @@ function schedule(p,h,evening,access=null,delay=0){
 }
 // Resolve the route from the ACTUAL assigned station, not the employee's original team.
 // Only assigned mountain personnel travel. Valley feeder staff have to remain at their work station.
-function readiness(model,u,h,day,settings={},evening=null){
- const p=profile(model,u),delay=simulatedDelay(day,u.name,settings),access=accessPlan(model,u,p,h,delay);
+function readiness(model,u,h,day,settings={},evening=null,preferred=false){
+ const p=profile(model,u,preferred),delay=simulatedDelay(day,u.name,settings),access=accessPlan(model,u,p,h,delay,preferred);
  return {profile:p,delay,access,plan:schedule(p,h,evening,access,delay)};
 }
 const readinessCache=new WeakMap();
@@ -144,10 +146,16 @@ function pendingReadiness(name,w,s){
  if(['Weltcup','Kaiserfelsbahn'].includes(n))return null;
  const day=R().evaluationDay(w),now=(w.hour??10)*60+(w.minute??0),h=R().effectiveHours(w._readinessItem||{name:n,type:'lift'},w,s);
  let c=readinessCache.get(s.personnel);if(!c){c=new Map();readinessCache.set(s.personnel,c);}
- const key=[n,day,h.start,h.end,s.staffDelaySimulation===false].join('|');
- if(!c.has(key)){const u=S().planningUnits().find(x=>x.name===n);if(!u)return null;const r=readiness(s.personnel,u,h,day,s);c.set(key,{readyAt:r.plan.readyAt,delay:r.delay});}
+ const preferred=preferDorfbahn(w._readinessItems||[],{'Dorfbahn St. Jakob':S().planMode(s.personnel,day,'Dorfbahn St. Jakob',s)},null);
+ const key=[n,day,h.start,h.end,s.staffDelaySimulation===false,preferred].join('|');
+ if(!c.has(key)){const u=S().planningUnits().find(x=>x.name===n);if(!u)return null;const r=readiness(s.personnel,u,h,day,s,null,preferred);c.set(key,{readyAt:r.plan.readyAt,delay:r.delay});}
  const r=c.get(key);
  return r.readyAt>h.start&&now<r.readyAt&&now<h.end?r:null;
+}
+function preferDorfbahn(items,chosen={},report=null,now=null,settings={}){
+ const item=items.find(x=>x.type==='lift'&&x.name==='Dorfbahn St. Jakob');
+ if(!item||['closed','weather'].includes(chosen['Dorfbahn St. Jakob'])||item.technical_fault)return false;
+ return item.status==='open'&&(!now||!['weather','home','released','closing'].includes(S().unitState(item,now,report,settings,{planned:chosen[item.name]||'full'}).kind));
 }
 function personnelDestination(team,station,units){
  if(team==='uebung'&&station?.includes('Förderband'))return null;
@@ -155,13 +163,15 @@ function personnelDestination(team,station,units){
  return units.find(x=>x.team===team)?.name||null;
 }
 function personnelJourneys(model,live,units,profiles,accessPlans,hours,delays=new Map()){
- const journeys=new Map(),add=(person,team,station,training=false)=>{
+ const journeys=new Map(),add=(person,team,station,training=false,drive=false)=>{
   const name=personnelDestination(team,station,units),u=units.find(x=>x.name===name);if(!u)return;
   const p=profiles.get(name),access=accessPlans.get(name),segments=[];
   const ride=(lift,start,end)=>segments.push({kind:'staffRide',lift,start,end});
-  if(access){
+  if(access&&!(name==='Dorfalmbahn'&&station==='Talstation')){
    segments.push(...access.legs.map(leg=>({...leg})));
    if(name==='Spitzalmbahn'&&station==='Bergstation')ride(name,minute(p.firstRide),minute(p.firstRide)+p.rideMinutes);
+  }else if(name==='Dorfbahn St. Jakob'&&station==='Bergstation'&&drive){
+   const arrival=minute(p.firstRide)-p.loadMinutes;segments.push({kind:'travel',lift:name,start:arrival-p.travelMinutes,end:arrival,transport:'skidoo'});
   }else if(gateways.has(name)&&station!=='Talstation'){
    ride(name,minute(p.firstRide),minute(p.firstRide)+p.rideMinutes);
   }else if(valleyNames.has(name)&&station==='Bergstation'){
@@ -170,7 +180,7 @@ function personnelJourneys(model,live,units,profiles,accessPlans,hours,delays=ne
   }
   if(segments.length)journeys.set(person.id,{id:person.id,name:person.name,station,team,destination:name,training,segments});
  };
- for(const slot of live.plan.slots)if(slot.person&&!slot.recalled)add(slot.person,slot.team,slot.station);
+ for(const slot of live.plan.slots)if(slot.person&&!slot.recalled)add(slot.person,slot.team,slot.station,false,slot.drive);
  // Apprentices have no independent station slot. In the model they accompany a supervised mountain team.
  for(const r of live.rows)if(r.person.role==='apprentice'&&r.person.status==='duty'&&!journeys.has(r.person.id)&&r.training?.kind==='station'&&!['home','weather','check'].includes(r.kind)){
   add(r.person,r.team,r.station,true);
@@ -497,7 +507,9 @@ function build(model,now,items=[],report=null,settings={},previous=null){
  const chosen=S().plannedUnits(model,day,settings),units=S().planningUnits(items).filter(u=>u.name!=='Förderband St. Jakob');
  const hours=new Map(units.map(u=>[u.name,R().effectiveHours(u.item||{name:u.name,type:'lift'},context,settings)]));
  const delays=new Map(units.map(u=>[u.name,simulatedDelay(day,u.name,settings)]));
- const profiles=new Map(units.map(u=>[u.name,profile(model,u)])),accessPlans=new Map(units.map(u=>[u.name,accessPlan(model,u,profiles.get(u.name),hours.get(u.name),delays.get(u.name))]));
+ const previousGateway=prior?.day===day&&current>=510?prior?.lifts?.find(l=>l.name==='Dorfalmbahn')?.access?.via:null;
+ const preferred=current>=510&&prior?.day===day&&prior?.minute>=455?Boolean(previousGateway==='Dorfbahn St. Jakob'):preferDorfbahn(items,chosen,report,now,settings);
+ const profiles=new Map(units.map(u=>[u.name,profile(model,u,preferred)])),accessPlans=new Map(units.map(u=>[u.name,accessPlan(model,u,profiles.get(u.name),hours.get(u.name),delays.get(u.name),preferred)]));
  const journeys=personnelJourneys(model,live,units,profiles,accessPlans,hours,delays);
  const seasons=Array.isArray(settings.seasons)?settings.seasons:[],validSeasons=seasons.filter(s=>P().dayOK(s.start)&&P().dayOK(s.end)&&s.start<=s.end),notWinter=validSeasons.length>0&&!validSeasons.some(s=>s.type==='winter'&&s.start<=day&&day<=s.end);
  const lifts=units.map(u=>{
@@ -792,5 +804,5 @@ function build(model,now,items=[],report=null,settings={},previous=null){
  for(const l of lifts){const last=l.events.at(-1);if(last?.phase!==l.phase||last?.label!==l.label){const event={phase:l.phase,minute:current,label:l.label};if(last?.minute===current)l.events[l.events.length-1]=event;else l.events.push(event);}}
  return {version:8,day,minute:current,snowClearing,incidents,patrolLocations:patrol.locations,lifts,rows,stationGroups,manualDutyEnd:manualEnd,regularCrew:manualEnd?[]:regularCrew,eveningStaff:eveningCrew,lunchPlan:live.pauses||[],pisteStatuses:Object.fromEntries(items.filter(x=>x.type==='piste').map(x=>[x.id,x.status])),patrolTasks:patrol.tasks,patrolWork:[...(live.patrolWork||[]).map(j=>{const auto=incidents.find(k=>k.id===j.id);return auto?{...j,end:auto.end}:j;}),...patrol.active].map(j=>manualEnd?{...j,person:null,name:'Unbesetzt – Dienstende'}:j),closureChecks:live.closures||[],logEvents};
 }
-g.OperationsLifecycle={phaseLabels,defaultProfile,minimumMinutes,routeGateway,accessPlan,profile,setProfile,schedule,plannedEvening,stationOverview,dutyEnd,setDutyEnd,liftOrder,setLiftOrder,orderLabels,readiness,pendingReadiness,simulatedDelay,simulatedIncidents,staffingBlock,neededStations,build,time};
+g.OperationsLifecycle={phaseLabels,defaultProfile,minimumMinutes,routeGateway,preferDorfbahn,accessPlan,profile,setProfile,schedule,plannedEvening,stationOverview,dutyEnd,setDutyEnd,liftOrder,setLiftOrder,orderLabels,readiness,pendingReadiness,simulatedDelay,simulatedIncidents,staffingBlock,neededStations,build,time};
 })(typeof window==='undefined'?globalThis:window);

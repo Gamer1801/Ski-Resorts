@@ -2,13 +2,13 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 require('../js/operations-personnel');require('../js/operations-attendance');require('../js/operations-rules');require('../js/operations-staffing');require('../js/operations-lifecycle');
 const P=OperationsPersonnel,A=OperationsAttendance,S=OperationsStaffing,L=OperationsLifecycle,day='2026-12-23',season={type:'winter',start:'2026-12-01',end:'2027-04-30'},m=A.upgrade(P.initialize(season,day),day,'staffing-fixed-test');
 m.attendance.since='2026-12-24';
-const items=P.teams.flatMap(t=>t.units.map(name=>({id:name,type:'lift',name,status:'open',icon_key:name.startsWith('Kaisersteinbahn')?'gondola':name.endsWith('lift')?'drag':'chair4',operating_hours:'08:30 – 16:30'})));items.push({id:'belt',type:'offer',name:'Übungshang St. Jakob',status:'open',operating_hours:'09:00 – 16:00'});
+const items=P.teams.flatMap(t=>t.units.map(name=>({id:name,type:'lift',name,status:name==='Dorfbahn St. Jakob'?'closed':'open',icon_key:name.startsWith('Kaisersteinbahn')?'gondola':name.endsWith('lift')?'drag':'chair4',operating_hours:'08:30 – 16:30'})));items.push({id:'belt',type:'offer',name:'Übungshang St. Jakob',status:'open',operating_hours:'09:00 – 16:00'});
 const get=(x,n='Kaisersteinbahn I')=>x.lifts.find(l=>l.name===n);
 let prev=null;const at=(minute,list=items,report=null,settings={},model=m)=>{const x=L.build(model,{day,minute},list,report,settings,prev);prev=x;return x;};
 assert.equal(get(at(410)).phase,'night');
 assert.equal(get(at(420)).phase,'preparation');
 assert.equal(get(at(430)).phase,'preparation');
-let ride=at(445);assert.equal(get(ride).phase,'staffRide');assert.equal(get(ride).firstRide,445);assert.ok(get(ride).riders.length>=2);assert.ok(ride.rows.some(r=>r.kind==='staffRide'));assert.equal(get(ride,'Kaisersteinbahn II').firstRide,null);assert.deepEqual(ride.lifts.filter(l=>l.firstRide!==null).map(l=>l.name),['Kaisersteinbahn I','Dorfalmbahn','Spitzalmbahn']);
+let ride=at(445);assert.equal(get(ride).phase,'staffRide');assert.equal(get(ride).firstRide,445);assert.ok(get(ride).riders.length>=2);assert.ok(ride.rows.some(r=>r.kind==='staffRide'));assert.equal(get(ride,'Kaisersteinbahn II').firstRide,null);assert.deepEqual(ride.lifts.filter(l=>l.firstRide!==null).map(l=>l.name),['Kaisersteinbahn I','Dorfalmbahn','Dorfbahn St. Jakob','Spitzalmbahn']);
 assert.equal(get(at(455)).phase,'loading');
 assert.equal(get(at(500)).phase,'ready');
 assert.equal(get(at(520)).phase,'operation');

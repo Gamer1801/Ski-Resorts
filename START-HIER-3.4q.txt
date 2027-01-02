@@ -1,0 +1,42 @@
+Update 3.4q – Dorfbahn St. Jakob
+
+Installation ab vollständig installiertem 3.4p:
+1. Sicherung des bestehenden Projektstands anlegen.
+2. In Supabase SQL Editor die Datei supabase/update-3.4q-dorfbahn.sql
+   vollständig ausführen. Die neue Bahn wird initial geschlossen angelegt;
+   bestehende Anlagenstatus bleiben unverändert. Das SQL ist wiederholbar.
+3. Das vollständige Paket in GitHub übernehmen; eigene js/config.js behalten.
+4. Supabase Edge Function operations mit dem vollständigen Ordner
+   supabase/functions/operations erneut deployen.
+5. Adminbereich neu laden und öffnen. Der vorhandene Personalstamm wird
+   automatisch von Struktur 3 auf 4 erweitert, ohne bestehende Mitarbeiter,
+   Abwesenheiten, Saisonpläne, Schicht- oder Programmeinstellungen zu löschen.
+   Nur die Zuständigkeit zweier Betriebsleiter wird umverteilt.
+   Danach neu bewerten, Serverstand und die Anlage kontrollieren.
+   Cronjob: keine Änderung am Zeitplan nötig; während der Umstellung kann
+   die Anzeige bis zur Personalstamm-Aktualisierung kurz auf dem alten Stand sein.
+
+Dorfbahn St. Jakob:
+- 10er Einseilumlaufbahn, Antrieb Bergstation, 1760 m / 2100 m, 2835 P/h.
+- 08:30–16:30; 20 Minuten Beschickung und Garagierung.
+- Lokale Böengrenze 55 km/h; vorläufiger geschützter Windfaktor 0,65,
+  Richtungsachse 29 Grad aus Kartenverlauf abgeschätzt, in Einstellungen änderbar.
+- Sechs zusätzliche Festangestellte (vier täglich im Dienst), zwei je Station,
+  am Berg ein qualifizierter Antriebsposten. 104 Mitarbeiter insgesamt im
+  Standard-Personalstamm: 55 fest, 41 Saison, 8 Lehrlinge.
+- Personalfahrt 07:35 (einstellbar); Bergmaschinist vor der Beschickung per
+  Skidoo. Wenn die Dorfbahn geöffnet ist, entfallen Dorfalmbahn-Personalfahrt
+  und deren Zubringerrolle am Morgen. Bei Ausfall bleibt die Dorfalmbahn die
+  Alternative, ggf. Skidoo. Weiterfahrt Spitzalmbahn für den oberen Bereich.
+- St. Jakob → Kaiserstein: alternativ neue Gondelbahn statt Dorfalmbahn plus
+  Spitzalmbahn/Steinalmlift. Weiterführende Pisten und Anlagen bleiben nötig.
+  Gegenrichtung benötigt weiterhin Wettersteinbahn. Pisten 11, 8, 11b
+  werden mit der neuen Erreichbarkeit bewertet.
+- Interaktiver Plan: neue Liftlinie, 11b-Nummer versetzt, Abzweige an 11b
+  und Seppl's Gaudi verschoben. Keine neuen Pistennummern.
+- Keine Änderung an öffentlichen Abendmeldungen oder Statuszeiten.
+
+Lokale Prüfungen dokumentiert; kein Live-Supabase-Deployment durch ChatGPT.
+
+Prüfstand: 67 lokale Testdateien erfolgreich, inklusive neuer Dorfbahn-Tests.
+Karten-SVG und Inline-Skripte strukturell geprüft; eine Browser-Sichtprüfung war in dieser Umgebung nicht möglich.

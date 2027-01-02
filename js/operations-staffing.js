@@ -316,7 +316,7 @@ function slotUnits(slot,units){
 }
 // A trainee never fills a required station slot. Find an actual, duty-rostered
 // station supervisor (or their qualified relief), preferably in the same area.
-const trainingPriority=['kaiser','jaeger','wetter','dorf','spitz','steinkopf','kaiserfels','weltcup','steinalm','kaiserboden','mulde','hochkopf','scharten','uebung'];
+const trainingPriority=['kaiser','jaeger','wetter','dorf','dorfbahn','spitz','steinkopf','kaiserfels','weltcup','steinalm','kaiserboden','mulde','hochkopf','scharten','uebung'];
 function trainingAssignments(people,plan,pauses,helpers,lunchBy,known,context,settings,now,previousRows=[]){
  const result=new Map(),loads=new Map(),isNow=x=>Number.isInteger(x?.start)&&x.start<=now.minute&&now.minute<x.end;
  const byId=new Map(people.map(p=>[p.id,p]));

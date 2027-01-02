@@ -19,6 +19,7 @@ const teams=[
  two('mulde','Muldenlift','Talstation'),
  two('steinalm','Steinalmlift','Bergstation'),
  {id:'dorf',name:'Dorfalmbahn',units:['Dorfalmbahn'],minimum:4,drive:'Talstation',stations:[['Talstation',2],['Bergstation',2]],slots:[...pool('Talstation',trio),...pool('Bergstation',[M,S,S]),{role:M,home:'Wechselbesetzung',phase:1}]},
+ {id:'dorfbahn',name:'Dorfbahn St. Jakob',units:['Dorfbahn St. Jakob'],minimum:4,drive:'Bergstation',stations:[['Talstation',2],['Bergstation',2]],slots:[...pool('Talstation',[M,M,M]),...pool('Bergstation',[M,M,M])]},
  two('spitz','Spitzalmbahn','Talstation',true),
  two('steinkopf','Steinkopfbahn','Bergstation',true),
  two('hochkopf','Hochkopflift','Talstation'),
@@ -29,7 +30,7 @@ const teams=[
  {id:'patrol-kaiser',name:'Pisten- und Rettungsdienst Kaiserstein',units:[],minimum:0,drive:'',stations:[],slots:[],support:true,department:'pistendienst'},
  {id:'patrol-jakob',name:'Pisten- und Rettungsdienst St. Jakob',units:[],minimum:0,drive:'',stations:[],slots:[],support:true,department:'pistendienst'}
 ];
-// Keep 59 lift positions; only one permanent, instructed attendant per drag lift.
+// 65 lift positions; only one permanent, instructed attendant per drag lift.
 for(const t of teams.filter(t=>dragTeams.has(t.id))){
  t.slots=t.slots.map((x,i)=>({...x,role:S,permanent:i===0,qualification:'station',responsible:i===0}));
 }
@@ -42,7 +43,7 @@ for(const t of teams.filter(t=>!t.support&&!dragTeams.has(t.id))){
   }
  }else{
   const head=qualified.find(s=>s.home===t.drive)||qualified[0];head.leadLift=t.units[0];
-  if(['dorf','spitz','jaeger'].includes(t.id))head.qualification='technician';
+  if(['dorf','dorfbahn','spitz','jaeger'].includes(t.id))head.qualification='technician';
  }
 }
 for(const [id,count,permanent] of [['patrol-kaiser',15,8],['patrol-jakob',9,4]]){
@@ -58,7 +59,7 @@ const departments=[
  {id:'praeparierung',name:'Pistenpräparierung'},{id:'rettung',name:'Rettung'},
  {id:'werkstatt',name:'Werkstatt'},{id:'marketing',name:'Marketing'},{id:'kassa',name:'Kassa'}
 ];
-const STRUCTURE_VERSION=3;
+const STRUCTURE_VERSION=4;
 function departmentOf(p){return p.department||(p.team?.startsWith('patrol-')?'pistendienst':p.team==='zentrale'?'verwaltung':'seilbahnen');}
 function departmentName(id){return departments.find(d=>d.id===id)?.name||id||'Nicht zugeordnet';}
 const isPatrol=p=>p?.team?.startsWith('patrol-')===true;
@@ -78,8 +79,8 @@ const leadership=[
  ['Jägerwaldbahn','Kaiserfelsbahn'],
  ['Wettersteinbahn','Muldenlift'],
  ['Kaiserbodenlift','Weltcup'],
- ['Steinalmlift','Dorfalmbahn','Übungshanglift'],
- ['Spitzalmbahn','Steinkopfbahn'],
+ ['Dorfbahn St. Jakob','Dorfalmbahn','Übungshanglift'],
+ ['Spitzalmbahn','Steinkopfbahn','Steinalmlift'],
  ['Hochkopflift','Schartenlift']
 ];
 const apprenticeTeams=['kaiser','jaeger','wetter','dorf','spitz','steinkopf','weltcup','kaiserfels'];
@@ -127,6 +128,18 @@ function initialize(s,day){
 // permits it. Former records are archived separately, never counted in staffing.
 function restructure(model,settings,day){
  if(!model||model.structureVersion===STRUCTURE_VERSION)return model;
+ if(model.structureVersion===3){
+  const out=JSON.parse(JSON.stringify(model));
+  out.nextId=Math.max(Number(out.nextId)||1,...out.employees.map(e=>Number(String(e.id).replace('MA-',''))+1||1));
+  if(!out.employees.some(e=>e.team==='dorfbahn'))for(const slot of teamById('dorfbahn').slots)addPerson(out,{...slot,team:'dorfbahn',employment:'permanent',start:day});
+  const leader=out.employees.find(e=>e.role==='leader'&&e.units?.includes('Dorfalmbahn'));
+  const other=out.employees.find(e=>e.role==='leader'&&e.units?.includes('Spitzalmbahn'));
+  if(leader&&!leader.units.includes('Dorfbahn St. Jakob')){
+   if(other&&leader.units.includes('Steinalmlift')&&!other.units.includes('Steinalmlift')){leader.units=leader.units.filter(n=>n!=='Steinalmlift');other.units.push('Steinalmlift');}
+   leader.units.push('Dorfbahn St. Jakob');
+  }
+  out.structureVersion=STRUCTURE_VERSION;return out;
+ }
  const seasons=(settings?.seasons||[]).filter(seasonOK);
  const oldH=(model.hirings||[]).map(h=>({...h,type:'winter',name:h.season}));
  const season=seasons.find(s=>s.start<=day&&day<=s.end)||oldH.find(s=>s.start<=day&&day<=s.end)||seasons.find(s=>s.end>=day)||oldH.at(-1);

@@ -5,7 +5,7 @@ const elevations=[1760,1950,2150,2345];
 const profiles={
  'Kaisersteinbahn I':[1757,2056,8], 'Kaisersteinbahn II':[2056,2345,8], Jägerwaldbahn:[1884,2055,8],
  Wettersteinbahn:[1884,2126,8], Kaiserbodenlift:[1884,2269,8], Muldenlift:[1956,2106,8],
- Steinalmlift:[1955,2133,8], Dorfalmbahn:[1760,1958,8], Übungshang:[1762,1814,8],
+ Steinalmlift:[1955,2133,8], Dorfalmbahn:[1760,1958,8], "Dorfbahn St. Jakob":[1760,2100,8], Übungshang:[1762,1814,8],
  Spitzalmbahn:[1940,2271,8], Steinkopfbahn:[2080,2257,8], Hochkopflift:[2009,2189,8],
  Schartenlift:[2157,2303,8], Weltcup:[1752,1980,8], Kaiserfelsbahn:[1906,2040,8]
 };
@@ -157,7 +157,7 @@ function localWindField(name,w,s,field){
 }
 const localGust=(name,w,s)=>localWindField(name,w,s,'gust');
 const localSpeed=(name,w,s)=>localWindField(name,w,s,'wind');
-const minimumRun=name=>['Kaisersteinbahn I','Kaisersteinbahn II','Jägerwaldbahn','Wettersteinbahn','Dorfalmbahn','Spitzalmbahn','Steinkopfbahn'].includes(name)?120:['Weltcup','Kaiserfelsbahn'].includes(name)?60:45;
+const minimumRun=name=>['Kaisersteinbahn I','Kaisersteinbahn II','Jägerwaldbahn','Wettersteinbahn','Dorfalmbahn','Dorfbahn St. Jakob','Spitzalmbahn','Steinkopfbahn'].includes(name)?120:['Weltcup','Kaiserfelsbahn'].includes(name)?60:45;
 // Start threshold is stricter than the running threshold. A lack of a full
 // minimum-run window is NOT proof that the next 30 minutes are unsafe.
 function weatherWindow(name,w,s,from,end,setup=0){

@@ -5,8 +5,8 @@ const P=OperationsPersonnel,A=OperationsAttendance,S=OperationsStaffing,L=Operat
 const day='2026-12-24',season={type:'winter',start:'2026-12-01',end:'2027-04-30'},settings={seasons:[season]},m=A.upgrade(P.initialize(season,day),day,'structure-33');
 m.attendance.since='2027-01-01';
 const employees=m.employees,students=employees.filter(e=>e.role==='apprentice'),patrol=employees.filter(P.isPatrol);
-assert.equal(employees.length,98);assert.equal(employees.filter(e=>e.employment==='permanent').length,49);assert.equal(employees.filter(e=>e.employment==='seasonal').length,41);assert.equal(students.length,8);
-assert.equal(employees.filter(e=>e.role==='leader').length,7);assert.equal(employees.filter(e=>e.leadLift).length,9);assert.equal(employees.filter(e=>e.responsible).length,6);
+assert.equal(employees.length,104);assert.equal(employees.filter(e=>e.employment==='permanent').length,55);assert.equal(employees.filter(e=>e.employment==='seasonal').length,41);assert.equal(students.length,8);
+assert.equal(employees.filter(e=>e.role==='leader').length,7);assert.equal(employees.filter(e=>e.leadLift).length,10);assert.equal(employees.filter(e=>e.responsible).length,6);
 assert.equal(patrol.length,24);assert.equal(patrol.filter(e=>e.employment==='permanent').length,12);assert.ok(patrol.every(e=>e.firstAid));
 assert.ok(employees.every(e=>e.team!=='zentrale'));
 for(const t of P.dragTeams){const e=employees.filter(e=>e.team===t);assert.equal(e.filter(e=>e.employment==='permanent').length,1);assert.ok(e.every(e=>e.role==='station'));}
@@ -18,7 +18,7 @@ const items=S.planningUnits().filter(u=>u.name!=='Förderband St. Jakob').map(u=
 items.push({id:'belt',type:'offer',name:'Übungshang St. Jakob',status:'open'},{id:'p1',type:'piste',name:'Piste 1',status:'closed',map_key:'kaiserstein:piste:1'});
 for(let i=0;i<6;i++){
  const d=P.nextDay(day,i),now={day:d,minute:600},plan=S.deployment(m,d,now,items,null,settings,{forecast:true});
- assert.equal(plan.required,35);assert.equal(plan.slots.filter(s=>s.drive).length,9);assert.equal(plan.missing.length,0);
+ assert.equal(plan.required,39);assert.equal(plan.slots.filter(s=>s.drive).length,10);assert.equal(plan.missing.length,0);
  assert.ok(plan.slots.every(s=>P.eligible(s.person,s,d)));assert.equal(P.summarize(m,d).patrolDuty,16);
  assert.ok(plan.slots.filter(s=>P.dragTeams.has(s.team)).every(s=>!s.drive));
 }
@@ -41,7 +41,7 @@ assert.ok(!lunch.some(x=>x.relief?.id===jobs[0].person&&live.rows.find(r=>r.pers
 const start= L.build(m,{day,minute:445},items,null,settings),ki=start.lifts.find(x=>x.name==='Kaisersteinbahn I');
 assert.equal(ki.phase,'staffRide');assert.equal(ki.profile.staffCabins,4);assert.equal(ki.profile.garageLocation,'Mittelstation');
 assert.ok(ki.steps.find(s=>s.id==='loading').start>=ki.steps.find(s=>s.id==='staffRide').end);
-const dorf=start.lifts.find(x=>x.name==='Dorfalmbahn');assert.ok(dorf.steps.find(s=>s.id==='loading').end<=dorf.steps.find(s=>s.id==='staffRide').start);
+const dorf=start.lifts.find(x=>x.name==='Dorfbahn St. Jakob');assert.ok(dorf.steps.find(s=>s.id==='loading').end<=dorf.steps.find(s=>s.id==='staffRide').start);
 const sat='2026-12-26',nights=L.plannedEvening(m,sat,now,items,null,settings);
 assert.deepEqual(nights.map(n=>n.lift),['Kaisersteinbahn I','Jägerwaldbahn']);const crew=nights.flatMap(n=>n.crew);assert.equal(crew.length,6);assert.ok(crew.every(c=>c.id));assert.equal(new Set(crew.map(c=>c.id)).size,6);
 assert.ok(crew.filter(c=>c.drive).every(c=>P.canDrive(employees.find(e=>e.id===c.id),c.team,sat)));
@@ -55,10 +55,10 @@ const legacy=structuredClone(m);delete legacy.structureVersion;legacy.employees=
 for(let i=0;i<30;i++)legacy.employees.push({id:'MA-'+(200+i),name:'Alt Reserve '+i,role:'machinist',team:'zentrale',department:'verwaltung',employment:'permanent',phase:i%6,start:season.start});
 legacy.nextId=230;legacy.staffingPreplans={[day]:{Weltcup:'closed'}};
 const migrated=P.restructure(legacy,settings,day);
-assert.equal(migrated.employees.length,98);assert.equal(migrated.structureArchive.formerEmployees.length,30);
+assert.equal(migrated.employees.length,104);assert.equal(migrated.structureArchive.formerEmployees.length,30);
 assert.ok(legacy.employees.filter(e=>e.team!=='zentrale').every(e=>migrated.employees.some(p=>p.id===e.id&&p.name===e.name)));
 assert.deepEqual(migrated.attendance,legacy.attendance);assert.deepEqual(migrated.staffingPreplans,legacy.staffingPreplans);assert.deepEqual(P.restructure(migrated,settings,day),migrated);
-const next=P.hireSeason(m,{type:'winter',start:'2027-12-01',end:'2028-04-30'});assert.equal(P.rows(next,'2027-12-24').length,98);assert.equal(next.hirings[1].count,41);
+const next=P.hireSeason(m,{type:'winter',start:'2027-12-01',end:'2028-04-30'});assert.equal(P.rows(next,'2027-12-24').length,104);assert.equal(next.hirings[1].count,41);
 for(const f of ['operations-personnel','operations-attendance','operations-staffing','operations-lifecycle','operations-evening'])assert.equal(fs.readFileSync('js/'+f+'.js','utf8'),fs.readFileSync('supabase/functions/operations/'+f+'.js','utf8'));
 // A day-only manual end clears every live assignment, never the monthly roster.
 const beforeEnd=L.build(task,now,items,null,settings),released=L.setDutyEnd(task,now,true);
@@ -84,4 +84,4 @@ const nightAt={day:sat,minute:1150},nightOpen=items.map(i=>({...i,night_enabled:
 const nightEnd=L.build(L.setDutyEnd(m,nightAt,true),nightAt,nightOpen,null,settings);
 assert.ok(nightEnd.rows.every(r=>['off','free','sick','vacation'].includes(r.kind)));assert.ok(nightEnd.eveningStaff.every(c=>c.id===null));assert.equal(nightEnd.regularCrew.length,0);
 assert.match(fs.readFileSync('css/operations.css','utf8'),/data-live-kind="patrol"[^}]*#f4bd45/);
-console.log('3.3: 98 staff, qualifications, six permanent drag staff, age boundaries, emergency leadership fallback, patrol priority, lunch qualification, four-cabin ride, evening dates/print, migration and server parity passed');
+console.log('3.4q: 104 staff, qualifications, six permanent drag staff, age boundaries, emergency leadership fallback, patrol priority, lunch qualification, four-cabin ride, evening dates/print, migration and server parity passed');

@@ -9,12 +9,12 @@ items.push({id:'belt',type:'offer',name:'Übungshang St. Jakob',status:'open',op
 const both=['Weltcup','Kaiserfelsbahn'];
 const closed=items.map(x=>both.includes(x.name)?{...x,status:'closed'}:x);
 const view=(minute,list=items,rep=null,model=m)=>S.livePersonnel(model,{day,minute},list,rep);
-const ready=view(600);assert.equal(ready.rows.length,98);assert.equal(new Set(ready.rows.map(r=>r.person.id)).size,98);
-assert.equal(ready.rows.filter(r=>r.kind==='station').length,35);
+const ready=view(600);assert.equal(ready.rows.length,104);assert.equal(new Set(ready.rows.map(r=>r.person.id)).size,104);
+assert.equal(ready.rows.filter(r=>r.kind==='station').length,39);
 assert.ok(ready.rows.some(r=>r.kind==='leader'));assert.ok(ready.rows.some(r=>r.kind==='training'));assert.ok(ready.rows.some(r=>r.kind==='patrol'&&P.isPatrol(r.person)));assert.ok(ready.rows.some(r=>r.kind==='free'));
 assert.ok(view(480).rows.some(r=>r.kind==='preparation'));assert.equal(view(419).rows.filter(r=>r.kind==='station').length,0);
 assert.ok(view(1010).rows.some(r=>r.kind==='wrapup'));assert.ok(view(1320).rows.every(r=>['free','sick','vacation','off'].includes(r.kind)));
-const normal=view(600,closed);assert.equal(normal.rows.filter(r=>r.kind==='station').length,31);
+const normal=view(600,closed);assert.equal(normal.rows.filter(r=>r.kind==='station').length,35);
 assert.ok(normal.rows.some(r=>r.kind==='reserve'&&['weltcup','kaiserfels'].includes(r.person.team)));
 const schedule=S.lunch(m,day,normal.plan),l=schedule.find(r=>r.away&&r.relief);assert.ok(l);
 let at=S.livePersonnel(m,{day,minute:l.start},closed,null,{},[],{minute:600,lunchPlan:schedule});const relieved=at.rows.find(r=>r.person.id===l.person.id),reliever=at.rows.find(r=>r.person.id===l.relief.id);

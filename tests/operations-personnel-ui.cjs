@@ -24,13 +24,13 @@ function change(dataset,value){for(const handler of handlers.change)handler({tar
 (async()=>{
  assert.match(context.renderPersonnelOverview(),/Personalstamm anlegen/);
  click({personnelAction:'hire'});await pending;
- assert.equal(saves,1);assert.ok(db.personnel.attendance);assert.equal(db.personnel.employees.length,98);assert.equal(db.other,'preserve');assert.equal(db.evening.kaiserstein.mode,'auto');
+ assert.equal(saves,1);assert.ok(db.personnel.attendance);assert.equal(db.personnel.employees.length,104);assert.equal(db.other,'preserve');assert.equal(db.evening.kaiserstein.mode,'auto');
  assert.equal(context.tab,'Personalübersicht');assert.match(context.renderPersonnelStations(),/Weltcup/);assert.match(context.renderPersonnelDeployment(),/Stationsbesetzung/);assert.match(context.renderPersonnelAbsences(),/Urlaubsplanung/);
  click({personnelOpenTeam:'kaiser'});assert.equal(context.tab,'Dienstplan');assert.match(context.renderPersonnelSchedule(),/Anna Moser/);assert.match(context.renderPersonnelSchedule(),/Monat drucken/);change({personnelMonth:''},'2027-01');click({personnelAction:'print-month'});assert.equal(printCount,1);assert.match(printedHTML,/Januar 2027/);assert.match(printedHTML,/>31<br>/);assert.match(context.renderPersonnelLunch(),/Mittagsablöse/);assert.match(context.renderPersonnelAccounts(),/Urlaubskonten/);
  assert.match(context.renderPersonnelManagement(),/bereits Saisonkräfte eingestellt/);
  change({personnelSeason:''},'2027-12-01');click({personnelAction:'hire'});await pending;
  assert.equal(saves,2);assert.equal(db.personnel.hirings.length,2);
- assert.equal(OperationsPersonnel.summarize(db.personnel,'2027-12-23').regular,83);
+ assert.equal(OperationsPersonnel.summarize(db.personnel,'2027-12-23').regular,89);
  assert.equal(db.personnel.employees.filter(e=>e.employment==='seasonal'&&e.start==='2027-12-01').length,41);
  change({personnelRotation:''},'3');await pending;assert.equal(db.personnel.trainingRotationMonths,3);
  assert.equal(new Set(db.personnel.employees.map(e=>e.name)).size,db.personnel.employees.length);
@@ -46,19 +46,19 @@ function change(dataset,value){for(const handler of handlers.change)handler({tar
  // The new tab edits a draft, then saves only the selected date and private personnel data.
  click({personnelAction:'open-preplan'});assert.equal(context.tab,'Personalvorplanung');assert.match(context.renderPersonnelPreplan(),/2026-12-24/);
  change({preplanMode:'Weltcup'},'closed');change({preplanMode:'Kaiserfelsbahn'},'closed');
- assert.match(context.renderPersonnelPreplan(),/Ungespeicherte Änderungen/);assert.match(context.renderPersonnelPreplan(),/31\/31/);assert.equal(db.personnel.staffingPreplans,undefined);
+ assert.match(context.renderPersonnelPreplan(),/Ungespeicherte Änderungen/);assert.match(context.renderPersonnelPreplan(),/35\/35/);assert.equal(db.personnel.staffingPreplans,undefined);
  const countBefore=saves;click({personnelAction:'preplan-save'});await pending;
  assert.equal(saves,countBefore+1);assert.deepEqual(db.personnel.staffingPreplans['2026-12-24'],{'Weltcup':'closed','Kaiserfelsbahn':'closed'});assert.equal(db.other,'preserve');assert.equal(db.evening.kaiserstein.mode,'auto');
- assert.match(context.renderPersonnelPreplan(),/Vorplanung gespeichert/);click({personnelAction:'preplan-view'});assert.equal(context.tab,'Einsatzplanung');assert.match(context.renderPersonnelDeployment(),/31\/31/);
- click({personnelAction:'open-preplan'});change({preplanMode:'Weltcup'},'full');click({personnelAction:'preplan-discard'});assert.match(context.renderPersonnelPreplan(),/31\/31/);
+ assert.match(context.renderPersonnelPreplan(),/Vorplanung gespeichert/);click({personnelAction:'preplan-view'});assert.equal(context.tab,'Einsatzplanung');assert.match(context.renderPersonnelDeployment(),/35\/35/);
+ click({personnelAction:'open-preplan'});change({preplanMode:'Weltcup'},'full');click({personnelAction:'preplan-discard'});assert.match(context.renderPersonnelPreplan(),/35\/35/);
  click({personnelAction:'preplan-lunch'});assert.equal(context.tab,'Mittagsablöse');assert.match(context.renderPersonnelLunch(),/gespeicherte Personalvorplanung/);
- const livePage=context.renderPersonnelLive();assert.match(livePage,/Aktueller Personaleinsatz/);assert.match(livePage,/98 von 98 Mitarbeitern/);
+ const livePage=context.renderPersonnelLive();assert.match(livePage,/Aktueller Personaleinsatz/);assert.match(livePage,/104 von 104 Mitarbeitern/);
  assert.match(livePage,/op-live-person-card/);assert.doesNotMatch(livePage,/<table>/);assert.match(livePage,/Live-Stationsbesetzung/);
  const stationsPage=context.renderStationLive();assert.match(stationsPage,/op-station-lift/);assert.match(stationsPage,/Kaisersteinbahn I \+ II/);assert.match(stationsPage,/Mittelstation/);assert.match(stationsPage,/Maschinist/);assert.match(stationsPage,/Stand laut Einsatzmodell/);context.tab='Stationsbesetzung live';assert.equal(context.isStaffLiveTab(),true);
 
  const employee=db.personnel.employees.find(e=>OperationsPersonnel.isPatrol(e));
  click({personnelLivePerson:employee.id});assert.equal(context.tab,'Personal live');assert.match(context.renderPersonnelLive(),/op-live-detail/);assert.match(context.renderPersonnelLive(),new RegExp(employee.name));
- change({liveDepartment:''},'pistendienst');assert.match(context.renderPersonnelLive(),/24 von 98 Mitarbeitern/);
+ change({liveDepartment:''},'pistendienst');assert.match(context.renderPersonnelLive(),/24 von 104 Mitarbeitern/);
  click({personnelAction:'live-close'});assert.doesNotMatch(context.renderPersonnelLive(),/id="op-live-detail"/);
  assert.match(context.renderPersonnelLive(),/Lokale Vorschau/);assert.match(context.renderLifecycle(),/Betriebsstatus/);assert.doesNotMatch(context.renderLifecycle(),/lift-profile-form/);
  click({personnelLifecycleSelect:'Kaisersteinbahn I'});assert.equal(context.tab,'Anlagenablauf');assert.match(context.renderLifecycle(),/07:25/);assert.match(context.renderLifecycle(),/Erste Personalfahrt/);assert.match(context.renderLifecycleProfiles(),/lift-profile-form/);

@@ -7,14 +7,14 @@ const items=P.teams.flatMap(t=>t.units.map(name=>({id:name,type:'lift',name,stat
 items.push({id:'belt',type:'offer',name:'Übungshang St. Jakob',status:'open',operating_hours:'09:00 – 16:00'});
 const now={day,minute:600};
 let plan=S.deployment(m,day,now,items);
-assert.equal(plan.required,35);assert.equal(plan.covered,35);assert.ok(plan.live);
+assert.equal(plan.required,39);assert.equal(plan.covered,39);assert.ok(plan.live);
 assert.equal(plan.units.find(u=>u.team==='weltcup').name,'Weltcup');
 assert.equal(plan.slots.filter(s=>s.team==='weltcup').length,2);
 assert.equal(plan.slots.filter(s=>s.team==='kaiserfels').length,2);
 assert.ok(plan.slots.find(s=>s.team==='weltcup'&&s.drive).station==='Bergstation');
 const close=(name,patch)=>items.map(x=>x.name===name?{...x,status:'closed',...patch}:x);
 const manual=S.deployment(m,day,now,close('Weltcup',{}));
-assert.equal(manual.required,33);assert.ok(manual.units.some(u=>u.team==='weltcup'&&u.kind==='released'));
+assert.equal(manual.required,37);assert.ok(manual.units.some(u=>u.team==='weltcup'&&u.kind==='released'));
 assert.ok(!manual.slots.some(s=>s.team==='weltcup'));
 const weatherItems=close('Jägerwaldbahn',{operation_notice:{kind:'Windverhältnisse',status:'closed'}});
 const report={evaluatedAt:'2026-12-23T13:03:00Z',observations:{'Jägerwaldbahn':[{status:'closed',at:'2026-12-23T08:02:00Z'}]}};
@@ -33,7 +33,7 @@ const beltClosed=close('Übungshang St. Jakob',{operation_notice:{kind:'Betriebl
 assert.equal(S.deployment(m,day,now,beltClosed).slots.filter(s=>s.team==='uebung').length,2);
 const liftClosed=close('Übungshanglift',{operation_notice:{kind:'Betriebliche Gründe',status:'closed'}});
 assert.equal(S.deployment(m,day,now,liftClosed).slots.filter(s=>s.team==='uebung').length,1);
-assert.equal(S.deployment(m,'2026-12-24',now,[]).required,35);
+assert.equal(S.deployment(m,'2026-12-24',now,[]).required,39);
 // Force many off-station lunch requests: check coverage, intervals and no double booking.
 let lunchModel=structuredClone(m);
 for(const s of plan.slots)if(s.person)lunchModel=S.setLunchRequest(lunchModel,day,s.person.id,true);
@@ -59,14 +59,14 @@ const budgetZero=A.setAnnualBudget(m,0,day);
 assert.throws(()=>A.addLeave(budgetZero,settings,person.id,e.start,e.end,{today:day}),/Resturlaub/);
 // Month export: full months, selected group, no lunch substitutions, known illness.
 assert.equal(R.monthDays('2027-02').length,28);assert.equal(R.monthDays('2028-02').length,29);assert.equal(R.monthDays('2026-12').length,31);assert.throws(()=>R.monthDays('2026-13'));
-const result=R.groups(m,'2026-12','all');assert.equal(result.groups.flatMap(g=>g.rows).length,98);assert.equal(new Set(result.groups.flatMap(g=>g.rows.map(p=>p.id))).size,98);
+const result=R.groups(m,'2026-12','all');assert.equal(result.groups.flatMap(g=>g.rows).length,104);assert.equal(new Set(result.groups.flatMap(g=>g.rows.map(p=>p.id))).size,104);
 const pdf=R.html(m,'2026-12','weltcup',now);
 assert.match(pdf,/Dezember 2026/);assert.match(pdf,/Weltcup/);assert.match(pdf,/@page\{size:A4 landscape/);assert.match(R.html(m,'2026-12','all',now),/@page\{size:A3 portrait/);assert.ok(!pdf.includes('Kaiserfelsbahn'));assert.ok(!/<td[^>]*>\s*[DFUK]\s*<\/td>/.test(pdf));assert.ok(pdf.includes(R.teamColor('weltcup')));assert.match(pdf,/>31<br>/);
 const sick=A.addSick(m,plan.slots[0].person.id,day,day,600,day);
 assert.match(R.html(sick,'2026-12','kaiser',now),/class="status-cell sick" title="Krank"/);
-const filtered=R.groups(m,'2026-12','dept:seilbahnen');assert.equal(filtered.groups.flatMap(g=>g.rows).length,74);assert.ok(filtered.groups.find(g=>g.id==='kaiser').sections.some(s=>s.title==='Mittelstation'&&s.rows.length===3));
+const filtered=R.groups(m,'2026-12','dept:seilbahnen');assert.equal(filtered.groups.flatMap(g=>g.rows).length,80);assert.ok(filtered.groups.find(g=>g.id==='kaiser').sections.some(s=>s.title==='Mittelstation'&&s.rows.length===3));
 assert.equal(R.groups(m,'2026-12','dept:pistendienst').groups.flatMap(g=>g.rows).length,24);
 assert.notEqual(R.teamColor('kaiser'),R.teamColor('jaeger'));assert.equal(R.cellColor('duty',filtered.groups[0]),'#ffffff');assert.equal(R.dateClass('2026-12-25',settings),'holiday');
 const emergency=structuredClone(m);for(const e of emergency.employees.filter(e=>P.canLiftWork(e)&&P.duty(emergency,e,day)==='duty'))emergency.attendance.manualSick.push({person:e.id,start:day,end:day});
 const recalled=A.plan(emergency,day,now,{firstFreeReserve:true,simulate:false});assert.ok(recalled.recalled.length);for(const s of recalled.recalled)assert.ok(P.firstFree(emergency,s.person,day));assert.equal(A.plan(emergency,day,now,{simulate:false}).recalled.length,0);
-console.log('Staffing: new lifts, weather standby, actual status, 35 stations, qualified lunch coverage, accounts and complete monthly print passed.');
+console.log('Staffing: new lifts, weather standby, actual status, 39 stations, qualified lunch coverage, accounts and complete monthly print passed.');

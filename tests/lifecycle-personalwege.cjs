@@ -3,10 +3,10 @@ for(const file of ['operations-personnel','operations-attendance','operations-ru
 const P=OperationsPersonnel,A=OperationsAttendance,S=OperationsStaffing,L=OperationsLifecycle;
 const day='2026-12-24',season={type:'winter',start:'2026-12-01',end:'2027-04-30'},m=A.upgrade(P.initialize(season,day),day,'staffing-fixed-test');
 m.attendance.since='2027-01-01';
-const items=P.teams.flatMap(t=>t.units.map(name=>({id:name,name,type:'lift',status:'open',icon_key:'chair4',operating_hours:'08:30–16:30'})));
+const items=P.teams.flatMap(t=>t.units.map(name=>({id:name,name,type:'lift',status:name==='Dorfbahn St. Jakob'?'closed':'open',icon_key:'chair4',operating_hours:'08:30–16:30'})));
 items.push({id:'belt',name:'Übungshang St. Jakob',type:'offer',status:'open'});
 const units=S.planningUnits(items).filter(u=>u.name!=='Förderband St. Jakob'),get=(x,name)=>x.lifts.find(l=>l.name===name);
-const coupled=['Kaisersteinbahn I','Kaisersteinbahn II','Jägerwaldbahn','Wettersteinbahn','Spitzalmbahn','Dorfalmbahn','Steinkopfbahn'];
+const coupled=['Kaisersteinbahn I','Kaisersteinbahn II','Jägerwaldbahn','Wettersteinbahn','Spitzalmbahn','Dorfalmbahn','Steinkopfbahn','Dorfbahn St. Jakob'];
 for(const u of units){
  const p=L.profile(m,u);assert.equal(p.garage,coupled.includes(u.name),u.name);
  if(p.garage){const min=u.name==='Spitzalmbahn'?25:20;assert.equal(p.loadMinutes,min);assert.equal(p.garageMinutes,min);}

@@ -5,7 +5,7 @@ const escape=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>'
 // Free days use the team colour; absence colours are consistent throughout all departments.
 const colors={duty:'#ffffff',free:'#00a6e8',vacation:'#b75af5',sick:'#ff4052',inactive:'#d8dde3'};
 const eveningColor='#5639bb';
-const teamColors={'patrol-kaiser':'#ffd000','patrol-jakob':'#e69b00',kaiser:'#00b5f0',jaeger:'#ffbd00',wetter:'#00cfa3',kaiserboden:'#3979ee',mulde:'#ff8a24',steinalm:'#16b94c',dorf:'#00c7db',spitz:'#e6d600',steinkopf:'#a6e52b',hochkopf:'#00a8a0',scharten:'#ffab61',uebung:'#508bff',weltcup:'#ef6cce',kaiserfels:'#a9a9a9',zentrale:'#1ba7b0',leader:'#f8d52c',apprentice:'#43c5e8',pistendienst:'#e9be22',beschneiung:'#159af1',praeparierung:'#a4dc3e',rettung:'#f28c20',werkstatt:'#2dc56d',marketing:'#f26fc1',kassa:'#42c2b9',verwaltung:'#1ba7b0'};
+const teamColors={'patrol-kaiser':'#ffd000','patrol-jakob':'#e69b00',kaiser:'#00b5f0',jaeger:'#ffbd00',wetter:'#00cfa3',kaiserboden:'#3979ee',mulde:'#ff8a24',steinalm:'#16b94c',dorfbahn:'#129a84',dorf:'#00c7db',spitz:'#e6d600',steinkopf:'#a6e52b',hochkopf:'#00a8a0',scharten:'#ffab61',uebung:'#508bff',weltcup:'#ef6cce',kaiserfels:'#a9a9a9',zentrale:'#1ba7b0',leader:'#f8d52c',apprentice:'#43c5e8',pistendienst:'#e9be22',beschneiung:'#159af1',praeparierung:'#a4dc3e',rettung:'#f28c20',werkstatt:'#2dc56d',marketing:'#f26fc1',kassa:'#42c2b9',verwaltung:'#1ba7b0'};
 const labels={duty:'Dienst',free:'Frei (Anlagenfarbe)',vacation:'Urlaub',sick:'Krank',inactive:'Kein Vertrag / nicht zugeordnet'};
 const teamColor=id=>teamColors[id]||colors.free;
 const cellColor=(state,group)=>state==='free'?group.color:colors[state]||colors.inactive;

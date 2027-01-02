@@ -3,7 +3,7 @@ for(const f of ['operations-personnel','operations-attendance','operations-rules
 const P=OperationsPersonnel,A=OperationsAttendance,L=OperationsLifecycle,S=OperationsStaffing,day='2026-12-24',season={type:'winter',start:'2026-12-01',end:'2027-04-30'};
 const m=A.upgrade(P.initialize(season,day),day,'station-live-45min');
 m.attendance.since='2027-01-01';
-const items=P.teams.flatMap(t=>t.units.map(name=>({id:name,name,type:'lift',status:'open',operating_hours:'09:00 – 16:00'})));
+const items=P.teams.flatMap(t=>t.units.map(name=>({id:name,name,type:'lift',status:name==='Dorfbahn St. Jakob'?'closed':'open',operating_hours:'09:00 – 16:00'})));
 items.push({id:'belt',name:'Übungshang St. Jakob',type:'offer',status:'open',operating_hours:'09:00 – 16:00'});
 const snap=(minute,settings={},list=items,prev=null)=>L.build(m,{day,minute},list,null,settings,prev);
 const lift=(s,name)=>s.lifts.find(l=>l.name===name),group=(s,team)=>s.stationGroups.find(g=>g.team===team);
